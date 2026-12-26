@@ -8,7 +8,7 @@ export const LOOKS: Record<
   Drawing["state"],
   { icon: LucideIcon; tone: string; spin?: boolean; says: string }
 > = {
-  working: { icon: LoaderCircle, tone: "text-signal hover:text-signal", spin: true, says: "Drawing" },
+  working: { icon: LoaderCircle, tone: "text-muted-foreground", spin: true, says: "Drawing" },
   ready: { icon: Check, tone: "text-good hover:text-good", says: "Ready to open" },
   failed: { icon: CircleAlert, tone: "text-bad hover:text-bad", says: "Could not draw" },
 };

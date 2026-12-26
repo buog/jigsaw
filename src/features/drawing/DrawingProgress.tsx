@@ -25,7 +25,7 @@ export function DrawingProgress({ boardId, stage, filesRead, startedAt }: Props)
         <span className="tabular-nums">{elapsedSince(startedAt)}</span>
       </div>
       <div className="mt-3 h-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className="h-full w-1/3 animate-slide rounded-full bg-signal motion-reduce:w-full motion-reduce:animate-none" />
+        <div className="h-full w-1/3 animate-slide rounded-full bg-foreground motion-reduce:w-full motion-reduce:animate-none" />
       </div>
       {isInside(boardId) && <p className="mt-3 text-[12px]">Usually takes 1 to 3 minutes.</p>}
     </div>

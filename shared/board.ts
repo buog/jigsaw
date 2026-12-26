@@ -34,7 +34,19 @@ export const BoardSpec = z.object({
   name: z.string().describe("Product or repository name"),
   summary: z.string().describe("What this repository is for, in one plain sentence"),
   groups: z
-    .array(z.object({ id, label: z.string().max(28), note: z.string().max(28).optional() }))
+    .array(
+      z.object({
+        id,
+        label: z.string().max(28),
+        note: z.string().max(28).optional(),
+        about: z
+          .string()
+          .max(220)
+          .describe(
+            "What this place is and what it is responsible for, in one or two plain sentences, for someone who has never heard of it",
+          ),
+      }),
+    )
     .describe("Two to five places where parts live, such as 'Your laptop' or 'Server'"),
   parts: z
     .array(
@@ -177,11 +189,16 @@ export type Part = Omit<P, "proof" | "rows" | "how" | "about"> & {
   rows: Row[];
   how?: { text: string; proof: Found }[];
 };
-export type Group = BoardSpec["groups"][number];
+type G = BoardSpec["groups"][number];
+export type Group = Omit<G, "about"> & {
+  /** Missing from boards drawn before groups were explained. */
+  about?: string;
+};
 export type Wire = Omit<W, "proof"> & { proof: Found };
 export type Step = Omit<S, "proof"> & { proof: Found };
 export type Flow = Omit<F, "steps"> & { steps: Step[] };
-export type Board = Omit<BoardSpec, "parts" | "wires" | "flows"> & {
+export type Board = Omit<BoardSpec, "groups" | "parts" | "wires" | "flows"> & {
+  groups: Group[];
   parts: Part[];
   wires: Wire[];
   flows: Flow[];

@@ -1,4 +1,4 @@
-import type { Board, Part, Wire } from "@shared/board";
+import type { Board, Group, Part, Wire } from "@shared/board";
 import { canGoDeeper } from "@shared/board-id";
 import type { Target } from "../navigation/history";
 
@@ -30,11 +30,14 @@ export function connectionsOf(board: Board, partId: string): Connection[] {
   });
 }
 
-/** What a group exchanges with the rest of the board. `other` is always the part outside it. */
-export const connectionsAcross = (board: Board, groupId: string) =>
-  partsIn(board, groupId)
-    .flatMap((part) => connectionsOf(board, part.id))
-    .filter(({ other }) => other.group !== groupId);
+/** The other groups that a group exchanges something with, and which of their parts it reaches. */
+export function groupsBeside(board: Board, groupId: string): { group: Group; parts: Part[] }[] {
+  const reached = new Set(partsIn(board, groupId).flatMap((part) => neighboursOf(board, part.id)));
+  return board.groups.flatMap((group) => {
+    const parts = partsIn(board, group.id).filter((part) => reached.has(part.id));
+    return group.id !== groupId && parts.length ? [{ group, parts }] : [];
+  });
+}
 
 export const neighboursOf = (board: Board, partId: string) =>
   connectionsOf(board, partId).map((c) => c.other.id);

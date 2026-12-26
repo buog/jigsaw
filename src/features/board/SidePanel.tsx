@@ -1,5 +1,4 @@
-import { cn } from "cn";
-import { ChevronLeft, MessageSquare } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
 import type { Ref } from "react";
 import type { Board } from "@shared/board";
 import { IconButton } from "@/components/IconButton";
@@ -44,18 +43,18 @@ export function SidePanel({ boardId, board, controls, roomTaken, chat, inputRef,
         onReset={resetWidth}
         onDone={controls.lookAtSelected}
       />
-      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center gap-1 px-2">
+      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
+          {subject ?? (inChat ? "Chat" : board.name)}
+        </h2>
         {(subject || inChat) && (
           <IconButton
-            icon={ChevronLeft}
+            icon={X}
             label={`Back to ${behind}`}
             shortcut="Esc"
             onClick={inChat ? controls.closeChat : controls.goBack}
           />
         )}
-        <h2 className={cn("truncate text-[16px] font-semibold", !subject && !inChat && "pl-2")}>
-          {subject ?? (inChat ? "Chat" : board.name)}
-        </h2>
       </div>
       {part ? (
         <PartDetails
@@ -79,16 +78,12 @@ export function SidePanel({ boardId, board, controls, roomTaken, chat, inputRef,
             onTogglePlay: controls.togglePlay,
           }}
           onSelect={controls.select}
+          onSelectGroup={controls.toggleGroup}
         />
       ) : inChat ? (
         <ChatThread board={boardId} turns={chat.turns} />
       ) : (
-        <BoardDetails
-          board={board}
-          onSelect={controls.select}
-          onSelectGroup={controls.toggleGroup}
-          onAsk={onAsk}
-        />
+        <BoardDetails board={board} onSelectGroup={controls.toggleGroup} onAsk={onAsk} />
       )}
       <div className="space-y-1 p-3">
         {lastTurn && !inChat && (

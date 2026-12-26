@@ -54,7 +54,7 @@ export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onStop }
                 <span
                   className={cn(
                     "block h-1 rounded-full",
-                    i === step && "bg-signal",
+                    i === step && "bg-foreground",
                     i < step && "bg-muted-foreground/60",
                     i > step && "bg-border group-hover:bg-muted-foreground/40",
                   )}

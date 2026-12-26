@@ -83,7 +83,6 @@
   --color-ring: var(--ring);
   --color-wire: var(--wire);
   --color-zone: var(--zone);
-  --color-signal: var(--signal);
   --color-good: var(--good);
   --color-bad: var(--bad);
 }

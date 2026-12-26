@@ -46,7 +46,7 @@ export function CodeView({ file, text, line, className }: Props) {
     >
       <div className="relative flex w-max min-w-full">
         <div
-          className="absolute inset-x-0 bg-signal/15"
+          className="absolute inset-x-0 bg-foreground/8"
           style={{ top: (line - 1) * LINE_HEIGHT, height: LINE_HEIGHT }}
         />
         <pre

@@ -66,7 +66,7 @@ export function PartCard({
           className={cn(
             "absolute top-1.5 right-1.5 text-muted-foreground opacity-0 transition-none group-hover/card:opacity-100 focus-visible:opacity-100",
             (selected || drawnInside || drawingInside) && "opacity-100",
-            drawingInside && "text-signal [&_svg]:animate-spin",
+            drawingInside && "[&_svg]:animate-spin",
           )}
         />
       )}
