@@ -1,0 +1,159 @@
+import { useMemo, type Ref } from "react";
+import type { Board, Flow, Part } from "@shared/board";
+import type { OuterBoard } from "@shared/protocol";
+import type { Point } from "@/lib/geometry";
+import type { Target } from "../../navigation/history";
+import { layoutBoard, surround } from "../layout";
+import { findPart, neighboursOf } from "../model";
+import { buildTimeline } from "../story/timeline";
+import { boxStyle } from "./box-style";
+import { GroupZone } from "./GroupZone";
+import { PartCard } from "./PartCard";
+import type { Scene } from "./stage-engine";
+import { SurroundingBoard } from "./SurroundingBoard";
+import { useCanvasClicks } from "./useCanvasClicks";
+import { useStageEngine, type CanvasHandle } from "./useStageEngine";
+import { WireLayer } from "./WireLayer";
+import { wirePath } from "./wire-path";
+
+export type { CanvasHandle } from "./useStageEngine";
+
+/** Room for the title bar. */
+const TOP = 52;
+
+type Props = {
+  ref: Ref<CanvasHandle>;
+  board: Board;
+  /** The boards this one is inside of, nearest first. */
+  outer: OuterBoard[];
+  /** The group that is open. */
+  group: string | null;
+  /** The flow being told. Without one, the board is at rest. */
+  told?: Flow;
+  step: number;
+  playing: boolean;
+  /** Height covered by what floats at the bottom. */
+  roomBelow: number;
+  selected: string | null;
+  highlighted: string[];
+  /** Parts whose insides are already drawn. */
+  drawnInside: string[];
+  drawingInside: string[];
+  canOpen(part: Part): boolean;
+  onSelect(partId: string): void;
+  onOpen(partId: string): void;
+  /** Go out this many levels, to what was clicked there. */
+  onLeave(levels: number, target: Target): void;
+  onSelectGroup(groupId: string): void;
+  /** Empty space was clicked. */
+  onClickAway(): void;
+  onStep(step: number): void;
+  onEnd(): void;
+};
+
+/** The board itself: cards, wires and moving packets, with the boards outside it around the edges. */
+export function BoardCanvas(props: Props) {
+  const { board, outer, group, told, selected, highlighted, drawnInside, drawingInside } = props;
+  const { canOpen, onSelect, onOpen, onLeave, onSelectGroup } = props;
+
+  const layout = useMemo(() => layoutBoard(board), [board]);
+  const paths = useMemo(() => toPaths(layout.wires), [layout]);
+  const surroundings = useMemo(
+    () => surround(layout, outer).map((s) => ({ ...s, box: s.layout, paths: toPaths(s.layout.wires) })),
+    [layout, outer],
+  );
+  const story = useMemo(
+    () => (told ? buildTimeline(told, { wires: board.wires, paths }) : null),
+    [told, board, paths],
+  );
+  const scene = useMemo<Scene>(
+    () => ({ layout, top: TOP, paths, story, surroundings }),
+    [layout, paths, story, surroundings],
+  );
+
+  const { root, world, canvas, snapshot } = useStageEngine({
+    ref: props.ref,
+    scene,
+    step: props.step,
+    playing: props.playing,
+    quiet: highlighted.length > 0,
+    roomBelow: props.roomBelow,
+    onStep: props.onStep,
+    onEnd: props.onEnd,
+  });
+  useCanvasClicks(root, {
+    onClickAway: props.onClickAway,
+    onDoubleClick(partId) {
+      const part = findPart(board, partId);
+      if (part && canOpen(part)) onOpen(partId);
+    },
+  });
+
+  const beat = story?.[snapshot.beat];
+  const focus = useMemo(() => {
+    if (highlighted.length)
+      return new Set([...highlighted, ...(selected ? neighboursOf(board, selected) : [])]);
+    return beat?.focus ?? null;
+  }, [highlighted, selected, beat, board]);
+  const activeWires = useMemo(() => {
+    const ids = highlighted.length ? [] : (beat?.moves.map((m) => m.wire) ?? []);
+    const linked = board.wires.filter((w) => selected && (w.from === selected || w.to === selected));
+    return new Set([...ids, ...linked.map((w) => w.id)]);
+  }, [highlighted, selected, beat, board]);
+  const status = highlighted.length || !beat ? [] : snapshot.lines.flatMap((i) => beat.lines[i] ?? []);
+
+  return (
+    <div
+      ref={root}
+      className="relative size-full cursor-grab touch-none overflow-hidden active:cursor-grabbing"
+    >
+      <div
+        ref={world}
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ width: layout.w, height: layout.h }}
+      >
+        {surroundings
+          .map((surrounding, i) => (
+            <SurroundingBoard
+              key={i}
+              surrounding={surrounding}
+              paths={surrounding.paths}
+              onLeave={(target) => onLeave(i + 1, target)}
+            />
+          ))
+          .reverse()}
+        {board.groups.map((g) => (
+          <GroupZone
+            key={g.id}
+            label={g.label}
+            box={layout.groups[g.id]}
+            hint={`About ${g.label}`}
+            selected={g.id === group}
+            onClick={() => onSelectGroup(g.id)}
+          />
+        ))}
+        <WireLayer paths={paths} active={activeWires} faded={focus !== null} />
+        {board.parts.map((part) => (
+          <PartCard
+            key={part.id}
+            part={part}
+            opens={canOpen(part)}
+            style={boxStyle(layout.parts[part.id])}
+            selected={part.id === selected}
+            active={snapshot.active.includes(part.id)}
+            faded={focus !== null && !focus.has(part.id)}
+            drawnInside={drawnInside.includes(part.id)}
+            drawingInside={drawingInside.includes(part.id)}
+            status={status.filter((line) => line.part === part.id)}
+            onSelect={() => onSelect(part.id)}
+            onOpen={() => onOpen(part.id)}
+          />
+        ))}
+      </div>
+      <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
+    </div>
+  );
+}
+
+const toPaths = (wires: Record<string, Point[]>) =>
+  Object.fromEntries(Object.entries(wires).map(([id, corners]) => [id, wirePath(corners)]));

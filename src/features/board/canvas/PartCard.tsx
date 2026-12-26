@@ -1,0 +1,88 @@
+import { cn } from "cn";
+import { LoaderCircle, Search } from "lucide-react";
+import type { CSSProperties } from "react";
+import type { Part, Tone } from "@shared/board";
+import { IconButton } from "@/components/IconButton";
+import type { StatusLine } from "../story/timeline";
+import { CardLabel } from "./CardLabel";
+
+const TONES: Record<Tone, string> = { normal: "", good: "text-good", bad: "text-bad" };
+
+type Props = {
+  part: Part;
+  /** Whether it has an inside to look at. */
+  opens: boolean;
+  style: CSSProperties;
+  selected: boolean;
+  /** Sending or receiving something right now. */
+  active: boolean;
+  faded: boolean;
+  drawnInside: boolean;
+  drawingInside: boolean;
+  status: StatusLine[];
+  onSelect(): void;
+  onOpen(): void;
+};
+
+/**
+ * Nothing on the canvas may fade or slide with CSS. WebKit then redraws the text around it on a layer of its own,
+ * slightly moved, and the whole board seems to jitter.
+ */
+export function PartCard({
+  part,
+  opens,
+  style,
+  selected,
+  active,
+  faded,
+  drawnInside,
+  drawingInside,
+  status,
+  onSelect,
+  onOpen,
+}: Props) {
+  return (
+    <div className="group/card absolute" style={style}>
+      <button
+        type="button"
+        aria-pressed={selected}
+        data-part={part.id}
+        // The second click of a double click looks inside, so it must not undo the first.
+        onClick={(e) => e.detail < 2 && onSelect()}
+        className={cn(
+          "flex size-full items-center gap-3 rounded-lg border bg-card px-3.5 text-left outline-none",
+          "transition-[border-color,box-shadow] duration-200 hover:border-ring focus-visible:border-foreground",
+          active && "border-muted-foreground",
+          selected && "border-foreground shadow-md",
+        )}
+      >
+        <CardLabel part={part} faded={faded} />
+      </button>
+      {opens && (
+        <IconButton
+          icon={drawingInside ? LoaderCircle : Search}
+          label={drawingInside ? `Drawing the inside of ${part.name}` : `Look inside ${part.name}`}
+          onClick={onOpen}
+          className={cn(
+            "absolute top-1.5 right-1.5 text-muted-foreground opacity-0 transition-none group-hover/card:opacity-100 focus-visible:opacity-100",
+            (selected || drawnInside || drawingInside) && "opacity-100",
+            drawingInside && "text-signal [&_svg]:animate-spin",
+          )}
+        />
+      )}
+      {status.length > 0 && <StatusNote lines={status} />}
+    </div>
+  );
+}
+
+function StatusNote({ lines }: { lines: StatusLine[] }) {
+  return (
+    <div className="absolute top-full left-3.5 z-10 -mt-1.5 max-w-full rounded-md border bg-card px-2 py-0.5 font-mono text-[11px] leading-[18px] shadow-sm">
+      {lines.map((line) => (
+        <div key={line.text} className={cn("truncate", TONES[line.tone])}>
+          {line.text}
+        </div>
+      ))}
+    </div>
+  );
+}

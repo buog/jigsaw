@@ -1,0 +1,116 @@
+import { rm } from "node:fs/promises";
+import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
+import type { AskEvent, Command, Input, Output } from "../shared/protocol";
+import { ask } from "./claude/ask";
+import { dismissFailure, drawingInside, forgetJobs, getJob, isBeingRead, startJob } from "./drawing/jobs";
+import { deleteBoards, drawnInside, listRepositories, loadBoard, outerBoards } from "./storage/boards";
+import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
+import { newRepoDir, repoDir } from "./storage/paths";
+import { openInEditor } from "./storage/editor";
+import { readInside, resolveInside } from "./storage/repository";
+
+const MAX_QUESTION_CHARS = 4000;
+
+type Context = { id: number; emit(event: AskEvent): void };
+type Handlers = { [C in Command]: (input: Input<C>, context: Context) => Promise<Output<C>> };
+
+const answering = new Map<number, AbortController>();
+
+export const handlers: Handlers = {
+  list: () => listRepositories(),
+
+  async open({ repo }) {
+    const id = parseRepo(repo);
+    if (!id) throw new Error("Enter a GitHub repository, such as vercel/swr or its link.");
+    if (!(await loadBoard(id))) startJob(id);
+    return id;
+  },
+
+  async openFolder({ path }) {
+    const id = await addFolder(path);
+    if (!(await loadBoard(id))) startJob(id);
+    return id;
+  },
+
+  async remove({ board }) {
+    if (!isBoardId(board)) throw new Error("There is no such project.");
+    const id = rootId(board);
+    if (isBeingRead(id))
+      throw new Error("Claude is still drawing this project. Remove it once that is done.");
+    forgetJobs(id);
+    await deleteBoards(id);
+    // Only ever the copy this app downloaded, never a person's own folder.
+    if (isFolder(id)) await forgetFolder(id);
+    else for (const dir of [repoDir(id), newRepoDir(id)]) await rm(dir, { recursive: true, force: true });
+    return null;
+  },
+
+  async draw({ board, again }) {
+    if (!isBoardId(board)) throw new Error("There is no such board.");
+    if (again) startJob(board);
+    else if (await loadBoard(board)) dismissFailure(board);
+    // After a failure, show why and let the person decide whether to try again.
+    else if (!getJob(board)) startJob(board);
+    return null;
+  },
+
+  async progress({ board }) {
+    // The board is saved before its job ends, so look at the job first.
+    const job = getJob(board);
+    return { job, drawn: (await loadBoard(board)) !== null };
+  },
+
+  async status({ board }) {
+    return {
+      job: getJob(board),
+      board: await loadBoard(board),
+      outer: await outerBoards(board),
+      drawnInside: await drawnInside(board),
+      drawingInside: drawingInside(board),
+    };
+  },
+
+  async file({ board, path }) {
+    const text = (await loadBoard(board)) && (await readInside(await codeRoot(board), path));
+    if (!text) throw new Error("That file is not in this repository.");
+    return text;
+  },
+
+  async edit({ board, path, line }) {
+    const file = (await loadBoard(board)) && (await resolveInside(await codeRoot(board), path));
+    if (!file) throw new Error("That file is not in this repository.");
+    await openInEditor(file, line);
+    return null;
+  },
+
+  async ask({ board: boardId, question, session }, { id, emit }) {
+    const board = await loadBoard(boardId);
+    if (!board) throw new Error("This board no longer exists.");
+    const abort = new AbortController();
+    answering.set(id, abort);
+    try {
+      const events = ask({
+        root: await codeRoot(boardId),
+        board,
+        question: question.slice(0, MAX_QUESTION_CHARS),
+        session,
+        abort,
+      });
+      for await (const event of events) emit(event);
+    } catch (e) {
+      if (!abort.signal.aborted) throw e;
+    } finally {
+      answering.delete(id);
+    }
+    return null;
+  },
+
+  async stop({ request }) {
+    answering.get(request)?.abort();
+    return null;
+  },
+};
+
+export function stopEverything() {
+  for (const abort of answering.values()) abort.abort();
+}

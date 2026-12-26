@@ -1,0 +1,50 @@
+import type { Board, Flow, Step } from "@shared/board";
+import { partsIn } from "../model";
+
+type Move = Step["moves"][number];
+
+/** The step at which each part first joins a flow, counted from 0. Parts it never reaches are left out. */
+export function firstSteps(board: Board, flow: Flow | undefined): Map<string, number> {
+  const wires = new Map(board.wires.map((w) => [w.id, w]));
+  const steps = new Map<string, number>();
+  flow?.steps.forEach((step, i) => {
+    for (const move of step.moves) {
+      const wire = wires.get(move.wire);
+      if (!wire) continue;
+      const ends = move.back ? [wire.to, wire.from] : [wire.from, wire.to];
+      for (const part of ends) if (!steps.has(part)) steps.set(part, i);
+    }
+  });
+  return steps;
+}
+
+/** The part that sets off the main flow. Without a flow, the first part nothing leads to. */
+export function startOf(board: Board): string | undefined {
+  const [first] = firstSteps(board, board.flows[0]).keys();
+  return first ?? board.parts.find((p) => !board.wires.some((w) => w.to === p.id))?.id;
+}
+
+/** What happens in one group: its share of every flow that passes through it, down to what enters, moves in and leaves it. */
+export function flowsThrough(board: Board, groupId: string): Flow[] {
+  const members = partsIn(board, groupId).map((p) => p.id);
+  const wires = new Map(board.wires.map((w) => [w.id, w]));
+  const endsOf = (move: Move) => {
+    const wire = wires.get(move.wire);
+    return wire ? [wire.from, wire.to] : [];
+  };
+  const passes = (move: Move) => endsOf(move).some((part) => members.includes(part));
+
+  return board.flows.flatMap((flow) => {
+    const steps = flow.steps.flatMap((step) => {
+      const moves = step.moves.filter(passes);
+      if (!moves.length) return [];
+      const focus = [...new Set([...members, ...moves.flatMap(endsOf)])];
+      const lines = step.lines
+        .filter((line) => focus.includes(line.part))
+        // A line waits for a number of moves, and some of those may be gone.
+        .map((line) => ({ ...line, after: step.moves.slice(0, line.after).filter(passes).length }));
+      return [{ ...step, focus, moves, lines }];
+    });
+    return steps.length ? [{ ...flow, steps }] : [];
+  });
+}

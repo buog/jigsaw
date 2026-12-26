@@ -1,0 +1,80 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+/// The program that reads repositories and talks to Claude. It speaks one JSON object per line.
+#[derive(Default)]
+struct Helper(Mutex<Option<(Child, ChildStdin)>>);
+
+fn start(app: &AppHandle) -> Result<(Child, ChildStdin), String> {
+    let text = |e: &dyn std::fmt::Display| format!("Could not start the part of the app that reads code: {e}");
+    let exe = std::env::current_exe().map_err(|e| text(&e))?.with_file_name("helper");
+    let data = app.path().app_data_dir().map_err(|e| text(&e))?;
+    std::fs::create_dir_all(&data).map_err(|e| text(&e))?;
+    let mut child = Command::new(exe)
+        .env("BOARD_DATA", &data)
+        .current_dir(&data)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| text(&e))?;
+    let input = child.stdin.take().ok_or("The helper has no input.")?;
+    let output = child.stdout.take().ok_or("The helper has no output.")?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).lines().map_while(Result::ok) {
+            let _ = app.emit("helper", line);
+        }
+        let _ = app.emit("helper-ended", ());
+    });
+    Ok((child, input))
+}
+
+#[tauri::command]
+fn send(app: AppHandle, helper: State<Helper>, line: String) -> Result<(), String> {
+    if line.contains('\n') {
+        return Err("A message must be one line.".into());
+    }
+    let mut slot = helper.0.lock().map_err(|e| e.to_string())?;
+    let gone = match slot.as_mut() {
+        Some((child, _)) => !matches!(child.try_wait(), Ok(None)),
+        None => true,
+    };
+    if gone {
+        *slot = Some(start(&app)?);
+    }
+    let (_, input) = slot.as_mut().ok_or("The helper is not running.")?;
+    writeln!(input, "{line}").and_then(|_| input.flush()).map_err(|e| e.to_string())
+}
+
+/// Shows the Mac's own folder picker. Gives nothing if the person cancels.
+#[tauri::command]
+async fn choose_folder(window: WebviewWindow) -> Option<String> {
+    let picker = window.dialog().file().set_parent(&window).set_title("Choose a project folder");
+    let folder = picker.blocking_pick_folder()?.into_path().ok()?;
+    Some(folder.to_string_lossy().into_owned())
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Helper::default())
+        .invoke_handler(tauri::generate_handler![send, choose_folder])
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                // Closing its input lets the helper stop Claude before it exits.
+                if let Ok(mut slot) = app.state::<Helper>().0.lock() {
+                    if let Some((mut child, input)) = slot.take() {
+                        drop(input);
+                        let _ = child.wait();
+                    }
+                }
+            }
+        });
+}

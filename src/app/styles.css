@@ -1,0 +1,133 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.5rem;
+  --background: #fbfbfa;
+  --foreground: #1b1b1a;
+  --card: #fff;
+  --card-foreground: #1b1b1a;
+  --popover: #fff;
+  --popover-foreground: #1b1b1a;
+  --primary: #1b1b1a;
+  --primary-foreground: #fff;
+  --secondary: #f1f1ef;
+  --secondary-foreground: #1b1b1a;
+  --muted: #f4f4f2;
+  --muted-foreground: #6d6d69;
+  --accent: #f1f1ef;
+  --accent-foreground: #1b1b1a;
+  --destructive: #c21f3a;
+  --border: #e6e6e3;
+  --input: #dcdcd8;
+  --ring: #a3a39d;
+  --wire: #cfcfca;
+  --zone: #f4f4f2;
+  --signal: #ee7518;
+  --good: #1a7f4e;
+  --bad: #c21f3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #131313;
+    --foreground: #ececea;
+    --card: #1c1c1c;
+    --card-foreground: #ececea;
+    --popover: #1f1f1f;
+    --popover-foreground: #ececea;
+    --primary: #ececea;
+    --primary-foreground: #161616;
+    --secondary: #282828;
+    --secondary-foreground: #ececea;
+    --muted: #232323;
+    --muted-foreground: #9b9b96;
+    --accent: #2a2a2a;
+    --accent-foreground: #ececea;
+    --destructive: #ff6f85;
+    --border: #2c2c2b;
+    --input: #383837;
+    --ring: #6b6b67;
+    --wire: #444442;
+    --zone: #181818;
+    --signal: #ff9648;
+    --good: #4cc38a;
+    --bad: #ff6f85;
+  }
+}
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-wire: var(--wire);
+  --color-zone: var(--zone);
+  --color-signal: var(--signal);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-[13px] leading-5 antialiased cursor-default select-none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Every icon is drawn with the same line. */
+.lucide {
+  stroke-width: 1.6;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+/* A short line sliding along a track, for work with no known end. */
+@theme {
+  --animate-slide: slide 1.8s ease-in-out infinite;
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+}

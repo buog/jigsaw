@@ -1,0 +1,77 @@
+import { cn } from "cn";
+import { Pause, Play, Square } from "lucide-react";
+import type { Flow } from "@shared/board";
+import { IconButton } from "@/components/IconButton";
+import { Pager } from "@/components/Pager";
+
+/** How much of the board's bottom edge the player covers. */
+export const PLAYER_ROOM = 132;
+
+type Props = {
+  flow: Flow;
+  step: number;
+  playing: boolean;
+  onTogglePlay(): void;
+  onStep(step: number): void;
+  onStop(): void;
+};
+
+/** Floats at the bottom of the board while a flow is told: the step on screen, and the controls. */
+export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onStop }: Props) {
+  const current = flow.steps[step];
+  return (
+    <section
+      aria-label={flow.title}
+      className="absolute bottom-4 left-1/2 w-[460px] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-xl border bg-card shadow-md"
+    >
+      {/* Always two lines of text, so the controls stay put from step to step. */}
+      <div className="px-3.5 pt-3">
+        <p className="truncate font-medium">{current?.title}</p>
+        <p className="line-clamp-2 h-[2lh] text-[12px] text-muted-foreground" title={current?.text}>
+          {current?.text}
+        </p>
+      </div>
+      <div className="flex items-center gap-1 p-2">
+        <IconButton
+          filled
+          icon={playing ? Pause : Play}
+          label={playing ? "Pause" : "Play"}
+          shortcut="Space"
+          onClick={onTogglePlay}
+        />
+        <IconButton filled icon={Square} label="Stop" shortcut="Esc" onClick={onStop} />
+        <ol className="mx-1.5 flex min-w-0 flex-1 gap-1">
+          {flow.steps.map(({ title }, i) => (
+            <li key={i} className="flex-1">
+              <button
+                type="button"
+                title={title}
+                aria-label={`Step ${i + 1}: ${title}`}
+                aria-current={i === step ? "step" : undefined}
+                className="group block w-full rounded-sm py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                onClick={() => onStep(i)}
+              >
+                <span
+                  className={cn(
+                    "block h-1 rounded-full",
+                    i === step && "bg-signal",
+                    i < step && "bg-muted-foreground/60",
+                    i > step && "bg-border group-hover:bg-muted-foreground/40",
+                  )}
+                />
+              </button>
+            </li>
+          ))}
+        </ol>
+        <Pager
+          arrowKeys
+          unit="step"
+          index={step}
+          count={flow.steps.length}
+          label={flow.title}
+          onChange={onStep}
+        />
+      </div>
+    </section>
+  );
+}

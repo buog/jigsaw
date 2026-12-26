@@ -1,0 +1,61 @@
+import type { Board, Job } from "./board";
+
+/** Everything the window can ask the helper program to do, with what it gets back. */
+export type Commands = {
+  list: { input: Record<string, never>; output: BoardSummary[] };
+  /** Opens a GitHub repository and returns its id. */
+  open: { input: { repo: string }; output: string };
+  /** The same for a folder on this computer. */
+  openFolder: { input: { path: string }; output: string };
+  /** Forgets a project and its boards. A person's own folder is left alone. */
+  remove: { input: { board: string }; output: null };
+  draw: { input: { board: string; again?: boolean }; output: null };
+  progress: { input: { board: string }; output: Progress };
+  status: { input: { board: string }; output: BoardStatus };
+  /** The text of one file. */
+  file: { input: { board: string; path: string }; output: string };
+  /** Opens a file in the person's own code editor. */
+  edit: { input: { board: string; path: string; line: number }; output: null };
+  ask: { input: { board: string; question: string; session?: string }; output: null };
+  stop: { input: { request: number }; output: null };
+};
+export type Command = keyof Commands;
+export type Input<C extends Command> = Commands[C]["input"];
+export type Output<C extends Command> = Commands[C]["output"];
+
+export type Request = { [C in Command]: { id: number; command: C; input: Input<C> } }[Command];
+export type Reply =
+  { id: number; event: AskEvent } | { id: number; data: unknown } | { id: number; error: string };
+
+export type BoardSummary = {
+  id: string;
+  repo: string;
+  name: string;
+  summary: string;
+  madeAt: string;
+  /** Where it is, if it is a folder on this computer. */
+  folder: string | null;
+};
+/** A board, and the part of it that was opened. */
+export type OuterBoard = { board: Board; part: string };
+/** How a drawing is going. No job and drawn means it is finished. */
+export type Progress = { job?: Job; drawn: boolean };
+export type BoardStatus = {
+  /** Set while the board is being drawn, and after that failed. A redraw keeps the old board beside it. */
+  job?: Job;
+  board?: Board | null;
+  /** Parts whose insides are already drawn. */
+  drawnInside?: string[];
+  /** Parts whose insides are being drawn right now. */
+  drawingInside?: string[];
+  /** The boards this one is inside of, nearest first. */
+  outer?: OuterBoard[];
+};
+
+/** What streams back while Claude answers. */
+export type AskEvent =
+  | { type: "session"; id: string }
+  | { type: "progress"; text: string }
+  | { type: "highlight"; parts: string[] }
+  | { type: "text"; text: string }
+  | { type: "error"; message: string };
