@@ -68,7 +68,13 @@ it("goes back to the group after looking at a part in it", () => {
 });
 it("shows the chat in place of a part or group, but beside a flow of the whole board", () => {
   const group = run({ type: "toggleGroup", group: "data" });
-  expect(boardReducer(group, { type: "showChat" })).toEqual(INITIAL_STATE);
+  const chatting = boardReducer(group, { type: "showChat" });
+  expect(chatting).toEqual({ ...INITIAL_STATE, chatting: true });
+  expect(boardReducer(chatting, { type: "closeChat" })).toEqual(INITIAL_STATE);
   const part = run({ type: "chooseFlow", flow: 1 }, { type: "select", part: "api" });
   expect(boardReducer(part, { type: "showChat" })).toMatchObject({ selected: null, telling: true, flow: 1 });
+});
+it("goes back to the chat after looking at a part from it", () => {
+  const part = run({ type: "showChat" }, { type: "select", part: "api" });
+  expect(boardReducer(part, { type: "clearSelection" })).toEqual({ ...INITIAL_STATE, chatting: true });
 });

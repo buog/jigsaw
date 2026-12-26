@@ -1,14 +1,13 @@
 import { Search } from "lucide-react";
 import type { Board, Part } from "@shared/board";
 import { PagedSection } from "@/components/PagedSection";
+import { Section } from "@/components/Section";
 import { Button } from "@/components/ui/button";
 import { CodeSnippet } from "../code/CodeSnippet";
 import { Connections } from "./Connections";
 import { canLookInside, connectionsOf } from "./model";
 import { ContentRow } from "./ContentRow";
 import { HowItWorks } from "./HowItWorks";
-
-const ROWS_PER_PAGE = 5;
 
 type Props = {
   boardId: string;
@@ -40,15 +39,15 @@ export function PartDetails({ boardId, board, part, onSelect, onOpen }: Props) {
         </Button>
       )}
       {!!part.how?.length && <HowItWorks boardId={boardId} rules={part.how} />}
-      <PagedSection title={part.rowsTitle ?? "Contains"} items={part.rows} pageSize={ROWS_PER_PAGE}>
-        {(rows) => (
+      {part.rows.length > 0 && (
+        <Section title={part.rowsTitle ?? "Contains"}>
           <ul className="divide-y overflow-hidden rounded-lg border">
-            {rows.map((row) => (
+            {part.rows.map((row) => (
               <ContentRow key={`${row.label} ${row.value}`} boardId={boardId} row={row} />
             ))}
           </ul>
-        )}
-      </PagedSection>
+        </Section>
+      )}
       <Connections items={connectionsOf(board, part.id)} onSelect={onSelect} />
       <PagedSection title="Code" items={part.proof} pageSize={1}>
         {([proof]) => (

@@ -1,14 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 import { ErrorText } from "@/components/ErrorText";
-import { ListRow } from "@/components/ListRow";
 import { Answer } from "./Answer";
 import type { Turn } from "./useChat";
 
 const NEAR_BOTTOM = 60;
 
-type Props = { board: string; turns: Turn[]; suggestions: string[]; onAsk(question: string): void };
+type Props = { board: string; turns: Turn[] };
 
-export function ChatThread({ board, turns, suggestions, onAsk }: Props) {
+export function ChatThread({ board, turns }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   // Keep the newest words in view, unless the reader has scrolled up.
@@ -25,19 +24,6 @@ export function ChatThread({ board, turns, suggestions, onAsk }: Props) {
         following.current = t.scrollHeight - t.scrollTop - t.clientHeight < NEAR_BOTTOM;
       }}
     >
-      {turns.length === 0 && (
-        <div className="-mx-2 mt-auto">
-          {suggestions.map((question) => (
-            <ListRow
-              key={question}
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => onAsk(question)}
-            >
-              {question}
-            </ListRow>
-          ))}
-        </div>
-      )}
       {turns.map((turn, i) => (
         <ChatTurn key={i} board={board} turn={turn} />
       ))}

@@ -46,8 +46,15 @@ export function useBoardControls(
     dispatch({ type: "select", part });
     canvas.current?.lookAt(partsAround(board, { type: "part", id: part }));
   }
-  /** One step back towards the whole board: from the part, what an answer pointed at, then the group or flow. */
+  function closeChat() {
+    dispatch({ type: "closeChat" });
+    showAll();
+  }
+  /** Whether anything on the canvas stands out from the rest. */
+  const focused = state.highlighted.length > 0 || state.telling;
+  /** One step back towards the whole board: from the part, what an answer pointed at, the group or flow, the chat. */
   function goBack() {
+    if (!focused) return closeChat();
     dispatch({ type: state.highlighted.length ? "clearSelection" : "stopTelling" });
     showAll();
   }
@@ -84,7 +91,8 @@ export function useBoardControls(
     flows,
     told,
     /** Whether there is anything to go back from. */
-    canGoBack: state.highlighted.length > 0 || state.telling,
+    canGoBack: focused || state.chatting,
+    focused,
     highlight,
     lookAtSelected,
     select,
@@ -95,8 +103,10 @@ export function useBoardControls(
     togglePlay,
     goToStep,
     stopTelling: () => dispatch({ type: "stopTelling" }),
+    closeChat,
     showChat: () => dispatch({ type: "showChat" }),
     onStep: (step: number) => dispatch({ type: "stepped", step }),
     onEnd: () => dispatch({ type: "ended" }),
   };
 }
+export type BoardControls = ReturnType<typeof useBoardControls>;

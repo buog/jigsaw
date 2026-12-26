@@ -16,7 +16,7 @@ import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
 import { canLookInside, findPart } from "./model";
 import { SidePanel } from "./SidePanel";
-import { FlowList, type FlowSet } from "./story/FlowList";
+import { FlowList } from "./story/FlowList";
 import { FlowPlayer, PLAYER_ROOM } from "./story/FlowPlayer";
 import { useBoardControls } from "./useBoardControls";
 
@@ -29,7 +29,7 @@ type Props = {
   navigation: Navigation;
 };
 
-/** A board with everything around it: flows on the left, and details or chat on the right. */
+/** A board with everything around it: every flow on the left, and what is on screen explained on the right. */
 export function BoardView({ id, board, outer, drawnInside, drawingInside, navigation }: Props) {
   const [arrival] = useState(navigation.place.target);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
@@ -37,7 +37,7 @@ export function BoardView({ id, board, outer, drawnInside, drawingInside, naviga
   const chatInput = useRef<HTMLTextAreaElement>(null);
   const drawings = useDrawings();
   const controls = useBoardControls(board, canvas, arrival);
-  const { state, selected, group, flows, told } = controls;
+  const { state, selected, group, told } = controls;
   const chat = useChat(id, controls.highlight);
 
   function open(partId: string) {
@@ -66,18 +66,14 @@ export function BoardView({ id, board, outer, drawnInside, drawingInside, naviga
     arrowright: told && step < told.steps.length - 1 ? () => controls.goToStep(step + 1) : undefined,
   });
 
-  const flowSets: FlowSet[] = [
-    ...(group ? [{ group: group.id, title: group.label, flows }] : []),
-    { group: null, title: group ? "All flows" : "Flows", flows: board.flows },
-  ];
-
   return (
     <div className="flex h-full">
       <Sidebar boardId={id} project={navigation.place.names[0]!}>
         <FlowList
-          sets={flowSets}
-          telling={state.telling ? state : null}
-          onStart={controls.startFlow}
+          flows={board.flows}
+          told={group ? undefined : told}
+          playing={state.playing}
+          onStart={(flow) => controls.startFlow(null, flow)}
           onTogglePlay={controls.togglePlay}
         />
       </Sidebar>
@@ -104,7 +100,7 @@ export function BoardView({ id, board, outer, drawnInside, drawingInside, naviga
             canOpen={(part) => canLookInside(id, part)}
             onSelect={controls.togglePart}
             onSelectGroup={controls.toggleGroup}
-            onClickAway={() => controls.canGoBack && controls.goBack()}
+            onClickAway={() => controls.focused && controls.goBack()}
             onOpen={open}
             onLeave={leave}
             onStep={controls.onStep}
@@ -135,16 +131,12 @@ export function BoardView({ id, board, outer, drawnInside, drawingInside, naviga
       <SidePanel
         boardId={id}
         board={board}
-        part={selected}
-        group={group}
+        controls={controls}
         roomTaken={SIDEBAR_WIDTH}
         chat={chat}
         inputRef={chatInput}
         onAsk={ask}
-        onSelect={controls.select}
         onOpen={open}
-        onBack={controls.goBack}
-        onResized={controls.lookAtSelected}
       />
       <ConfirmDialog
         open={confirmingRedraw}
