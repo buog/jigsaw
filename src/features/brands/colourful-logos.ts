@@ -1,3 +1,4 @@
+import { siPostgresql } from "simple-icons";
 import type { Logo } from "./logos";
 
 /** Logos known by having several colours. Their shapes together make the logo. */
@@ -25,6 +26,11 @@ export const COLOURFUL_LOGOS = {
     { hex: "7FBA00", path: "M12.5 1H23v10.5H12.5z" },
     { hex: "00A4EF", path: "M1 12.5h10.5V23H1z" },
     { hex: "FFB900", path: "M12.5 12.5H23V23H12.5z" },
+  ],
+  // Only the lines are in the set. What they go around, which is all but the first shape, is the elephant.
+  postgres: [
+    { hex: "336791", path: siPostgresql.path.slice(siPostgresql.path.indexOf("M", 1)) },
+    { hex: "FFFFFF", path: siPostgresql.path },
   ],
   slack: [
     {
