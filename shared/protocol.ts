@@ -1,4 +1,5 @@
 import type { Board, Job } from "./board";
+import type { Chat, ChatSummary, Turn } from "./chat";
 import type { PartTables } from "./tables";
 
 /** Everything the window can ask the helper program to do, with what it gets back. */
@@ -8,7 +9,7 @@ export type Commands = {
   open: { input: { repo: string }; output: string };
   /** The same for a folder on this computer. */
   openFolder: { input: { path: string }; output: string };
-  /** Forgets a project and its boards. A person's own folder is left alone. */
+  /** Forgets a project, its boards and its chats. A person's own folder is left alone. */
   remove: { input: { board: string }; output: null };
   draw: { input: { board: string; again?: boolean }; output: null };
   /** Stops a drawing. A board that was being redrawn stays as it was. */
@@ -23,7 +24,11 @@ export type Commands = {
   tables: { input: { board: string; part: string }; output: PartTables | null };
   /** Opens a file in the person's own code editor. */
   edit: { input: { board: string; path: string; line: number }; output: null };
-  ask: { input: { board: string; question: string; session?: string }; output: null };
+  /** The chats about the project of a board, newest first. */
+  chats: { input: { board: string }; output: ChatSummary[] };
+  chat: { input: { board: string; chat: string }; output: Chat };
+  /** Asks in a chat, about a part or the whole board. A chat that does not exist yet is started. */
+  ask: { input: { board: string; chat: string; question: string; part?: string }; output: Turn };
   stop: { input: { request: number }; output: null };
 };
 export type Command = keyof Commands;

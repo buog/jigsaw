@@ -1,14 +1,24 @@
 import { TitleBar } from "../navigation/TitleBar";
 import { pathTo } from "../navigation/path";
+import type { OnScreen } from "../chat/useChats";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardView } from "./BoardView";
 import { DrawingFailed, DrawingInProgress } from "../drawing/DrawingPage";
 import { useDrawings } from "../drawing/useDrawings";
 import { HOME } from "../navigation/history";
+import type { PanelState } from "./SidePanel";
 import { useBoard } from "./useBoard";
 
+type Props = {
+  id: string;
+  navigation: Navigation;
+  /** Hears which board and part there is to ask about, or null when there is none. */
+  onScreen(now: OnScreen | null): void;
+  panel: PanelState;
+};
+
 /** One board, whether it is ready, still being drawn, or failed. */
-export function BoardScreen({ id, navigation }: { id: string; navigation: Navigation }) {
+export function BoardScreen({ id, navigation, onScreen, panel }: Props) {
   const { board, outer, drawnInside, drawingInside, job, error } = useBoard(id);
   const drawings = useDrawings();
   const { names } = navigation.place;
@@ -34,6 +44,8 @@ export function BoardScreen({ id, navigation }: { id: string; navigation: Naviga
         drawnInside={drawnInside}
         drawingInside={drawingInside}
         navigation={navigation}
+        onScreen={onScreen}
+        panel={panel}
       />
     );
   return (

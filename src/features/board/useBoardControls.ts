@@ -47,19 +47,14 @@ export function useBoardControls(
     dispatch({ type: "select", part });
     canvas.current?.lookAt(partsAround(board, part));
   }
-  function closeChat() {
-    dispatch({ type: "closeChat" });
-    showAll();
-  }
   function showBoard() {
     dispatch({ type: "showBoard" });
     showAll();
   }
   /** Whether anything on the canvas stands out from the rest. */
   const focused = !!state.selected || state.highlighted.length > 0 || state.telling;
-  /** One step back towards the whole board: from the part, what an answer pointed at, the flow, the chat. */
+  /** One step back towards the whole board: from the part, what an answer pointed at, or the flow. */
   function goBack() {
-    if (!focused) return closeChat();
     dispatch({ type: state.selected || state.highlighted.length ? "clearSelection" : "stopTelling" });
     showAll();
   }
@@ -88,19 +83,17 @@ export function useBoardControls(
     showAll();
   }
 
-  /** From the board to what is open on it: a part, or the chat. */
-  const path: Crumb[] = [];
-  if (selected) path.push({ label: selected.name, onSelect: () => select(selected.id) });
-  if (!path.length && state.chatting) path.push({ label: "Chat", onSelect: closeChat });
+  /** From the board to the part that is open on it. */
+  const path: Crumb[] = selected ? [{ label: selected.name, onSelect: () => select(selected.id) }] : [];
 
   return {
     state,
     path,
     selected,
     partFlows,
+    /** The flows of the whole board. */
+    flows: board.flows,
     told,
-    /** Whether there is anything to go back from. */
-    canGoBack: focused || state.chatting,
     focused,
     highlight,
     lookAtSelected,
@@ -113,7 +106,6 @@ export function useBoardControls(
     goToStep,
     stopTelling: () => dispatch({ type: "stopTelling" }),
     showBoard,
-    showChat: () => dispatch({ type: "showChat" }),
     onStep: (step: number) => dispatch({ type: "stepped", step }),
     onEnd: () => dispatch({ type: "ended" }),
   };

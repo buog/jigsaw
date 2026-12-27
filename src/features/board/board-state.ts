@@ -11,16 +11,11 @@ export type BoardState = {
   selected: string | null;
   /** Parts that stay bright while the rest fade. */
   highlighted: string[];
-  /** Whether the chat is shown in place of the whole board's details. An open part goes in front. */
-  chatting: boolean;
 };
 export type BoardAction =
   | { type: "select"; part: string }
   | { type: "highlight"; parts: string[] }
   | { type: "clearSelection" }
-  /** Lets go of the part in front of the chat. What an answer points at stays bright. */
-  | { type: "showChat" }
-  | { type: "closeChat" }
   /** Leaves everything, back to the whole board at rest. */
   | { type: "showBoard" }
   | { type: "chooseFlow"; flow: number }
@@ -40,7 +35,6 @@ export const INITIAL_STATE: BoardState = {
   playing: false,
   selected: null,
   highlighted: [],
-  chatting: false,
 };
 /** Opens a board with a part already open, as when it was clicked from inside its neighbour. */
 export const initialState = (part?: string): BoardState =>
@@ -74,10 +68,6 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       return { ...leavePart(state), highlighted: action.parts, playing: false };
     case "clearSelection":
       return { ...leavePart(state), ...NOTHING_SELECTED };
-    case "showChat":
-      return { ...leavePart(state), selected: null, chatting: true };
-    case "closeChat":
-      return { ...leavePart(state), ...NOTHING_SELECTED, chatting: false };
     case "chooseFlow":
       return {
         ...state,
@@ -89,7 +79,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         step: 0,
       };
     case "showBoard":
-      return { ...atRest(state), ...NOTHING_SELECTED, chatting: false };
+      return { ...atRest(state), ...NOTHING_SELECTED };
     case "choosePartFlow":
       return {
         ...state,

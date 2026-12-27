@@ -14,7 +14,6 @@ import { ContentRow } from "./ContentRow";
 import { HowItWorks } from "./HowItWorks";
 import { AllTablesRow, TableRow } from "./tables";
 import { useTables } from "./useTables";
-import { FlowRows, type FlowRowsProps } from "./story/FlowRows";
 
 /** The rest are a click away, on their map. */
 const MAX_TABLES = 10;
@@ -23,7 +22,6 @@ type Props = {
   boardId: string;
   board: Board;
   part: Part;
-  flows: FlowRowsProps;
   /** Whether its inside is ready, or being drawn. */
   drawn: boolean;
   drawing: boolean;
@@ -35,12 +33,11 @@ type Props = {
   onOpenAllTables(): void;
 };
 
-/** A look at a part: what it does, its basics, the tables of a database, the flows through it, how it works, what it talks to, and its code. */
+/** A look at a part: what it does, its basics, the tables of a database, how it works, what it talks to, and its code. */
 export function PartDetails({
   boardId,
   board,
   part,
-  flows,
   drawn,
   drawing,
   onSelect,
@@ -100,11 +97,6 @@ export function PartDetails({
               shown !== tables && <AllTablesRow total={tables.length} onClick={() => onOpen(part.id)} />
             )}
           </div>
-        </Section>
-      )}
-      {flows.flows.length > 0 && (
-        <Section title="Flows">
-          <FlowRows {...flows} />
         </Section>
       )}
       {!!part.how?.length && <HowItWorks boardId={boardId} rules={part.how} />}

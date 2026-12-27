@@ -33,10 +33,7 @@ const ICONS: Record<PartKind, LucideIcon> = {
 export function PartIcon({ part, className }: { part: Part; className?: string }) {
   const brand = brandOf(part);
   const Icon = ICONS[part.kind];
-  const style = cn("size-4 shrink-0 text-muted-foreground", className);
-  return brand ? (
-    <BrandLogo brand={brand} className={style} />
-  ) : (
-    <Icon aria-hidden="true" className={style} />
-  );
+  const style = cn("size-4 shrink-0", className);
+  if (brand) return <BrandLogo brand={brand} className={style} />;
+  return <Icon aria-hidden="true" className={cn(style, "text-muted-foreground")} />;
 }

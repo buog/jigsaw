@@ -15,9 +15,9 @@ const NAMES: Partial<Record<Brand, string>> = {
   googlecloud: "Google Cloud|GCP",
   gmail: "Gmail",
   google: "Google",
-  s3: "(?:Amazon |AWS )?S3",
   dynamodb: "(?:Amazon |AWS )?DynamoDB",
-  aws: "AWS|Amazon Web Services",
+  // S3's own logo is a drawing of a bucket, which few people know as a logo.
+  aws: "(?:Amazon |AWS )?S3|AWS|Amazon Web Services",
   azure: "(?:Microsoft )?Azure",
   microsoft: "Microsoft",
   algolia: "Algolia",

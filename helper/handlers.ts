@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
-import { ask } from "./claude/ask";
+import { answerInChat } from "./claude/chat";
 import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
   cancelJob,
@@ -20,6 +20,7 @@ import {
   outerBoards,
   tablesOf,
 } from "./storage/boards";
+import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
@@ -55,7 +56,7 @@ export const handlers: Handlers = {
       throw new Error("Claude is still drawing this project. Remove it once that is done.");
     forgetAhead(id);
     forgetJobs(id);
-    await deleteBoards(id);
+    await Promise.all([deleteBoards(id), deleteChats(id)]);
     // Only ever the copy this app downloaded, never a person's own folder.
     if (isFolder(id)) await forgetFolder(id);
     else for (const dir of [repoDir(id), newRepoDir(id)]) await rm(dir, { recursive: true, force: true });
@@ -117,26 +118,32 @@ export const handlers: Handlers = {
     return null;
   },
 
-  async ask({ board: boardId, question, session }, { id, emit }) {
+  chats: ({ board }) => listChats(board),
+
+  async chat({ board, chat }) {
+    const found = await loadChat(board, chat);
+    if (!found) throw new Error("This chat no longer exists.");
+    return found;
+  },
+
+  async ask({ board: boardId, chat: chatId, question, part }, { id, emit }) {
     const board = await loadBoard(boardId);
     if (!board) throw new Error("This board no longer exists.");
     const abort = new AbortController();
     answering.set(id, abort);
     try {
-      const events = ask({
-        root: await codeRoot(boardId),
+      return await answerInChat({
+        boardId,
         board,
+        chatId,
         question: question.slice(0, MAX_QUESTION_CHARS),
-        session,
+        part: board.parts.find((p) => p.id === part),
         abort,
+        emit,
       });
-      for await (const event of events) emit(event);
-    } catch (e) {
-      if (!abort.signal.aborted) throw e;
     } finally {
       answering.delete(id);
     }
-    return null;
   },
 
   async stop({ request }) {

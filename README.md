@@ -12,7 +12,7 @@ Repo Board is a Mac app. Point it at a GitHub repository or a folder, and Claude
 - **Watch it work.** Play a flow and follow it across the board, one step at a time.
 - **Look inside.** Open a part to see what it is made of. Databases show the tables that part uses.
 - **Check it.** Drawn parts link to the lines of code they came from.
-- **Ask.** Ask a question, or describe a fix and get a prompt for your coding agent.
+- **Ask.** Ask a question, or describe a fix and get a prompt for your coding agent. Your chats are kept on your Mac.
 
 It only reads your code. It never changes a repository.
 

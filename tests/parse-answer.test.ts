@@ -24,3 +24,12 @@ it("keeps HTML as text", () => {
     { type: "paragraph", content: [{ type: "text", text: "<b>x</b>" }] },
   ]);
 });
+
+it("leaves the bracket of a sentence out of a file name, but keeps those of a folder", () => {
+  const files = (text: string) =>
+    parseAnswer(text).flatMap((block) =>
+      block.type === "fence" ? [] : block.content.flatMap((p) => (p.type === "reference" ? [p.file] : [])),
+    );
+  expect(files("It is read here (README.md:3, src/a.ts:5).")).toEqual(["README.md", "src/a.ts"]);
+  expect(files("See app/(shop)/page.tsx:7.")).toEqual(["app/(shop)/page.tsx"]);
+});

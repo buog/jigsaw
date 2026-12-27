@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Check, Folder, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { isFolder, projectName, rootId } from "@shared/board-id";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -19,7 +19,7 @@ import { useProjects } from "./useProjects";
 type Props = {
   /** The board on screen. */
   boardId: string;
-  /** Written on the button. Without it, the button is only an icon. */
+  /** Written on the button. Without it, the button is only an arrow, for beside the name. */
   name?: string;
 };
 
@@ -49,13 +49,12 @@ export function ProjectMenu({ boardId, name }: Props) {
         trigger={
           <Button
             variant="ghost"
-            size={name ? "xs" : "icon-xs"}
-            className="min-w-0 text-[13px]"
+            size={name ? "sm" : "icon-xs"}
+            className={cn("min-w-0", name ? "gap-1.5 px-2 text-[15px]" : "-ml-1.5 w-5 shrink-0")}
             aria-label={label}
-            title="Switch project"
           >
-            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-            {name && <span className="truncate font-medium">{name}</span>}
+            {name && <span className="truncate font-semibold">{name}</span>}
+            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </Button>
         }
       >
@@ -87,8 +86,8 @@ export function ProjectMenu({ boardId, name }: Props) {
         title={`Remove ${projectName(current)}?`}
         description={
           isFolder(current)
-            ? "Its boards are deleted. Your folder stays as it is."
-            : "Its boards and the downloaded copy of its code are deleted. Nothing changes on GitHub."
+            ? "Its boards and chats are deleted. Your folder stays as it is."
+            : "Its boards, its chats and the downloaded copy of its code are deleted. Nothing changes on GitHub."
         }
         action="Remove"
         onOpenChange={setRemoving}

@@ -11,6 +11,9 @@ type Props = {
   /** Grows as you type. Return sends, Shift-Return starts a new line. */
   multiline?: boolean;
   autoFocus?: boolean;
+  /** What to start with, and who hears of each change, to keep unsent text while the field is away. */
+  initialText?: string;
+  onText?(text: string): void;
   busy?: boolean;
   /** Return false to keep the text. */
   onSubmit(text: string): void | false;
@@ -21,8 +24,24 @@ type Props = {
 
 /** A text box that sends what was typed. */
 export function PromptField(props: Props) {
-  const { placeholder, label, submitLabel, multiline, autoFocus, busy, onSubmit, onStop, inputRef } = props;
-  const [text, setText] = useState("");
+  const {
+    placeholder,
+    label,
+    submitLabel,
+    multiline,
+    autoFocus,
+    initialText = "",
+    onText,
+    busy,
+    onSubmit,
+    onStop,
+    inputRef,
+  } = props;
+  const [text, setShown] = useState(initialText);
+  function setText(next: string) {
+    onText?.(next);
+    setShown(next);
+  }
   const ready = !busy && text.trim() !== "";
 
   function submit(e?: FormEvent) {

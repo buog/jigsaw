@@ -1,17 +1,23 @@
-import { MessageSquare } from "lucide-react";
-import type { Ref } from "react";
+import { History, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { rootId } from "@shared/board-id";
+import { IconButton } from "@/components/IconButton";
 import type { Board } from "@shared/board";
 import type { OuterBoard } from "@shared/protocol";
-import { ListRow } from "@/components/ListRow";
-import { PromptField } from "@/components/PromptField";
+import { Tabs } from "@/components/Tabs";
 import { ResizeHandle } from "@/components/ResizeHandle";
 import { usePanelWidth } from "@/lib/usePanelWidth";
-import { ChatThread } from "../chat/ChatThread";
-import type { Chat } from "../chat/useChat";
+import { useShortcuts } from "@/lib/useShortcuts";
+import { ChatTab } from "../chat/ChatTab";
+import type { Chats } from "../chat/useChats";
 import { BoardDetails } from "./BoardDetails";
+import { FlowsTab } from "./FlowsTab";
 import { PartDetails } from "./PartDetails";
 import { MapDetails, TableDetails } from "./tables";
 import type { BoardControls } from "./useBoardControls";
+
+export type PanelTab = "details" | "flows" | "chat";
+export type PanelState = { chat: Chats; tab: PanelTab; onTab(tab: PanelTab): void };
 
 type Props = {
   boardId: string;
@@ -21,9 +27,7 @@ type Props = {
   drawnInside: string[];
   drawingInside: string[];
   controls: BoardControls;
-  chat: Chat;
-  inputRef: Ref<HTMLTextAreaElement>;
-  onAsk(question: string): void;
+  panel: PanelState;
   onOpen(partId: string): void;
   onStop(partId: string): void;
   onOpenTable(partId: string, tableId: string): void;
@@ -31,16 +35,29 @@ type Props = {
   onOpenAllTables(databaseId?: string): void;
 };
 
-/** Always explains what is on screen: the open part, or else the whole board. A chat takes its place. */
+/** Explains what is on screen, the open part or else the whole board. Flows and the chat have tabs of their own. */
 export function SidePanel(props: Props) {
-  const { boardId, board, outer, controls, chat, inputRef, onAsk, onOpen, onOpenTable, onOpenAllTables } =
-    props;
+  const { boardId, board, outer, controls, onOpen, onOpenTable, onOpenAllTables } = props;
   const { drawnInside, drawingInside, onStop } = props;
-  const { state, selected: part, told } = controls;
+  const { selected: part } = controls;
+  const { chat, onTab } = props.panel;
+  const tab = props.panel.tab === "flows" && !board.flows.length ? "details" : props.panel.tab;
+  const [listing, setListing] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const chatting = tab === "chat";
   const { width, setWidth, resetWidth } = usePanelWidth("side-panel-width");
-  const subject = part?.name;
-  const inChat = !subject && state.chatting;
-  const lastTurn = chat.turns[chat.turns.length - 1];
+
+  function openChat() {
+    onTab("chat");
+    // The box is only there once the tab is.
+    requestAnimationFrame(() => input.current?.focus());
+  }
+  function startNew() {
+    setListing(false);
+    chat.startNew();
+    input.current?.focus();
+  }
+  useShortcuts({ "cmd+k": openChat });
 
   return (
     <aside style={{ width }} className="relative flex shrink-0 flex-col border-l bg-card">
@@ -51,10 +68,47 @@ export function SidePanel(props: Props) {
         onReset={resetWidth}
         onDone={controls.lookAtSelected}
       />
-      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center px-4">
-        <h2 className="truncate text-[16px] font-semibold">{subject ?? (inChat ? "Chat" : board.name)}</h2>
+      <div data-tauri-drag-region className="mb-3 flex h-11 shrink-0 items-center gap-0.5 border-b pr-2 pl-4">
+        <Tabs
+          label="Right side"
+          tabs={[
+            { id: "details", name: "Description" },
+            // A table map has none.
+            ...(board.flows.length ? [{ id: "flows" as const, name: "Flows" }] : []),
+            { id: "chat", name: "Chat" },
+          ]}
+          current={tab}
+          onSelect={(next) => (next === "chat" ? openChat() : onTab(next))}
+        />
+        {chatting && (
+          <div className="ml-auto flex shrink-0 gap-0.5 pl-2">
+            <IconButton
+              icon={History}
+              label="Past chats"
+              aria-pressed={listing}
+              variant={listing ? "secondary" : "ghost"}
+              onClick={() => setListing(!listing)}
+            />
+            <IconButton icon={Plus} label="New chat" onClick={startNew} />
+          </div>
+        )}
       </div>
-      {part?.columns ? (
+      {tab === "details" && (
+        <h2 className="mb-1 px-4 text-[16px] leading-6 font-semibold">{part?.name ?? board.name}</h2>
+      )}
+      {chatting ? (
+        <ChatTab
+          project={rootId(boardId)}
+          chat={chat}
+          subject={part?.name}
+          questions={board.questions}
+          listing={listing}
+          onListing={setListing}
+          inputRef={input}
+        />
+      ) : tab === "flows" ? (
+        <FlowsTab part={part} controls={controls} />
+      ) : part?.columns ? (
         <TableDetails key={part.id} boardId={boardId} table={part} onSelect={controls.select} />
       ) : part ? (
         <PartDetails
@@ -62,13 +116,6 @@ export function SidePanel(props: Props) {
           boardId={boardId}
           board={board}
           part={part}
-          flows={{
-            flows: controls.partFlows,
-            told: state.within ? told : undefined,
-            playing: state.playing,
-            onStart: (flow) => controls.startPartFlow(part.id, flow),
-            onTogglePlay: controls.togglePlay,
-          }}
           onSelect={controls.select}
           drawn={drawnInside.includes(part.id)}
           drawing={drawingInside.includes(part.id)}
@@ -77,41 +124,11 @@ export function SidePanel(props: Props) {
           onOpenTable={(table) => onOpenTable(part.id, table)}
           onOpenAllTables={() => onOpenAllTables(part.id)}
         />
-      ) : inChat ? (
-        <ChatThread board={boardId} turns={chat.turns} />
       ) : board.map ? (
         <MapDetails board={board} onSelect={controls.select} onOpenAll={() => onOpenAllTables()} />
       ) : (
-        <BoardDetails
-          board={board}
-          around={outer[0]}
-          flows={{
-            flows: board.flows,
-            told,
-            playing: state.playing,
-            onStart: (flow) => controls.startFlow(flow),
-            onTogglePlay: controls.togglePlay,
-          }}
-          onAsk={onAsk}
-        />
+        <BoardDetails board={board} around={outer[0]} />
       )}
-      <div className="space-y-1 p-3">
-        {lastTurn && !inChat && (
-          <ListRow aria-label="Show chat" onClick={controls.showChat}>
-            <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate text-muted-foreground">{lastTurn.question}</span>
-          </ListRow>
-        )}
-        <PromptField
-          multiline
-          inputRef={inputRef}
-          placeholder={subject ? `Ask about ${subject}` : "Ask or describe a fix"}
-          submitLabel="Send"
-          busy={chat.busy}
-          onSubmit={onAsk}
-          onStop={chat.stop}
-        />
-      </div>
     </aside>
   );
 }

@@ -36,22 +36,11 @@ it("can open with a part already open", () => {
   expect(initialState("api")).toEqual(run({ type: "select", part: "api" }));
   expect(initialState()).toEqual(INITIAL_STATE);
 });
-it("shows the chat in place of a part, but beside a flow of the whole board", () => {
-  const chatting = run({ type: "select", part: "api" }, { type: "showChat" });
-  expect(chatting).toMatchObject({ selected: null, chatting: true });
-  expect(boardReducer(chatting, { type: "closeChat" })).toEqual(INITIAL_STATE);
-  const part = run({ type: "chooseFlow", flow: 1 }, { type: "select", part: "api" });
-  expect(boardReducer(part, { type: "showChat" })).toMatchObject({ selected: null, telling: true, flow: 1 });
-});
 it("moves within a flow without changing whether it plays", () => {
   const told = run({ type: "chooseFlow", flow: 1 });
   expect(boardReducer(told, { type: "goTo", step: 1 })).toMatchObject({ step: 1, playing: true });
   const paused = boardReducer(told, { type: "togglePlay" });
   expect(boardReducer(paused, { type: "goTo", step: 1 })).toMatchObject({ step: 1, playing: false });
-});
-it("goes back to the chat after looking at a part from it", () => {
-  const part = run({ type: "showChat" }, { type: "select", part: "api" });
-  expect(boardReducer(part, { type: "clearSelection" })).toEqual({ ...INITIAL_STATE, chatting: true });
 });
 it("keeps a part open while its own flow is told", () => {
   const told = run({ type: "select", part: "api" }, { type: "choosePartFlow", flow: 1, part: "api" });
@@ -63,6 +52,10 @@ it("keeps a part open while its own flow is told", () => {
   expect(boardReducer(told, { type: "select", part: "db" })).toEqual(run({ type: "select", part: "db" }));
 });
 it("leaves everything for the whole board", () => {
-  const deep = run({ type: "showChat" }, { type: "select", part: "db" });
+  const deep = run({ type: "chooseFlow", flow: 0 }, { type: "select", part: "db" });
   expect(boardReducer(deep, { type: "showBoard" })).toEqual(INITIAL_STATE);
+});
+it("keeps the open part while an answer points at others", () => {
+  const pointed = run({ type: "select", part: "api" }, { type: "highlight", parts: ["db"] });
+  expect(pointed).toMatchObject({ selected: "api", highlighted: ["db"] });
 });

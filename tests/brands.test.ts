@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import type { Part } from "@shared/board";
 import { brandOf, findBrands } from "@/features/brands/find-brands";
+import { toTags } from "@/features/brands/tags";
+import { readable } from "@/features/brands/readable";
 import { board } from "./fixtures";
 
 const part = (kind: Part["kind"], name: string, basics: Record<string, string> = {}): Part => ({
@@ -32,7 +34,7 @@ it("keeps the plain icon for the repository's own code, and where there is a cho
 it("finds every product in a list", () => {
   expect(named("Google, Okta, Microsoft or OpenID Connect")).toEqual(["google", "okta", "microsoft"]);
   expect(named("Pi 1.12.0, Claude Opus 5.6")).toEqual(["claude"]);
-  expect(named("Folder on disk, or an S3 bucket")).toEqual(["s3"]);
+  expect(named("Folder on disk, or an S3 bucket")).toEqual(["aws"]);
   expect(named("Go 1.25, React 19 and Bun")).toEqual(["go", "react", "bun"]);
 });
 it("does not take plain words for products", () => {
@@ -40,4 +42,27 @@ it("does not take plain words for products", () => {
   expect(named("Express delivery, Linear layout")).toEqual([]);
   expect(named("Clerk at the desk")).toEqual([]);
   expect(named("Reactor, Postgresify")).toEqual([]);
+});
+it("uses a logo's own colour only where it can be seen", () => {
+  expect(readable("D97757", "dark")).toBe("#D97757");
+  expect(readable("181717", "dark")).toBe("var(--foreground)");
+  expect(readable("181717", "light")).toBe("#181717");
+  expect(readable("FFE01B", "light")).toBe("var(--foreground)");
+});
+const tags = (value: string) => toTags(value).map(({ text }) => text);
+
+it("splits a list into tags", () => {
+  expect(tags("eve 1.23.0, Claude Opus 5.6")).toEqual(["eve 1.23.0", "Claude Opus 5.6"]);
+  expect(tags("Folder on disk, or an S3 bucket")).toEqual(["Folder on disk", "S3 bucket"]);
+  expect(tags("Google, Okta, Microsoft or OpenID Connect")).toHaveLength(4);
+  expect(toTags("Docker or Kubernetes").map(({ brand }) => brand)).toEqual(["docker", "kubernetes"]);
+});
+it("keeps what reads as a sentence in one tag", () => {
+  for (const text of [
+    "Container with 4 vCPUs and 12 GiB",
+    "Bun, built into one program",
+    "Medium, low for the inside of a part",
+    "Every minute, and when needed",
+  ])
+    expect(tags(text)).toEqual([text]);
 });

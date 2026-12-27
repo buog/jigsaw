@@ -1,9 +1,27 @@
 import { cn } from "cn";
-import { LOGOS, type Brand } from "./logos";
+import type { CSSProperties } from "react";
+import { LOGOS, type Brand, type Logo } from "./logos";
+import { readable } from "./readable";
 
-/** A logo in the colour of the text around it, so it stays readable in light and dark. */
-export const BrandLogo = ({ brand, className }: { brand: Brand; className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={cn("shrink-0", className)}>
-    <path d={LOGOS[brand]} />
-  </svg>
-);
+/** A logo in its own colours, or in the colour of text where those would be hard to see. */
+export function BrandLogo({ brand, className }: { brand: Brand; className?: string }) {
+  const logo: Logo = LOGOS[brand];
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("shrink-0", className)}>
+      {Array.isArray(logo) ? (
+        logo.map(({ hex, path }) => <path key={hex} d={path} fill={`#${hex}`} />)
+      ) : (
+        <path
+          d={logo.path}
+          className="fill-(--on-light) dark:fill-(--on-dark)"
+          style={
+            {
+              "--on-light": readable(logo.hex, "light"),
+              "--on-dark": readable(logo.hex, "dark"),
+            } as CSSProperties
+          }
+        />
+      )}
+    </svg>
+  );
+}

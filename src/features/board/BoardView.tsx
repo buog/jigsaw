@@ -1,13 +1,13 @@
 import { cn } from "cn";
 import { MoreHorizontal } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Board } from "@shared/board";
 import { ALL_TABLES, insideId, isInside } from "@shared/board-id";
 import type { OuterBoard } from "@shared/protocol";
 import { ActionMenu } from "@/components/ActionMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useShortcuts } from "@/lib/useShortcuts";
-import { useChat } from "../chat/useChat";
+import type { OnScreen } from "../chat/useChats";
 import { useDrawAhead } from "../drawing/useDrawAhead";
 import { useDrawings } from "../drawing/useDrawings";
 import { placeInside } from "../navigation/history";
@@ -16,7 +16,7 @@ import { TitleBar } from "../navigation/TitleBar";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
 import { findPart, opens } from "./model";
-import { SidePanel } from "./SidePanel";
+import { SidePanel, type PanelState } from "./SidePanel";
 import { FlowPlayer, PLAYER_ROOM } from "./story/FlowPlayer";
 import { useBoardControls } from "./useBoardControls";
 
@@ -29,19 +29,25 @@ type Props = {
   drawnInside: string[];
   drawingInside: string[];
   navigation: Navigation;
+  onScreen(now: OnScreen | null): void;
+  panel: PanelState;
 };
 
 /** A board with everything around it: its flows and what is on screen explained on the right. */
-export function BoardView({ id, board, outer, path, drawnInside, drawingInside, navigation }: Props) {
+export function BoardView(props: Props) {
+  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel } = props;
   const [arrival] = useState(navigation.place.target);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
-  const chatInput = useRef<HTMLTextAreaElement>(null);
   const drawings = useDrawings();
   const ahead = useDrawAhead(id);
   const controls = useBoardControls(board, canvas, arrival);
   const { state, selected, told } = controls;
-  const chat = useChat(id, controls.highlight);
+  const { highlight } = controls;
+  useEffect(() => {
+    onScreen({ id, board, part: selected, highlight });
+    return () => onScreen(null);
+  }, [id, board, selected, highlight, onScreen]);
 
   function open(partId: string) {
     const part = findPart(board, partId);
@@ -62,13 +68,10 @@ export function BoardView({ id, board, outer, path, drawnInside, drawingInside, 
     const part = findPart(board, partId);
     if (part) void drawings.open({ ...placeInside(navigation.place, part), target: table });
   }
-  function ask(question: string) {
-    void chat.ask(question, selected);
-    controls.showChat();
-  }
   function stepOut() {
-    if (document.activeElement === chatInput.current) chatInput.current?.blur();
-    else if (controls.canGoBack) controls.goBack();
+    const typingIn = document.activeElement;
+    if (typingIn instanceof HTMLTextAreaElement) typingIn.blur();
+    else if (controls.focused) controls.goBack();
     else leave(1);
   }
 
@@ -76,7 +79,6 @@ export function BoardView({ id, board, outer, path, drawnInside, drawingInside, 
   const here = path[path.length - 1];
   const { step } = state;
   useShortcuts({
-    "cmd+k": () => chatInput.current?.focus(),
     escape: stepOut,
     space: board.flows.length ? controls.togglePlay : undefined,
     arrowleft: told && step > 0 ? () => controls.goToStep(step - 1) : undefined,
@@ -105,7 +107,10 @@ export function BoardView({ id, board, outer, path, drawnInside, drawingInside, 
             drawnInside={drawnInside}
             drawingInside={drawingInside}
             canOpen={(part) => opens(id, part, drawnInside)}
-            onSelect={controls.togglePart}
+            onSelect={(part) => {
+              panel.onTab("details");
+              controls.togglePart(part);
+            }}
             onClickAway={() => controls.focused && controls.goBack()}
             onOpen={open}
             onStop={stop}
@@ -150,9 +155,7 @@ export function BoardView({ id, board, outer, path, drawnInside, drawingInside, 
         drawnInside={drawnInside}
         drawingInside={drawingInside}
         controls={controls}
-        chat={chat}
-        inputRef={chatInput}
-        onAsk={ask}
+        panel={panel}
         onOpen={open}
         onStop={stop}
         onOpenTable={openTable}

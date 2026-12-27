@@ -3,7 +3,9 @@ export type Inline =
   { type: "text" | "code" | "strong"; text: string } | { type: "reference"; file: string; line: number };
 export type Block = { type: "paragraph"; content: Inline[] } | { type: "fence"; text: string };
 
-const REFERENCE = /`?((?:[\w.@()[\]-]+\/)*[\w.@()[\]-]+\.[a-zA-Z]\w*):(\d+)(?:-\d+)?`?/g;
+/** Brackets in a path come in pairs, as in "app/(shop)/page.tsx". A lone one belongs to the sentence. */
+const REFERENCE =
+  /`?((?:(?:[\w.@[\]-]|\([\w.@-]+\))+\/)*(?:[\w.@[\]-]|\([\w.@-]+\))+\.[a-zA-Z]\w*):(\d+)(?:-\d+)?`?/g;
 const MARKS = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/;
 
 /** Works on half-written answers too: an unfinished fence is still a fence. */
