@@ -7,7 +7,7 @@ const part = (id: string, group: string, kind: Part["kind"] = "service"): Part =
   kind,
   name: id,
   short: "Does its job",
-  tech: "TypeScript",
+  ...(kind === "store" ? { basics: [{ label: "Type", value: "Postgres", proof }] } : {}),
   what: `${id} does its job.`,
   rows: [],
   proof: [proof],
@@ -20,7 +20,7 @@ export const board: Board = {
   madeAt: "2026-01-01T00:00:00Z",
   dropped: 0,
   name: "Shop",
-  summary: "A shop.",
+  summary: "People buy things here.",
   questions: [],
   groups: [
     { id: "front", label: "Front" },

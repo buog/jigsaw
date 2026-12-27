@@ -3,10 +3,10 @@ import { isInside, rootId } from "@shared/board-id";
 import type { Progress } from "@shared/protocol";
 import type { BoardPlace } from "../navigation/history";
 
-/** A board Claude is making, or has just finished making, and where to go to see it. */
+/** A board Claude is making or could not make, and where to go to see it. */
 export type Drawing = {
   place: BoardPlace;
-  state: "working" | "ready" | "failed";
+  state: "working" | "failed";
   startedAt: number;
   stage: Stage;
   filesRead: number;
@@ -15,11 +15,12 @@ export type Drawing = {
 
 export const nameOf = ({ place }: Drawing) => place.names[place.names.length - 1];
 
-export function toDrawing(place: BoardPlace, { job, drawn }: Progress): Drawing {
+/** Null once it is done, since there is nothing left to follow. */
+export function toDrawing(place: BoardPlace, { job, drawn }: Progress): Drawing | null {
   const { startedAt = 0, stage = "reading", filesRead = 0 } = job ?? {};
   const base = { place, startedAt, stage, filesRead, error: "" };
   if (job?.state === "working") return { ...base, state: "working" };
-  if (!job && drawn) return { ...base, state: "ready" };
+  if (!job && drawn) return null;
   return { ...base, state: "failed", error: job?.error ?? "The drawing stopped before it was finished." };
 }
 
@@ -48,9 +49,9 @@ export const drawingsIn = (all: Drawing[], boardId: string | null) =>
 export const newProjects = (all: Drawing[], known: { id: string }[]) =>
   all.filter(({ place }) => !isInside(place.id) && !known.some((p) => p.id === place.id));
 
-/** What one icon should say about several drawings: news first, then that work goes on. */
+/** What one icon should say about several drawings: that one failed, or else that work goes on. */
 export const overallState = (all: Drawing[]): Drawing["state"] =>
-  (["failed", "ready", "working"] as const).find((state) => all.some((d) => d.state === state)) ?? "working";
+  all.some(({ state }) => state === "failed") ? "failed" : "working";
 
 export function elapsedSince(startedAt: number, now = Date.now()) {
   const seconds = Math.max(0, Math.round((now - startedAt) / 1000));

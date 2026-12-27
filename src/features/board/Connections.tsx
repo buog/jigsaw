@@ -23,7 +23,7 @@ function OneWay({ title, items, onSelect }: Props & { title: string }) {
       <div className="-mx-2">
         {items.map(({ wire, other }) => (
           <ListRow key={wire.id} title={wire.label} onClick={() => onSelect(other.id)}>
-            <PartIcon kind={other.kind} />
+            <PartIcon part={other} />
             <span className="shrink-0">{other.name}</span>
             <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">
               {wire.label}

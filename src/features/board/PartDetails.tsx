@@ -1,54 +1,123 @@
 import { Search } from "lucide-react";
 import type { Board, Part } from "@shared/board";
+import { basicsOf } from "@shared/basics";
+import { canLookInside } from "@shared/inside";
+import { Facts } from "@/components/Facts";
 import { PagedSection } from "@/components/PagedSection";
 import { Section } from "@/components/Section";
+import { SpinnerOrStop } from "@/components/SpinnerOrStop";
 import { Button } from "@/components/ui/button";
 import { CodeSnippet } from "../code/CodeSnippet";
 import { Connections } from "./Connections";
-import { canLookInside, connectionsOf } from "./model";
+import { connectionsOf } from "./model";
 import { ContentRow } from "./ContentRow";
 import { HowItWorks } from "./HowItWorks";
+import { AllTablesRow, TableRow } from "./tables";
+import { useTables } from "./useTables";
+import { FlowRows, type FlowRowsProps } from "./story/FlowRows";
+
+/** The rest are a click away, on their map. */
+const MAX_TABLES = 10;
 
 type Props = {
   boardId: string;
   board: Board;
   part: Part;
+  flows: FlowRowsProps;
+  /** Whether its inside is ready, or being drawn. */
+  drawn: boolean;
+  drawing: boolean;
   onSelect(partId: string): void;
   onOpen(partId: string): void;
+  /** Stops the drawing of its inside. */
+  onStop(partId: string): void;
+  onOpenTable(tableId: string): void;
+  onOpenAllTables(): void;
 };
 
-/** Explains a part: what it does, how it works, what is in it and what it talks to. */
-export function PartDetails({ boardId, board, part, onSelect, onOpen }: Props) {
+/** A look at a part: what it does, its basics, the tables of a database, the flows through it, how it works, what it talks to, and its code. */
+export function PartDetails({
+  boardId,
+  board,
+  part,
+  flows,
+  drawn,
+  drawing,
+  onSelect,
+  onOpen,
+  onStop,
+  onOpenTable,
+  onOpenAllTables,
+}: Props) {
+  const found = useTables(boardId, part);
+  const tables = found?.tables;
+  // One table too many is not worth a row that says so.
+  const shown = tables && tables.length > MAX_TABLES + 1 ? tables.slice(0, MAX_TABLES) : tables;
+  const basics = found ? basicsOf(part, found.facts) : [];
+  const others = found ? part.rows.filter((row) => !found.rows.includes(row.label)) : [];
   return (
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-4">
-      <p className="mb-2 truncate font-mono text-[11px] text-muted-foreground select-text">{part.tech}</p>
-      <div className="space-y-2 select-text">
-        <p>{part.what}</p>
-        {part.about && <p className="text-muted-foreground">{part.about}</p>}
-        {part.why && <p className="text-muted-foreground">{part.why}</p>}
-      </div>
-      {canLookInside(boardId, part) && (
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+      <p className="select-text">{part.what}</p>
+      {basics.length > 0 && (
+        <Section title="Basics">
+          <Facts facts={basics} />
+        </Section>
+      )}
+      {(canLookInside(boardId, part) || !!tables?.length) && (
         <Button
           variant="outline"
           size="sm"
-          className="w-full text-[13px] shadow-none"
-          onClick={() => onOpen(part.id)}
+          className="group/stop w-full text-[13px] shadow-none"
+          // The second click of a double click must not stop what the first one started.
+          onClick={(e) => (!drawing ? onOpen(part.id) : e.detail < 2 && onStop(part.id))}
         >
-          <Search className="size-3.5" />
-          Look inside
+          {drawing ? <SpinnerOrStop className="size-3.5" /> : <Search className="size-3.5" />}
+          {drawing ? (
+            <StopLabel />
+          ) : tables?.length ? (
+            "See the columns"
+          ) : drawn ? (
+            "Look inside"
+          ) : (
+            "Draw the inside"
+          )}
         </Button>
       )}
+      {!!tables?.length && (
+        <Section title={found?.total ? "Main tables" : "Tables"}>
+          <div className="-mx-2">
+            {shown?.map((table) => (
+              <TableRow
+                key={table.id}
+                name={table.name}
+                note={`${table.columns} columns`}
+                onClick={() => onOpenTable(table.id)}
+              />
+            ))}
+            {found?.total ? (
+              <AllTablesRow total={found.total} onClick={onOpenAllTables} />
+            ) : (
+              shown !== tables && <AllTablesRow total={tables.length} onClick={() => onOpen(part.id)} />
+            )}
+          </div>
+        </Section>
+      )}
+      {flows.flows.length > 0 && (
+        <Section title="Flows">
+          <FlowRows {...flows} />
+        </Section>
+      )}
       {!!part.how?.length && <HowItWorks boardId={boardId} rules={part.how} />}
-      {part.rows.length > 0 && (
-        <Section title={part.rowsTitle ?? "Contains"}>
+      <Connections items={connectionsOf(board, part.id)} onSelect={onSelect} />
+      {others.length > 0 && (
+        <Section title={tables?.length ? "Also here" : (part.rowsTitle ?? "Contains")}>
           <ul className="divide-y overflow-hidden rounded-lg border">
-            {part.rows.map((row) => (
+            {others.map((row) => (
               <ContentRow key={`${row.label} ${row.value}`} boardId={boardId} row={row} />
             ))}
           </ul>
         </Section>
       )}
-      <Connections items={connectionsOf(board, part.id)} onSelect={onSelect} />
       <PagedSection title="Code" items={part.proof} pageSize={1}>
         {([proof]) => (
           <CodeSnippet
@@ -62,3 +131,11 @@ export function PartDetails({ boardId, board, part, onSelect, onOpen }: Props) {
     </div>
   );
 }
+
+/** Changes along with the spinner beside it. */
+const StopLabel = () => (
+  <>
+    <span className="group-hover/stop:hidden group-focus-visible/stop:hidden">Drawing the inside</span>
+    <span className="hidden group-hover/stop:inline group-focus-visible/stop:inline">Stop drawing</span>
+  </>
+);

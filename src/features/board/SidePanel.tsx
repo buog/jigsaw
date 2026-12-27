@@ -1,7 +1,7 @@
-import { MessageSquare, X } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import type { Ref } from "react";
 import type { Board } from "@shared/board";
-import { IconButton } from "@/components/IconButton";
+import type { OuterBoard } from "@shared/protocol";
 import { ListRow } from "@/components/ListRow";
 import { PromptField } from "@/components/PromptField";
 import { ResizeHandle } from "@/components/ResizeHandle";
@@ -9,29 +9,37 @@ import { usePanelWidth } from "@/lib/usePanelWidth";
 import { ChatThread } from "../chat/ChatThread";
 import type { Chat } from "../chat/useChat";
 import { BoardDetails } from "./BoardDetails";
-import { GroupDetails } from "./GroupDetails";
 import { PartDetails } from "./PartDetails";
+import { MapDetails, TableDetails } from "./tables";
 import type { BoardControls } from "./useBoardControls";
 
 type Props = {
   boardId: string;
   board: Board;
+  /** The boards around this one, nearest first. */
+  outer: OuterBoard[];
+  drawnInside: string[];
+  drawingInside: string[];
   controls: BoardControls;
-  /** How much of the window the sidebar has. */
-  roomTaken: number;
   chat: Chat;
   inputRef: Ref<HTMLTextAreaElement>;
   onAsk(question: string): void;
   onOpen(partId: string): void;
+  onStop(partId: string): void;
+  onOpenTable(partId: string, tableId: string): void;
+  /** Every table of a database on this board, or of the one this is the map of. */
+  onOpenAllTables(databaseId?: string): void;
 };
 
-/** Always explains what is on screen: the open part or group, or else the whole board. A chat takes its place. */
-export function SidePanel({ boardId, board, controls, roomTaken, chat, inputRef, onAsk, onOpen }: Props) {
-  const { state, selected: part, group, flows, told } = controls;
-  const { width, setWidth, resetWidth } = usePanelWidth("side-panel-width", roomTaken);
-  const subject = part?.name ?? group?.label;
+/** Always explains what is on screen: the open part, or else the whole board. A chat takes its place. */
+export function SidePanel(props: Props) {
+  const { boardId, board, outer, controls, chat, inputRef, onAsk, onOpen, onOpenTable, onOpenAllTables } =
+    props;
+  const { drawnInside, drawingInside, onStop } = props;
+  const { state, selected: part, told } = controls;
+  const { width, setWidth, resetWidth } = usePanelWidth("side-panel-width");
+  const subject = part?.name;
   const inChat = !subject && state.chatting;
-  const behind = part && group ? group.label : subject && state.chatting ? "chat" : board.name;
   const lastTurn = chat.turns[chat.turns.length - 1];
 
   return (
@@ -43,47 +51,49 @@ export function SidePanel({ boardId, board, controls, roomTaken, chat, inputRef,
         onReset={resetWidth}
         onDone={controls.lookAtSelected}
       />
-      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
-        <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
-          {subject ?? (inChat ? "Chat" : board.name)}
-        </h2>
-        {(subject || inChat) && (
-          <IconButton
-            icon={X}
-            label={`Back to ${behind}`}
-            shortcut="Esc"
-            onClick={inChat ? controls.closeChat : controls.goBack}
-          />
-        )}
+      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center px-4">
+        <h2 className="truncate text-[16px] font-semibold">{subject ?? (inChat ? "Chat" : board.name)}</h2>
       </div>
-      {part ? (
+      {part?.columns ? (
+        <TableDetails key={part.id} boardId={boardId} table={part} onSelect={controls.select} />
+      ) : part ? (
         <PartDetails
           key={part.id}
           boardId={boardId}
           board={board}
           part={part}
-          onSelect={controls.select}
-          onOpen={onOpen}
-        />
-      ) : group ? (
-        <GroupDetails
-          key={group.id}
-          board={board}
-          group={group}
           flows={{
-            flows,
-            told,
+            flows: controls.partFlows,
+            told: state.within ? told : undefined,
             playing: state.playing,
-            onStart: (flow) => controls.startFlow(group.id, flow),
+            onStart: (flow) => controls.startPartFlow(part.id, flow),
             onTogglePlay: controls.togglePlay,
           }}
           onSelect={controls.select}
-          onSelectGroup={controls.toggleGroup}
+          drawn={drawnInside.includes(part.id)}
+          drawing={drawingInside.includes(part.id)}
+          onOpen={onOpen}
+          onStop={onStop}
+          onOpenTable={(table) => onOpenTable(part.id, table)}
+          onOpenAllTables={() => onOpenAllTables(part.id)}
         />
       ) : inChat ? (
         <ChatThread board={boardId} turns={chat.turns} />
+      ) : board.map ? (
+        <MapDetails board={board} onSelect={controls.select} onOpenAll={() => onOpenAllTables()} />
       ) : (
-        <BoardDetails board={board} onSelectGroup={controls.toggleGroup} onAsk={onAsk} />
+        <BoardDetails
+          board={board}
+          around={outer[0]}
+          flows={{
+            flows: board.flows,
+            told,
+            playing: state.playing,
+            onStart: (flow) => controls.startFlow(flow),
+            onTogglePlay: controls.togglePlay,
+          }}
+          onAsk={onAsk}
+        />
       )}
       <div className="space-y-1 p-3">
         {lastTurn && !inChat && (

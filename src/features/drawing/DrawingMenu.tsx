@@ -7,34 +7,41 @@ import { drawingsIn, nameOf, overallState } from "./drawing";
 import { DrawingItem, LOOKS } from "./DrawingItem";
 import { useDrawings } from "./useDrawings";
 
-/** One icon for the drawings of the project on screen that are not in the popup. Its menu names them. */
+/** One icon while something in the project on screen is being drawn, or failed. Its menu stops a drawing, or says what went wrong. */
 export function DrawingMenu({ boardId }: { boardId: string | null }) {
-  const { all, shown, dismiss } = useDrawings();
-  const waiting = drawingsIn(all, boardId).filter((d) => d !== shown);
-  if (!waiting.length) return null;
+  const { all, show, stop, dismiss } = useDrawings();
+  const drawings = drawingsIn(all, boardId);
+  if (!drawings.length) return null;
 
-  const { icon, tone, spin, says } = LOOKS[overallState(waiting)];
-  const over = waiting.filter((d) => d.state !== "working");
+  const { icon, tone, spin, says } = LOOKS[overallState(drawings)];
+  const failed = drawings.filter((d) => d.state === "failed");
   return (
     <>
       <Menu
         trigger={
           <IconButton
             icon={icon}
-            label={`${says}: ${waiting.map(nameOf).join(", ")}`}
+            label={`${says}: ${drawings.map(nameOf).join(", ")}`}
             className={cn(tone, spin && "[&_svg]:animate-spin")}
           />
         }
       >
-        {waiting.map((drawing) => (
-          <DrawingItem key={drawing.place.id} drawing={drawing} />
+        {drawings.map((drawing) => (
+          <DrawingItem
+            key={drawing.place.id}
+            drawing={drawing}
+            stops={drawing.state === "working"}
+            onSelect={() =>
+              drawing.state === "working" ? void stop(drawing.place.id) : show(drawing.place.id)
+            }
+          />
         ))}
-        {over.length > 0 && (
+        {failed.length > 0 && (
           <>
             <DropdownMenuSeparator />
             <MenuItem
               className="text-muted-foreground"
-              onSelect={() => over.forEach((d) => dismiss(d.place.id))}
+              onSelect={() => failed.forEach((d) => dismiss(d.place.id))}
             >
               Clear
             </MenuItem>
@@ -42,7 +49,7 @@ export function DrawingMenu({ boardId }: { boardId: string | null }) {
         )}
       </Menu>
       <span role="status" className="sr-only">
-        {over.map((d) => `${nameOf(d)}: ${LOOKS[d.state].says}`).join(". ")}
+        {failed.map((d) => `${nameOf(d)}: ${LOOKS[d.state].says}`).join(". ")}
       </span>
     </>
   );

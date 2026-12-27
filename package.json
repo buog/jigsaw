@@ -2,6 +2,9 @@
   "name": "repo-board",
   "version": "0.1.0",
   "private": true,
+  "description": "A Mac app that draws how a codebase works",
+  "license": "Apache-2.0",
+  "repository": "github:buog/create",
   "type": "module",
   "scripts": {
     "app": "tauri dev",
@@ -39,6 +42,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "oxlint": "^1.99.0",
     "prettier": "^3.10.3",
+    "simple-icons": "^16.41.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

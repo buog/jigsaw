@@ -12,6 +12,8 @@ const GITHUB_REPO =
 export const isBoardId = (id: string) => BOARD_ID.test(id) && !id.includes("..");
 export const rootId = (id: string) => id.split("~")[0];
 export const isInside = (id: string) => id.includes("~");
+/** The place inside a map of the main tables that shows all of them. */
+export const ALL_TABLES = "all_tables";
 export const insideId = (id: string, partId: string) => `${id}~${partId}`;
 
 /** A backstop. Boards normally end sooner, at parts that say they have no inside worth drawing (`leaf`). */

@@ -12,6 +12,8 @@ export type Surrounding = { board: Board; part: string; layout: Layout };
 
 /** Places every outer board around the inner one, nearest first. All of them keep their normal size. */
 export function surround(inner: Box, outers: OuterBoard[]): Surrounding[] {
+  // All tables of a database are the inside of its map, not of a card on it, so there is nothing to open up.
+  if (outers.some(({ board, part }) => !board.parts.some((p) => p.id === part))) return [];
   let content = inner;
   return outers.map(({ board, part }) => {
     const size = { w: content.w + 2 * GROUP_PADDING, h: content.h + GROUP_HEADER + GROUP_PADDING };

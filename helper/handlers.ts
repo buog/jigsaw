@@ -2,8 +2,24 @@ import { rm } from "node:fs/promises";
 import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { ask } from "./claude/ask";
-import { dismissFailure, drawingInside, forgetJobs, getJob, isBeingRead, startJob } from "./drawing/jobs";
-import { deleteBoards, drawnInside, listRepositories, loadBoard, outerBoards } from "./storage/boards";
+import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
+import {
+  cancelJob,
+  dismissFailure,
+  drawingInside,
+  forgetJobs,
+  getJob,
+  isBeingRead,
+  startJob,
+} from "./drawing/jobs";
+import {
+  deleteBoards,
+  drawnInside,
+  listRepositories,
+  loadBoard,
+  outerBoards,
+  tablesOf,
+} from "./storage/boards";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
@@ -37,6 +53,7 @@ export const handlers: Handlers = {
     const id = rootId(board);
     if (isBeingRead(id))
       throw new Error("Claude is still drawing this project. Remove it once that is done.");
+    forgetAhead(id);
     forgetJobs(id);
     await deleteBoards(id);
     // Only ever the copy this app downloaded, never a person's own folder.
@@ -47,10 +64,24 @@ export const handlers: Handlers = {
 
   async draw({ board, again }) {
     if (!isBoardId(board)) throw new Error("There is no such board.");
-    if (again) startJob(board);
-    else if (await loadBoard(board)) dismissFailure(board);
+    const known = await loadBoard(board);
+    // A table map is always up to date, and nothing for Claude to draw.
+    if (again && !known?.map) startJob(board);
+    else if (known) dismissFailure(board);
     // After a failure, show why and let the person decide whether to try again.
-    else if (!getJob(board)) startJob(board);
+    else if (getJob(board)?.state !== "failed") startJob(board);
+    return null;
+  },
+
+  async cancel({ board }) {
+    leaveAlone(board);
+    cancelJob(board);
+    return null;
+  },
+
+  async ahead({ board, on }) {
+    if (on) await drawAhead(board);
+    else stopAhead();
     return null;
   },
 
@@ -67,6 +98,7 @@ export const handlers: Handlers = {
       outer: await outerBoards(board),
       drawnInside: await drawnInside(board),
       drawingInside: drawingInside(board),
+      drawingAhead: isDrawingAhead(),
     };
   },
 
@@ -75,6 +107,8 @@ export const handlers: Handlers = {
     if (!text) throw new Error("That file is not in this repository.");
     return text;
   },
+
+  tables: ({ board, part }) => tablesOf(board, part),
 
   async edit({ board, path, line }) {
     const file = (await loadBoard(board)) && (await resolveInside(await codeRoot(board), path));

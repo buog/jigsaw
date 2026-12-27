@@ -11,7 +11,6 @@ import {
   visit,
   type History,
   type Place,
-  type Target,
 } from "./history";
 
 const STORAGE_KEY = "history";
@@ -38,8 +37,8 @@ export function useNavigation() {
       forget: (projectId: string, next: Place) => setHistory((h) => forget(h, projectId, next)),
       goBack: () => setHistory((h) => travel(h, -1)),
       goForward: () => setHistory((h) => travel(h, 1)),
-      /** Out to an outer board, and to something on it if given. Does nothing at the repository itself. */
-      goToLevel(level: number, target?: Target) {
+      /** Out to an outer board, and to a part on it if given. Does nothing at the repository itself. */
+      goToLevel(level: number, target?: string) {
         if (level >= 1 && level < place.names.length) this.goTo(placeAtLevel(place, level, target));
       },
     };

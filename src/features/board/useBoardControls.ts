@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, type RefObject } from "react";
 import type { Board } from "@shared/board";
-import type { Target } from "../navigation/history";
+import type { Crumb } from "../navigation/path";
 import { boardReducer, initialState } from "./board-state";
 import type { CanvasHandle } from "./canvas/BoardCanvas";
 import { findPart, partsAround } from "./model";
@@ -10,24 +10,25 @@ import { flowsThrough } from "./story/steps";
 export function useBoardControls(
   board: Board,
   canvas: RefObject<CanvasHandle | null>,
-  /** What to show at first. Without it, the whole board. */
-  arrival?: Target,
+  /** The part to open at first. Without it, the whole board. */
+  arrival?: string,
 ) {
   const [state, dispatch] = useReducer(boardReducer, null, () =>
-    initialState(arrival?.type === "part" && findPart(board, arrival.id) ? arrival.id : null),
+    initialState(arrival && findPart(board, arrival) ? arrival : undefined),
   );
   const selected = findPart(board, state.selected);
-  const group = board.groups.find((g) => g.id === state.group) ?? null;
-  const flows = useMemo(
-    () => (state.group ? flowsThrough(board, state.group) : board.flows),
-    [board, state.group],
+  const partFlows = useMemo(
+    () => (state.selected ? flowsThrough(board, [state.selected]) : []),
+    [board, state.selected],
   );
-  /** Missing at rest, and in a group that no flow passes through. */
+  /** The flows to choose from now. */
+  const flows = state.within ? partFlows : board.flows;
+  /** Missing at rest. */
   const told = state.telling ? flows[state.flow] : undefined;
   const showAll = () => canvas.current?.showAll();
 
   useEffect(() => {
-    if (!arrival) return;
+    if (!arrival || !findPart(board, arrival)) return;
     const frame = requestAnimationFrame(() => canvas.current?.lookAt(partsAround(board, arrival)));
     return () => cancelAnimationFrame(frame);
   }, [arrival, board, canvas]);
@@ -40,22 +41,26 @@ export function useBoardControls(
     [canvas],
   );
   function lookAtSelected() {
-    if (selected) canvas.current?.lookAt(partsAround(board, { type: "part", id: selected.id }));
+    if (selected) canvas.current?.lookAt(partsAround(board, selected.id));
   }
   function select(part: string) {
     dispatch({ type: "select", part });
-    canvas.current?.lookAt(partsAround(board, { type: "part", id: part }));
+    canvas.current?.lookAt(partsAround(board, part));
   }
   function closeChat() {
     dispatch({ type: "closeChat" });
     showAll();
   }
+  function showBoard() {
+    dispatch({ type: "showBoard" });
+    showAll();
+  }
   /** Whether anything on the canvas stands out from the rest. */
-  const focused = state.highlighted.length > 0 || state.telling;
-  /** One step back towards the whole board: from the part, what an answer pointed at, the group or flow, the chat. */
+  const focused = !!state.selected || state.highlighted.length > 0 || state.telling;
+  /** One step back towards the whole board: from the part, what an answer pointed at, the flow, the chat. */
   function goBack() {
     if (!focused) return closeChat();
-    dispatch({ type: state.highlighted.length ? "clearSelection" : "stopTelling" });
+    dispatch({ type: state.selected || state.highlighted.length ? "clearSelection" : "stopTelling" });
     showAll();
   }
   /** Selecting a part again lets go of it. */
@@ -63,14 +68,13 @@ export function useBoardControls(
     if (part === state.selected) goBack();
     else select(part);
   }
-  function toggleGroup(id: string) {
-    // With a part of the open group in focus, this goes back to the group instead of closing it.
-    if (state.highlighted.length && id === state.group) return goBack();
-    dispatch({ type: "toggleGroup", group: id });
+  function startFlow(flow: number) {
+    dispatch({ type: "chooseFlow", flow });
+    canvas.current?.goTo(0);
     showAll();
   }
-  function startFlow(inGroup: string | null, flow: number) {
-    dispatch({ type: "chooseFlow", flow, group: inGroup });
+  function startPartFlow(part: string, flow: number) {
+    dispatch({ type: "choosePartFlow", flow, part });
     canvas.current?.goTo(0);
     showAll();
   }
@@ -84,11 +88,16 @@ export function useBoardControls(
     showAll();
   }
 
+  /** From the board to what is open on it: a part, or the chat. */
+  const path: Crumb[] = [];
+  if (selected) path.push({ label: selected.name, onSelect: () => select(selected.id) });
+  if (!path.length && state.chatting) path.push({ label: "Chat", onSelect: closeChat });
+
   return {
     state,
+    path,
     selected,
-    group,
-    flows,
+    partFlows,
     told,
     /** Whether there is anything to go back from. */
     canGoBack: focused || state.chatting,
@@ -98,12 +107,12 @@ export function useBoardControls(
     select,
     goBack,
     togglePart,
-    toggleGroup,
     startFlow,
+    startPartFlow,
     togglePlay,
     goToStep,
     stopTelling: () => dispatch({ type: "stopTelling" }),
-    closeChat,
+    showBoard,
     showChat: () => dispatch({ type: "showChat" }),
     onStep: (step: number) => dispatch({ type: "stepped", step }),
     onEnd: () => dispatch({ type: "ended" }),

@@ -33,26 +33,39 @@ async function verifyParts(spec: BoardSpec, quotes: QuoteFinder, report: Report)
       );
       const rows = await verifyRows(part.rows, where, quotes, report);
       const how = await verifyHow(part.how ?? [], where, quotes, report);
-      if (proof.length) parts.set(part.id, { ...part, rows, how, proof });
+      const basics = await keepProven(
+        part.basics ?? [],
+        ({ label }) => `${where} "${label}"`,
+        quotes,
+        report,
+      );
+      if (proof.length) parts.set(part.id, { ...part, rows, how, basics, proof });
     }
   }
   return [...parts.values()];
 }
 
 /** Each line of an explanation needs its own proof. */
-export async function verifyHow(
+export const verifyHow = (
   how: NonNullable<BoardSpec["parts"][number]["how"]>,
   where: string,
   quotes: QuoteFinder,
   report: Report,
+) => keepProven(how, (_, i) => `${where} how ${i + 1}`, quotes, report);
+
+async function keepProven<T extends { proof: Quote }>(
+  claims: T[],
+  nameOf: (claim: T, index: number) => string,
+  quotes: QuoteFinder,
+  report: Report,
 ) {
   const found = await Promise.all(
-    how.map(async ({ text, proof }, i) => {
-      const at = await quotes.find(proof, `${where} how ${i + 1}`, report);
-      return at && { text, proof: at };
+    claims.map(async (claim, i) => {
+      const proof = await quotes.find(claim.proof, nameOf(claim, i), report);
+      return proof && { ...claim, proof };
     }),
   );
-  return found.filter((rule) => rule !== null);
+  return found.filter((claim) => claim !== null);
 }
 
 /** A row keeps its explanation only if the code backs it up. */

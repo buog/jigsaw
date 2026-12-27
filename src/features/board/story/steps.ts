@@ -1,5 +1,4 @@
 import type { Board, Flow, Step } from "@shared/board";
-import { partsIn } from "../model";
 
 type Move = Step["moves"][number];
 
@@ -24,9 +23,8 @@ export function startOf(board: Board): string | undefined {
   return first ?? board.parts.find((p) => !board.wires.some((w) => w.to === p.id))?.id;
 }
 
-/** What happens in one group: its share of every flow that passes through it, down to what enters, moves in and leaves it. */
-export function flowsThrough(board: Board, groupId: string): Flow[] {
-  const members = partsIn(board, groupId).map((p) => p.id);
+/** What happens in some parts: their share of every flow, down to what enters, moves in and leaves them. */
+export function flowsThrough(board: Board, members: string[]): Flow[] {
   const wires = new Map(board.wires.map((w) => [w.id, w]));
   const endsOf = (move: Move) => {
     const wire = wires.get(move.wire);

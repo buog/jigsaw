@@ -11,16 +11,13 @@ export type FlowRowsProps = {
   /** `index` is its place in `flows`. */
   onStart(index: number): void;
   onTogglePlay(): void;
-  /** Leaves out flows without these words in their title. */
-  filter?: string;
 };
 
 /** Flows by name, each with a button to play it. */
-export function FlowRows({ flows, told, playing, onStart, onTogglePlay, filter = "" }: FlowRowsProps) {
+export function FlowRows({ flows, told, playing, onStart, onTogglePlay }: FlowRowsProps) {
   return (
     <ul className="-mx-2">
       {flows.map((flow, index) => {
-        if (!flow.title.toLowerCase().includes(filter)) return null;
         const isTold = flow === told;
         const Icon = isTold && playing ? Pause : Play;
         return (

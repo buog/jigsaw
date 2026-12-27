@@ -1,7 +1,8 @@
-import type { Target } from "../../navigation/history";
 import type { Surrounding } from "../layout";
 import { findPart } from "../model";
 import { boxStyle } from "./box-style";
+import { cn } from "cn";
+import { TableCardBody } from "./TableCard";
 import { CardLabel } from "./CardLabel";
 import { GroupZone } from "./GroupZone";
 import { WireLayer } from "./WireLayer";
@@ -9,22 +10,22 @@ import type { WirePath } from "./wire-path";
 
 const NO_WIRES = new Set<string>();
 
-type Props = { surrounding: Surrounding; paths: Record<string, WirePath>; onLeave(target: Target): void };
+type Props = {
+  surrounding: Surrounding;
+  paths: Record<string, WirePath>;
+  /** What to call the open panel, if not by the name of its part. */
+  title?: string;
+  onLeave(partId: string): void;
+};
 
-/** The board outside this one, greyed out, with an open panel for the inside. Clicking a part or group goes to it. */
-export function SurroundingBoard({ surrounding, paths, onLeave }: Props) {
+/** The board outside this one, greyed out, with an open panel for the inside. Clicking a part goes to it. */
+export function SurroundingBoard({ surrounding, paths, title, onLeave }: Props) {
   const { board, part: openPart, layout } = surrounding;
   return (
     <>
       <div className="opacity-45 has-[button:hover]:opacity-75">
         {board.groups.map((g) => (
-          <GroupZone
-            key={g.id}
-            label={g.label}
-            box={layout.groups[g.id]}
-            hint={`Go to ${g.label}`}
-            onClick={() => onLeave({ type: "group", id: g.id })}
-          />
+          <GroupZone key={g.id} label={g.label} box={layout.groups[g.id]} />
         ))}
         <WireLayer paths={paths} active={NO_WIRES} faded={false} />
         {board.parts
@@ -35,11 +36,14 @@ export function SurroundingBoard({ surrounding, paths, onLeave }: Props) {
               type="button"
               tabIndex={-1}
               title={`Go to ${part.name}`}
-              onClick={() => onLeave({ type: "part", id: part.id })}
+              onClick={() => onLeave(part.id)}
               style={boxStyle(layout.parts[part.id])}
-              className="absolute flex items-center gap-3 rounded-lg border bg-card px-3.5 text-left outline-none hover:border-foreground"
+              className={cn(
+                "absolute rounded-lg border bg-card text-left outline-none hover:border-foreground",
+                part.lines ? "block" : "flex items-center gap-3 px-3.5",
+              )}
             >
-              <CardLabel part={part} />
+              {part.lines ? <TableCardBody part={part} /> : <CardLabel part={part} />}
             </button>
           ))}
       </div>
@@ -47,7 +51,7 @@ export function SurroundingBoard({ surrounding, paths, onLeave }: Props) {
         className="absolute rounded-2xl border bg-background px-7 pt-3 text-[13px] font-medium whitespace-nowrap"
         style={boxStyle(layout.parts[openPart])}
       >
-        {findPart(board, openPart)?.name}
+        {title ?? findPart(board, openPart)?.name}
       </div>
     </>
   );

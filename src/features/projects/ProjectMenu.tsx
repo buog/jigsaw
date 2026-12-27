@@ -2,7 +2,6 @@ import { cn } from "cn";
 import { Check, Folder, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { isFolder, projectName, rootId } from "@shared/board-id";
-import { ListRow } from "@/components/ListRow";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Menu } from "@/components/Menu";
 import { MenuItem } from "@/components/MenuItem";
@@ -15,7 +14,6 @@ import { newProjects } from "../drawing/drawing";
 import { DrawingItem } from "../drawing/DrawingItem";
 import { HOME, projectPlace } from "../navigation/history";
 import { AddProject } from "./AddProject";
-import { ProjectTile } from "./ProjectTile";
 import { useProjects } from "./useProjects";
 
 type Props = {
@@ -23,12 +21,10 @@ type Props = {
   boardId: string;
   /** Written on the button. Without it, the button is only an icon. */
   name?: string;
-  /** A full-width row, for the sidebar. */
-  wide?: boolean;
 };
 
 /** Switches between projects, adds one, or removes the one on screen. */
-export function ProjectMenu({ boardId, name, wide }: Props) {
+export function ProjectMenu({ boardId, name }: Props) {
   const { projects } = useProjects();
   const drawings = useDrawings();
   const [adding, setAdding] = useState(false);
@@ -51,23 +47,16 @@ export function ProjectMenu({ boardId, name, wide }: Props) {
         align="start"
         wide
         trigger={
-          wide ? (
-            <ListRow aria-label={label} className="gap-2">
-              <ProjectTile name={projectName(current)} />
-              <span className="truncate text-[16px] font-semibold tracking-tight">{name}</span>
-            </ListRow>
-          ) : (
-            <Button
-              variant="ghost"
-              size={name ? "xs" : "icon-xs"}
-              className="min-w-0 text-[13px]"
-              aria-label={label}
-              title="Switch project"
-            >
-              <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-              {name && <span className="truncate font-medium">{name}</span>}
-            </Button>
-          )
+          <Button
+            variant="ghost"
+            size={name ? "xs" : "icon-xs"}
+            className="min-w-0 text-[13px]"
+            aria-label={label}
+            title="Switch project"
+          >
+            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+            {name && <span className="truncate font-medium">{name}</span>}
+          </Button>
         }
       >
         {projects.map(({ id, repo, folder }) => (
@@ -77,7 +66,11 @@ export function ProjectMenu({ boardId, name, wide }: Props) {
           </MenuItem>
         ))}
         {newProjects(drawings.all, projects).map((drawing) => (
-          <DrawingItem key={drawing.place.id} drawing={drawing} />
+          <DrawingItem
+            key={drawing.place.id}
+            drawing={drawing}
+            onSelect={() => void drawings.open(drawing.place)}
+          />
         ))}
         <DropdownMenuSeparator />
         <MenuItem onSelect={() => setAdding(true)}>

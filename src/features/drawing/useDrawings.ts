@@ -4,20 +4,21 @@ import type { Drawing } from "./drawing";
 
 export type Drawings = {
   all: Drawing[];
-  /** The one in the popup. The others are in the title bar's menu. */
+  /** The failed one whose reason is on screen. */
   shown: Drawing | null;
   /** Changes when a drawing starts, finishes or is put away. */
   revision: string;
-  /** Goes to a board. If it was never drawn, draws it in the popup first. */
+  /** Goes to a board. The inside of a part that was never drawn is drawn first, and the person stays where they are. */
   open(place: BoardPlace): Promise<void>;
   /** Draws a board again, keeping the old one until the new one is finished. */
   redraw(place: BoardPlace): Promise<void>;
   /** Removes a project with everything drawn of it, then goes to `next`. */
   remove(projectId: string, next: Place): Promise<void>;
+  /** Shows why a drawing failed. */
   show(id: string): void;
-  /** Closes the popup. The drawing carries on, in the title bar's menu. */
-  hide(): void;
   dismiss(id: string): void;
+  /** Stops a drawing. A board that was being redrawn stays as it was. */
+  stop(id: string): Promise<void>;
 };
 
 export const DrawingsContext = createContext<Drawings | null>(null);

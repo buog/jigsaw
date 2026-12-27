@@ -7,7 +7,7 @@ export function CardLabel({ part, faded }: { part: Part; faded?: boolean }) {
   const dim = faded && "opacity-40";
   return (
     <>
-      <PartIcon kind={part.kind} className={cn("size-[18px]", dim)} />
+      <PartIcon part={part} className={cn("size-[18px]", dim)} />
       <span className={cn("min-w-0", dim)}>
         <span className="block truncate text-[15px] leading-5 font-medium">{part.name}</span>
         <span className="line-clamp-2 text-[12px] leading-4 text-muted-foreground">

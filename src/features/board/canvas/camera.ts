@@ -8,11 +8,15 @@ export type Viewport = { width: number; height: number; top: number; bottom: num
 const MIN_SCALE = 0.12;
 const MAX_SCALE = 3;
 const SIDE_MARGIN = 28;
-const READING_SCALE = 1.15;
+/** The closest it goes on its own. */
+const READING_SCALE = 1;
+/** How much of the free space to fill, so nothing sits tight against the edges. */
+const FILL = 0.88;
 
+/** Shows all of a box in the middle of the free space, with some room around it. */
 export function fitCamera(box: Box, view: Viewport, maxScale = READING_SCALE): Camera {
   const scale = clamp(
-    Math.min((view.width - 2 * SIDE_MARGIN) / box.w, (view.height - view.top - view.bottom) / box.h),
+    FILL * Math.min((view.width - 2 * SIDE_MARGIN) / box.w, (view.height - view.top - view.bottom) / box.h),
     MIN_SCALE,
     maxScale,
   );

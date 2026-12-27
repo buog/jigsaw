@@ -1,4 +1,5 @@
 import type { Board, Job } from "./board";
+import type { PartTables } from "./tables";
 
 /** Everything the window can ask the helper program to do, with what it gets back. */
 export type Commands = {
@@ -10,10 +11,16 @@ export type Commands = {
   /** Forgets a project and its boards. A person's own folder is left alone. */
   remove: { input: { board: string }; output: null };
   draw: { input: { board: string; again?: boolean }; output: null };
+  /** Stops a drawing. A board that was being redrawn stays as it was. */
+  cancel: { input: { board: string }; output: null };
+  /** The board on screen. Its insides are drawn in the background, or no longer if `on` is false. */
+  ahead: { input: { board: string; on: boolean }; output: null };
   progress: { input: { board: string }; output: Progress };
   status: { input: { board: string }; output: BoardStatus };
   /** The text of one file. */
   file: { input: { board: string; path: string }; output: string };
+  /** The tables behind a part. Null if the code does not define them in SQL. */
+  tables: { input: { board: string; part: string }; output: PartTables | null };
   /** Opens a file in the person's own code editor. */
   edit: { input: { board: string; path: string; line: number }; output: null };
   ask: { input: { board: string; question: string; session?: string }; output: null };
@@ -48,6 +55,8 @@ export type BoardStatus = {
   drawnInside?: string[];
   /** Parts whose insides are being drawn right now. */
   drawingInside?: string[];
+  /** Whether more insides are being drawn in the background. */
+  drawingAhead?: boolean;
   /** The boards this one is inside of, nearest first. */
   outer?: OuterBoard[];
 };

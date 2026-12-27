@@ -5,13 +5,11 @@ export type Place = {
   id: string | null;
   /** One name per level, outermost first. */
   names: string[];
-  /** What to show on arrival. Without it, the whole board. */
-  target?: Target;
+  /** The part to open on arrival. Without it, the whole board. */
+  target?: string;
 };
 /** A place that shows a board. */
 export type BoardPlace = Place & { id: string };
-/** A part to select, or a group to look at. */
-export type Target = { type: "part" | "group"; id: string };
 export type History = {
   places: Place[];
   at: number;
@@ -32,7 +30,7 @@ export const placeInside = (place: Place, part: { id: string; name: string }) =>
 });
 
 /** The same place, seen from fewer levels in. Level 1 is the repository. */
-export const placeAtLevel = (place: Place, level: number, target?: Target): Place => ({
+export const placeAtLevel = (place: Place, level: number, target?: string): Place => ({
   id: place.id!.split("~").slice(0, level).join("~"),
   names: place.names.slice(0, level),
   target,

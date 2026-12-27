@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Fact } from "./databases";
+import type { CardLine, Column, TableLink } from "./tables";
 
 /** What Claude writes about a repository. Everything on screen is drawn from this. */
 const Proof = z.object({
@@ -17,6 +19,16 @@ export const Row = z.object({
   proof: Proof.optional().describe("The code that shows what it does. Needed with `what`"),
 });
 
+/** One line of the basics of a part, such as Framework: Next.js 16. */
+const Basic = z.object({
+  label: z.string().max(16).describe("One or two plain words: Framework, Model, Effort, Type, Runs on"),
+  value: z
+    .string()
+    .max(44)
+    .describe("A name, number or few words, never a sentence: 'Claude Opus', 'medium'"),
+  proof: Proof.describe("The line that sets it"),
+});
+
 export const KINDS = [
   "person",
   "app",
@@ -31,20 +43,17 @@ export const KINDS = [
 ] as const;
 
 export const BoardSpec = z.object({
-  name: z.string().describe("Product or repository name"),
-  summary: z.string().describe("What this repository is for, in one plain sentence"),
+  name: z.string().describe("Product or repository name. For the inside of a part, the name of that part"),
+  summary: z
+    .string()
+    .describe(
+      "What someone does with it and what they get, told to a friend in one or two short sentences. Your own words, never a tagline",
+    ),
   groups: z
     .array(
       z.object({
         id,
         label: z.string().max(28),
-        note: z.string().max(28).optional(),
-        about: z
-          .string()
-          .max(220)
-          .describe(
-            "What this place is and what it is responsible for, in one or two plain sentences, for someone who has never heard of it",
-          ),
       }),
     )
     .describe("Two to five places where parts live, such as 'Your laptop' or 'Server'"),
@@ -59,18 +68,16 @@ export const BoardSpec = z.object({
           .string()
           .max(52)
           .describe("Shown on the card: what it does, in at most 9 plain words, no code names"),
-        tech: z.string().max(36).describe("Technology, port, or its name in the code"),
-        what: z.string().describe("What it does and why it matters, in one or two short sentences"),
-        about: z
-          .string()
-          .max(520)
-          .describe(
-            "The explanation someone reads after clicking it, in three to five plain sentences that add to `what` without repeating it: when it runs or is used, what it is given, what it produces and who uses that, and what would go wrong without it",
-          ),
-        why: z
-          .string()
+        basics: z
+          .array(Basic)
+          .max(5)
           .optional()
-          .describe("Only if the code or docs give a surprising reason, in at most 14 words"),
+          .describe(
+            "What someone who knows this kind of thing asks about first, most important first. For an AI agent its Framework, Model and Effort; for a store its Type. Leave out for plain code",
+          ),
+        what: z
+          .string()
+          .describe("What it does and why it matters, in one or two short sentences, 25 words at most"),
         how: z
           .array(
             z.object({
@@ -99,8 +106,10 @@ export const BoardSpec = z.object({
           .describe("What the rows are: Routes, Tables, Queues, Commands"),
         rows: z
           .array(Row)
-          .max(12)
-          .describe("Real contents: routes, table names, queues with their limits, commands, models"),
+          .max(40)
+          .describe(
+            "Real contents, at most 12: routes, queues with their limits, commands, models. For a database, its tables or views by their exact names in the code",
+          ),
         proof: z.array(Proof).min(1).max(4),
       }),
     )
@@ -126,7 +135,7 @@ export const BoardSpec = z.object({
           .array(
             z.object({
               title: z.string().max(44),
-              text: z.string().max(260).describe("One short sentence"),
+              text: z.string().max(260).describe("One short sentence, 22 words at most"),
               focus: z.array(z.string()).min(1).max(5).describe("Parts the camera should show"),
               moves: z
                 .array(
@@ -182,30 +191,40 @@ type W = BoardSpec["wires"][number];
 type F = BoardSpec["flows"][number];
 type S = F["steps"][number];
 export type Row = Omit<z.infer<typeof Row>, "proof"> & { proof?: Found };
-export type Part = Omit<P, "proof" | "rows" | "how" | "about"> & {
-  /** Missing from boards drawn before parts were explained at length. */
+export type Part = Omit<P, "proof" | "rows" | "how" | "about" | "basics"> & {
+  basics?: (Fact & { proof: Found })[];
+  /** Only on boards drawn before `basics`: a product, a port or a name in the code. */
+  tech?: string;
+  /** Only on boards drawn when parts were still explained at length. */
   about?: string;
   proof: Found[];
   rows: Row[];
   how?: { text: string; proof: Found }[];
-};
-type G = BoardSpec["groups"][number];
-export type Group = Omit<G, "about"> & {
-  /** Missing from boards drawn before groups were explained. */
-  about?: string;
+  /** On a table map only: what the card of a table lists, and all its columns and links. */
+  lines?: CardLine[];
+  columns?: Column[];
+  links?: TableLink[];
 };
 export type Wire = Omit<W, "proof"> & { proof: Found };
 export type Step = Omit<S, "proof"> & { proof: Found };
 export type Flow = Omit<F, "steps"> & { steps: Step[] };
-export type Board = Omit<BoardSpec, "groups" | "parts" | "wires" | "flows"> & {
-  groups: Group[];
+export type Board = Omit<BoardSpec, "parts" | "wires" | "flows"> & {
   parts: Part[];
   wires: Wire[];
   flows: Flow[];
+  /** On a table map only: what kind of database it is, and how much of it this shows. */
+  facts?: Fact[];
   repo: string;
   sha: string;
   madeAt: string;
   dropped: number;
+  /**
+   * Set on a map of database tables: the main ones with their columns, or all of them by name. Those are read from
+   * SQL, not drawn by Claude, and have no flows.
+   */
+  map?: "main" | "all";
+  /** How many tables there are, on a map that leaves some out. */
+  total?: number;
 };
 
 /** A board being drawn, or one that failed. */

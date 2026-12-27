@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { canLookInside, findPart, groupsBeside } from "@/features/board/model";
+import { findPart, opens } from "@/features/board/model";
+import { canLookInside } from "@shared/inside";
 import { board } from "./fixtures";
 
 const api = findPart(board, "api")!;
@@ -11,12 +12,8 @@ it("opens parts of the repository, but not people or parts that end in code", ()
   expect(canLookInside("acme--shop", findPart(board, "buyer")!)).toBe(false);
 });
 
-it("lists the groups beside a group once each, with the parts it reaches there", () => {
-  const beside = (id: string) =>
-    groupsBeside(board, id).map(({ group, parts }) => [group.id, parts.map((p) => p.id)]);
-  expect(beside("back")).toEqual([
-    ["front", ["web"]],
-    ["data", ["db", "cache"]],
-  ]);
-  expect(beside("front")).toEqual([["back", ["api"]]]);
+it("opens a card whose inside is ready, even if Claude saw nothing there to draw", () => {
+  const db = { ...findPart(board, "db")!, leaf: true };
+  expect(opens("acme--shop~api", db, [])).toBe(false);
+  expect(opens("acme--shop~api", db, ["db"])).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@shared/errors";
 import type { BoardStatus, OuterBoard } from "@shared/protocol";
 import { call } from "@/lib/helper";
@@ -6,6 +6,8 @@ import { useDrawings } from "../drawing/useDrawings";
 import { reuseBoards } from "./known-boards";
 
 const POLL_MS = 1000;
+/** Nobody waits for what is drawn in the background. */
+const AHEAD_POLL_MS = 5000;
 // Shared, so a board without these does not look changed on every render.
 const NO_PARTS: string[] = [];
 const NO_OUTER: OuterBoard[] = [];
@@ -26,21 +28,18 @@ export function useBoard(id: string) {
     }
   }, [id]);
 
-  const draw = useCallback(
-    async (again: boolean) => {
-      try {
-        await call("draw", { board: id, again });
-        await refresh();
-      } catch (e) {
-        setError(errorMessage(e));
-      }
-    },
-    [id, refresh],
-  );
+  const draw = useCallback(async () => {
+    try {
+      await call("draw", { board: id, again: false });
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [id, refresh]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- only sets state after the helper replies
-    void draw(false);
+    void draw();
   }, [draw]);
 
   // A drawing that starts or finishes can change this board, or which of its insides are drawn.
@@ -49,13 +48,24 @@ export function useBoard(id: string) {
     void refresh();
   }, [revision, refresh]);
 
+  // Redrawing a repository removes what was drawn inside it, which may be what is on screen.
+  const hadBoard = useRef(false);
+  useEffect(() => {
+    if (!status) return;
+    const removed = hadBoard.current && !status.board && !status.job;
+    hadBoard.current = !!status.board;
+    // oxlint-disable-next-line react/set-state-in-effect -- only sets state after the helper replies
+    if (removed) void draw();
+  }, [status, draw]);
+
   const working = status?.job?.state === "working";
   const busy = working || !!status?.drawingInside?.length;
+  const wait = busy ? POLL_MS : status?.drawingAhead ? AHEAD_POLL_MS : null;
   useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => void refresh(), POLL_MS);
+    if (!wait) return;
+    const timer = setInterval(() => void refresh(), wait);
     return () => clearInterval(timer);
-  }, [busy, refresh]);
+  }, [wait, refresh]);
 
   return {
     board: status?.board ?? null,
@@ -64,6 +74,5 @@ export function useBoard(id: string) {
     outer: status?.outer ?? NO_OUTER,
     job: working ? status.job! : null,
     error: error || status?.job?.error || "",
-    retry: () => void draw(true),
   };
 }

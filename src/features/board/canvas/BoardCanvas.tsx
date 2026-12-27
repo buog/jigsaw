@@ -2,12 +2,12 @@ import { useMemo, type Ref } from "react";
 import type { Board, Flow, Part } from "@shared/board";
 import type { OuterBoard } from "@shared/protocol";
 import type { Point } from "@/lib/geometry";
-import type { Target } from "../../navigation/history";
 import { layoutBoard, surround } from "../layout";
 import { findPart, neighboursOf } from "../model";
 import { buildTimeline } from "../story/timeline";
 import { boxStyle } from "./box-style";
 import { GroupZone } from "./GroupZone";
+import { TableCard } from "./TableCard";
 import { PartCard } from "./PartCard";
 import type { Scene } from "./stage-engine";
 import { SurroundingBoard } from "./SurroundingBoard";
@@ -26,8 +26,6 @@ type Props = {
   board: Board;
   /** The boards this one is inside of, nearest first. */
   outer: OuterBoard[];
-  /** The group that is open. */
-  group: string | null;
   /** The flow being told. Without one, the board is at rest. */
   told?: Flow;
   step: number;
@@ -42,9 +40,10 @@ type Props = {
   canOpen(part: Part): boolean;
   onSelect(partId: string): void;
   onOpen(partId: string): void;
-  /** Go out this many levels, to what was clicked there. */
-  onLeave(levels: number, target: Target): void;
-  onSelectGroup(groupId: string): void;
+  /** Stops the drawing of the inside of a part. */
+  onStop(partId: string): void;
+  /** Go out this many levels, to the part that was clicked there. */
+  onLeave(levels: number, part: string): void;
   /** Empty space was clicked. */
   onClickAway(): void;
   onStep(step: number): void;
@@ -53,8 +52,8 @@ type Props = {
 
 /** The board itself: cards, wires and moving packets, with the boards outside it around the edges. */
 export function BoardCanvas(props: Props) {
-  const { board, outer, group, told, selected, highlighted, drawnInside, drawingInside } = props;
-  const { canOpen, onSelect, onOpen, onLeave, onSelectGroup } = props;
+  const { board, outer, told, selected, highlighted, drawnInside, drawingInside } = props;
+  const { canOpen, onSelect, onOpen, onLeave } = props;
 
   const layout = useMemo(() => layoutBoard(board), [board]);
   const paths = useMemo(() => toPaths(layout.wires), [layout]);
@@ -118,37 +117,44 @@ export function BoardCanvas(props: Props) {
               key={i}
               surrounding={surrounding}
               paths={surrounding.paths}
-              onLeave={(target) => onLeave(i + 1, target)}
+              // A table map says whose tables it shows.
+              title={i === 0 && board.map ? board.name : undefined}
+              onLeave={(part) => onLeave(i + 1, part)}
             />
           ))
           .reverse()}
         {board.groups.map((g) => (
-          <GroupZone
-            key={g.id}
-            label={g.label}
-            box={layout.groups[g.id]}
-            hint={`About ${g.label}`}
-            selected={g.id === group}
-            onClick={() => onSelectGroup(g.id)}
-          />
+          <GroupZone key={g.id} label={g.label} box={layout.groups[g.id]} />
         ))}
         <WireLayer paths={paths} active={activeWires} faded={focus !== null} />
-        {board.parts.map((part) => (
-          <PartCard
-            key={part.id}
-            part={part}
-            opens={canOpen(part)}
-            style={boxStyle(layout.parts[part.id])}
-            selected={part.id === selected}
-            active={snapshot.active.includes(part.id)}
-            faded={focus !== null && !focus.has(part.id)}
-            drawnInside={drawnInside.includes(part.id)}
-            drawingInside={drawingInside.includes(part.id)}
-            status={status.filter((line) => line.part === part.id)}
-            onSelect={() => onSelect(part.id)}
-            onOpen={() => onOpen(part.id)}
-          />
-        ))}
+        {board.parts.map((part) =>
+          part.lines ? (
+            <TableCard
+              key={part.id}
+              part={part}
+              style={boxStyle(layout.parts[part.id])}
+              selected={part.id === selected}
+              faded={focus !== null && !focus.has(part.id)}
+              onSelect={() => onSelect(part.id)}
+            />
+          ) : (
+            <PartCard
+              key={part.id}
+              part={part}
+              opens={canOpen(part)}
+              style={boxStyle(layout.parts[part.id])}
+              selected={part.id === selected}
+              active={snapshot.active.includes(part.id)}
+              faded={focus !== null && !focus.has(part.id)}
+              drawnInside={drawnInside.includes(part.id)}
+              drawingInside={drawingInside.includes(part.id)}
+              status={status.filter((line) => line.part === part.id)}
+              onSelect={() => onSelect(part.id)}
+              onOpen={() => onOpen(part.id)}
+              onStop={() => props.onStop(part.id)}
+            />
+          ),
+        )}
       </div>
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
     </div>

@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Pause, Play, Square } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import type { Flow } from "@shared/board";
 import { IconButton } from "@/components/IconButton";
 import { Pager } from "@/components/Pager";
@@ -13,11 +13,11 @@ type Props = {
   playing: boolean;
   onTogglePlay(): void;
   onStep(step: number): void;
-  onStop(): void;
+  onClose(): void;
 };
 
 /** Floats at the bottom of the board while a flow is told: the step on screen, and the controls. */
-export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onStop }: Props) {
+export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onClose }: Props) {
   const current = flow.steps[step];
   return (
     <section
@@ -26,7 +26,10 @@ export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onStop }
     >
       {/* Always two lines of text, so the controls stay put from step to step. */}
       <div className="px-3.5 pt-3">
-        <p className="truncate font-medium">{current?.title}</p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-medium">{current?.title}</p>
+          <IconButton className="-my-1 -mr-1.5" icon={X} label="Close" shortcut="Esc" onClick={onClose} />
+        </div>
         <p className="line-clamp-2 h-[2lh] text-[12px] text-muted-foreground" title={current?.text}>
           {current?.text}
         </p>
@@ -39,7 +42,6 @@ export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onStop }
           shortcut="Space"
           onClick={onTogglePlay}
         />
-        <IconButton filled icon={Square} label="Stop" shortcut="Esc" onClick={onStop} />
         <ol className="mx-1.5 flex min-w-0 flex-1 gap-1">
           {flow.steps.map(({ title }, i) => (
             <li key={i} className="flex-1">

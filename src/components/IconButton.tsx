@@ -1,10 +1,9 @@
 import { cn } from "cn";
-import type { LucideIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import { Button } from "./ui/button";
 
 type Props = Omit<ComponentProps<typeof Button>, "children" | "aria-label" | "size"> & {
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string }>;
   /** Read aloud, and shown on hover. */
   label: string;
   shortcut?: string;

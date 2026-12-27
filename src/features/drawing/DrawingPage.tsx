@@ -3,11 +3,10 @@ import type { Job } from "@shared/board";
 import { Button } from "@/components/ui/button";
 import { DrawingProgress } from "./DrawingProgress";
 
-/**
- * Fills the window when there is no board to show behind the popup. This is rare: going forward to
- * an inside that a redraw has removed.
- */
-export function DrawingInProgress({ boardId, name, job }: { boardId: string; name: string; job: Job }) {
+type Props = { boardId: string; name: string; job: Job; onStop(): void };
+
+/** Fills the window when there is no board to show yet: a new project, or an inside that a redraw has removed. */
+export function DrawingInProgress({ boardId, name, job, onStop }: Props) {
   return (
     <Centered>
       <p className="font-medium">Drawing {name}</p>
@@ -17,6 +16,9 @@ export function DrawingInProgress({ boardId, name, job }: { boardId: string; nam
         filesRead={job.filesRead}
         startedAt={job.startedAt}
       />
+      <Button size="sm" variant="ghost" onClick={onStop}>
+        Stop
+      </Button>
     </Centered>
   );
 }

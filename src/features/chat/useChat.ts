@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { Group, Part } from "@shared/board";
+import type { Part } from "@shared/board";
 import { errorMessage } from "@shared/errors";
 import type { AskEvent } from "@shared/protocol";
 import { streamAnswer } from "@/lib/helper";
 
 export type Turn = {
   question: string;
-  /** The part or group it was asked about. */
+  /** The part it was asked about. */
   about?: string;
   answer: string;
   /** What Claude is doing before it starts to write. */
@@ -21,9 +21,7 @@ const load = (board: string) => conversations.get(board) ?? { turns: [] };
 const save = (board: string, change: Partial<Conversation>) =>
   conversations.set(board, { ...load(board), ...change });
 
-const nameOf = (subject: Part | Group) => ("label" in subject ? subject.label : subject.name);
-const introduce = (subject: Part | Group) =>
-  `About the ${"label" in subject ? "group" : "part"} "${nameOf(subject)}" (id ${subject.id}): `;
+const introduce = (part: Part) => `About the part "${part.name}" (id ${part.id}): `;
 
 /** A conversation about one board. `onHighlight` hears which parts an answer points at. */
 export function useChat(board: string, onHighlight: (parts: string[]) => void) {
@@ -62,12 +60,12 @@ export function useChat(board: string, onHighlight: (parts: string[]) => void) {
     }
   }
 
-  async function ask(question: string, subject: Part | Group | null) {
+  async function ask(question: string, subject: Part | null) {
     if (busy) return;
     setBusy(true);
     update([
       ...load(board).turns,
-      { question, about: subject ? nameOf(subject) : undefined, answer: "", activity: "Reading the code" },
+      { question, about: subject?.name, answer: "", activity: "Reading the code" },
     ]);
     const request = streamAnswer(
       { board, question: (subject ? introduce(subject) : "") + question, session: load(board).session },

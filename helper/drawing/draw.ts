@@ -1,26 +1,35 @@
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { BoardSpec, type Board, type Part, type Stage } from "../../shared/board";
-import { DRAW_INSIDE, DRAW_REPOSITORY, insideRequest } from "../claude/prompts";
+import { DRAW_INSIDE, DRAW_REPOSITORY, insideRequest, previousDrawing } from "../claude/prompts";
 import { failureOf, filesReadIn, readOnlySession } from "../claude/session";
+import { unlistedTables, type UnlistedTable } from "../storage/table-uses";
+import { agentsWithoutEffort, brokenRules } from "./rules";
 import { verify } from "./verify";
 
 const TIME_LIMIT_MS = 20 * 60_000;
 const MAX_TRIES = 5;
 const MAX_PROBLEMS_SHOWN = 40;
 
-type Checked = Awaited<ReturnType<typeof verify>>;
+type Checked = Awaited<ReturnType<typeof verify>> & { broken: string[] };
 type Subject = {
   root: string;
   repo: string;
   sha: string;
   /** Set when drawing the inside of a part instead of the whole repository. */
   inside?: { outer: Board; part: Part };
+  /** The last drawing of the same thing. */
+  previous?: Board | null;
+  /** Stops the drawing, which then fails. */
+  signal: AbortSignal;
   report(stage: Stage, filesRead: number): void;
 };
 
 /** Has Claude study the code and submit a board, sending back every claim the code does not support. */
-export async function draw({ root, repo, sha, inside, report }: Subject): Promise<Board> {
+export async function draw({ root, repo, sha, inside, previous, signal, report }: Subject): Promise<Board> {
+  signal.throwIfAborted();
   const abort = new AbortController();
+  const cancel = () => abort.abort();
+  signal.addEventListener("abort", cancel);
   const timer = setTimeout(() => abort.abort(), TIME_LIMIT_MS);
   const result: { best: Checked | null; tries: number; accepted: boolean } = {
     best: null,
@@ -28,6 +37,9 @@ export async function draw({ root, repo, sha, inside, report }: Subject): Promis
     accepted: false,
   };
 
+  /** Tables and agents Claude was asked about. It may have a reason to leave one out, so each is asked about once. */
+  const asked = new Set<string>();
+  const notAsked = (about: string) => !asked.has(about) && !!asked.add(about);
   const files = new Set<string>();
   let stage: Stage = "reading";
   const enter = (next: Stage) => report((stage = next), files.size);
@@ -40,21 +52,37 @@ export async function draw({ root, repo, sha, inside, report }: Subject): Promis
     async (spec) => {
       result.tries++;
       enter("checking");
-      const checked = await verify(root, spec as BoardSpec);
+      const [proven, rules, unlisted] = await Promise.all([
+        verify(root, spec as BoardSpec),
+        brokenRules(root, spec as BoardSpec, !!inside),
+        // The board of a whole repository lists only the tables that matter most.
+        inside ? unlistedTables(root, spec as BoardSpec) : [],
+      ]);
+      const tables = unlisted.filter(({ table }) => notAsked(`table ${table}`));
+      const agents = agentsWithoutEffort(spec as BoardSpec).filter(({ id }) => notAsked(`effort of ${id}`));
+      const broken = [
+        ...rules,
+        ...(tables.length ? [askAbout(tables)] : []),
+        ...agents.map(({ id }) => askEffort(id)),
+      ];
+      const checked = { ...proven, broken };
       if (isBetter(checked, result.best)) result.best = checked;
-      if (!checked.problems.length) {
+      if (isClean(checked)) {
         result.accepted = true;
         return { content: [{ type: "text", text: "Accepted. You are finished." }] };
       }
       enter("fixing");
-      const problems = checked.problems.slice(0, MAX_PROBLEMS_SHOWN).join("\n- ");
+      const problems = [...checked.problems, ...broken].slice(0, MAX_PROBLEMS_SHOWN).join("\n- ");
       return { content: [{ type: "text", text: `Not accepted yet:\n- ${problems}` }], isError: true };
     },
   );
 
+  const request = inside
+    ? insideRequest(repo, inside.outer, inside.part)
+    : `Study ${repo} and submit its board.`;
   try {
     const messages = query({
-      prompt: inside ? insideRequest(repo, inside.outer, inside.part) : `Study ${repo} and submit its board.`,
+      prompt: request + (previous ? previousDrawing(previous) : ""),
       options: {
         ...readOnlySession(root, inside ? DRAW_INSIDE : DRAW_REPOSITORY, [submit], abort),
         effort: inside ? "low" : "medium",
@@ -75,16 +103,26 @@ export async function draw({ root, repo, sha, inside, report }: Subject): Promis
       throw abort.signal.aborted ? new Error("This took more than 20 minutes, so it was stopped.") : e;
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
+  signal.throwIfAborted();
 
   if (!result.best) throw new Error("Claude could not back up a board with the code.");
   const { board, problems } = result.best;
   return { ...board, repo, sha, madeAt: new Date().toISOString(), dropped: problems.length };
 }
 
+const askEffort = (id: string) =>
+  `part ${id}: does the code set how hard its model thinks, such as an effort or thinking level? If so, add it to its basics as Effort. If not, leave it out`;
+
+const askAbout = (tables: UnlistedTable[]) =>
+  `tables: code in or beside the files you quote also uses ${tables.map(({ table, file }) => `${table} (${file})`).join(", ")}. Read it. List every one of these that this part itself uses on its database, the most used first, and add the work done with them if the board leaves it out. Skip those that belong to something else`;
+
+const isClean = ({ problems, broken }: Checked) => !problems.length && !broken.length;
+
 function isBetter(next: Checked, best: Checked | null) {
   if (!next.board.flows.length) return false;
-  return !best || !next.problems.length || size(next) >= size(best);
+  return !best || isClean(next) || size(next) >= size(best);
 }
 const size = ({ board }: Checked) =>
   board.parts.length + board.wires.length + board.flows.reduce((n, f) => n + f.steps.length, 0);

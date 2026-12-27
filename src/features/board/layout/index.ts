@@ -10,5 +10,6 @@ export type { Layout } from "./types";
 /** Where every group, card and wire of a board goes. */
 export const layoutBoard = remember((board: Board): Layout => {
   const placement = arrange(board);
-  return { ...placement, wires: routeWires(board, placement) };
+  // Lines between a hundred tables would hide them. Choosing one lights up the tables it is linked with.
+  return { ...placement, wires: board.map === "all" ? {} : routeWires(board, placement) };
 });

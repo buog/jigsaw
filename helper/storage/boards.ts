@@ -1,12 +1,50 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import type { Board } from "../../shared/board";
-import { isBoardId, isInside, parentOf } from "../../shared/board-id";
+import { ALL_TABLES, isBoardId, isInside, parentOf } from "../../shared/board-id";
+import { namedAfterPart } from "../../shared/inside";
 import type { BoardSummary, OuterBoard } from "../../shared/protocol";
-import { folderOf } from "./folders";
+import type { PartTables } from "../../shared/tables";
+import { codeRoot, folderOf } from "./folders";
 import { BOARDS_DIR, boardFile } from "./paths";
+import { tableMapOf } from "./tables";
 
+/** A board as it was drawn, or for the inside of a database, the map of its tables. */
 export async function loadBoard(id: string): Promise<Board | null> {
   if (!isBoardId(id)) return null;
+  const parent = parentOf(id);
+  const outer = parent && (await loadBoard(parent.board));
+  // A table has no inside. A map of the main ones leads to one of all.
+  if (outer?.map) return parent!.part === ALL_TABLES ? allTables(parent!.board) : null;
+  const map = outer && (await mapInside(parent!.board, outer, parent!.part))?.board;
+  if (map) return map;
+  const saved = await savedBoard(id);
+  return saved && outer ? namedAfterPart(saved, outer, parent!.part) : saved;
+}
+
+/** Every table of the database that a map belongs to. */
+async function allTables(mapId: string): Promise<Board | null> {
+  const parent = parentOf(mapId)!;
+  const board = await loadBoard(parent.board);
+  const map = board && (await mapInside(parent.board, board, parent.part));
+  return map?.all?.() ?? null;
+}
+
+/** The table map of a part. Code that cannot be read counts as having none. */
+async function mapInside(id: string, board: Board, partId: string) {
+  const part = board.parts.find((p) => p.id === partId);
+  if (!part) return null;
+  return codeRoot(id)
+    .then((root) => tableMapOf(root, board, part, !isInside(id)))
+    .catch(() => null);
+}
+
+/** The tables behind a part, which its map shows. */
+export async function tablesOf(id: string, partId: string): Promise<PartTables | null> {
+  const board = await loadBoard(id);
+  return (board && (await mapInside(id, board, partId))?.used) ?? null;
+}
+
+async function savedBoard(id: string): Promise<Board | null> {
   try {
     return JSON.parse(await readFile(boardFile(id), "utf8")) as Board;
   } catch {
@@ -39,14 +77,19 @@ export async function listRepositories(): Promise<BoardSummary[]> {
 export async function outerBoards(id: string): Promise<OuterBoard[]> {
   const parent = parentOf(id);
   const board = parent && (await loadBoard(parent.board));
-  if (!board?.parts.some((p) => p.id === parent?.part)) return [];
+  const leadsToAll = !!board?.map && parent?.part === ALL_TABLES;
+  if (!board || (!leadsToAll && !board.parts.some((p) => p.id === parent?.part))) return [];
   return [{ board, part: parent!.part }, ...(await outerBoards(parent!.board))];
 }
 
 /** Ids of the parts of this board whose insides are already drawn. */
 export async function drawnInside(id: string) {
+  const board = await loadBoard(id);
+  const parts = board?.parts.map((p) => p.id) ?? [];
   const below = (await savedIds()).filter((other) => other.startsWith(`${id}~`));
-  return below.map((other) => other.slice(id.length + 1)).filter((part) => !isInside(part));
+  const drawn = below.map((other) => other.slice(id.length + 1)).filter((part) => !isInside(part));
+  const mapped = await Promise.all(parts.map((part) => mapInside(id, board!, part)));
+  return [...new Set([...drawn, ...parts.filter((_, i) => mapped[i])])];
 }
 
 /** Deletes every board inside this one. */

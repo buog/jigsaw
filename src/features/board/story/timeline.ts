@@ -22,27 +22,32 @@ export type Beat = {
   lines: StatusLine[];
 };
 
-const SETTLE = 0.5;
-const BETWEEN_MOVES = 0.35;
-const TRAVEL_SPEED = 420;
-const WORDS_PER_SECOND = 4.5;
-const MIN_BEAT = 2.6;
+/** The camera and the eyes find their place before reading starts. */
+const SETTLE = 0.6;
+const WORDS_PER_SECOND = 4;
+const BETWEEN_MOVES = 0.5;
+const TRAVEL_SPEED = 320;
+/** Time to take in how a step ended. */
+const LINGER = 1.8;
+
+const readingTime = (text: string) => text.trim().split(/\s+/).length / WORDS_PER_SECOND;
 
 type Scene = { wires: Wire[]; paths: Record<string, WirePath> };
 
-/** Turns a story into times: a short pause, moves run one after another, then there is time to read. */
+/** Turns a story into times: each step waits until its words can be read, and only then do its moves run, one after another. */
 export function buildTimeline(flow: Flow, { wires, paths }: Scene): Beat[] {
   const wireById = new Map(wires.map((w) => [w.id, w]));
   let clock = 0;
   return flow.steps.map((step) => {
     const start = clock;
-    let at = start + SETTLE;
+    const read = start + SETTLE + readingTime(`${step.title} ${step.text}`);
+    let at = read;
     const moves = step.moves.flatMap((move): Move[] => {
       const wire = wireById.get(move.wire);
       const path = paths[move.wire];
       if (!wire || !path) return [];
       const [from, to] = move.back ? [wire.to, wire.from] : [wire.from, wire.to];
-      const end = at + clamp(path.length / TRAVEL_SPEED, 0.9, 1.9);
+      const end = at + clamp(path.length / TRAVEL_SPEED, 1.2, 2.6);
       const timed = {
         wire: wire.id,
         back: !!move.back,
@@ -62,11 +67,10 @@ export function buildTimeline(flow: Flow, { wires, paths }: Scene): Beat[] {
         part: line.part,
         text: line.text,
         tone: line.tone ?? "normal",
-        at: cause ? cause.end + 0.1 : start + 0.9 + i * 0.25,
+        at: cause ? cause.end + 0.1 : read + i * 0.25,
       };
     });
-    const reading = step.title.split(/\s+/).length / WORDS_PER_SECOND + 1.2;
-    clock = Math.max(at + 0.9, ...lines.map((l) => l.at + 1.2), start + reading, start + MIN_BEAT);
+    clock = Math.max(read, ...moves.map((m) => m.end), ...lines.map((l) => l.at)) + LINGER;
     return {
       start,
       end: clock,

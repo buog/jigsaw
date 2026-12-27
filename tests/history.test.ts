@@ -25,7 +25,7 @@ it("goes in, back, forward and out", () => {
   expect(placeAtLevel(deep, 1)).toEqual(repo);
 });
 it("goes out to the part that was clicked, and back in without it", () => {
-  const target = { type: "part", id: "db" } as const;
+  const target = "db";
   const out = visit(visit(startHistory(repo), deep), placeAtLevel(deep, 1, target));
   expect(currentPlace(out)).toEqual({ ...repo, target });
   expect(currentPlace(travel(out, -1))).toEqual(deep);

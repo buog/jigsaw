@@ -12,7 +12,9 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import type { PartKind } from "@shared/board";
+import type { Part, PartKind } from "@shared/board";
+import { BrandLogo } from "@/features/brands/BrandLogo";
+import { brandOf } from "@/features/brands/find-brands";
 
 const ICONS: Record<PartKind, LucideIcon> = {
   person: User,
@@ -27,7 +29,14 @@ const ICONS: Record<PartKind, LucideIcon> = {
   module: Package,
 };
 
-export function PartIcon({ kind, className }: { kind: PartKind; className?: string }) {
-  const Icon = ICONS[kind];
-  return <Icon aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground", className)} />;
+/** The logo of the product a part is, or else an icon for its kind. */
+export function PartIcon({ part, className }: { part: Part; className?: string }) {
+  const brand = brandOf(part);
+  const Icon = ICONS[part.kind];
+  const style = cn("size-4 shrink-0 text-muted-foreground", className);
+  return brand ? (
+    <BrandLogo brand={brand} className={style} />
+  ) : (
+    <Icon aria-hidden="true" className={style} />
+  );
 }

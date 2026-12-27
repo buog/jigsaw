@@ -37,11 +37,10 @@ it("reads files inside the repository only", async () => {
     expect(await readInside(root, file), file).toBeNull();
   expect(await resolveInside(root, "..")).toBeNull();
 });
-const groups = board.groups.map((g) => ({ ...g, about: `${g.label} does its job.` }));
 it("reports claims whose quote is not in the code", async () => {
   const lie = { file: "src/main.ts", quote: "launchRockets()", line: 1 };
   const parts = board.parts.map((p) => (p.id === "cache" ? { ...p, proof: [lie] } : p));
-  const { board: checked, problems } = await verify(root, { ...board, groups, parts });
+  const { board: checked, problems } = await verify(root, { ...board, parts });
   expect(problems.join(" ")).toContain("cache");
   expect(checked.parts.map((p) => p.id)).not.toContain("cache");
   expect(checked.wires.map((w) => w.id)).not.toContain("read");
@@ -52,7 +51,7 @@ it("keeps only the lines of an explanation that the code backs up", async () => 
     { text: "Launches.", proof: { file: "src/main.ts", quote: "launch()" } },
   ];
   const parts = board.parts.map((p) => (p.id === "api" ? { ...p, how } : p));
-  const { board: checked, problems } = await verify(root, { ...board, groups, parts });
+  const { board: checked, problems } = await verify(root, { ...board, parts });
   const kept = checked.parts.find((p) => p.id === "api")!.how;
   expect(kept).toMatchObject([{ text: "Starts first.", proof: { line: 1 } }]);
   expect(problems.join(" ")).toContain("part api how 2");
@@ -62,7 +61,7 @@ it("drops an explanation the code does not back up, but keeps the row", async ()
   const good = { ...row, what: "Lists orders.", proof: { file: "src/main.ts", quote: "start()" } };
   const bad = { ...row, what: "Launches.", proof: { file: "src/main.ts", quote: "launch()" } };
   const parts = board.parts.map((p) => (p.id === "api" ? { ...p, rows: [good, bad] } : p));
-  const { board: checked } = await verify(root, { ...board, groups, parts });
+  const { board: checked } = await verify(root, { ...board, parts });
   const [first, second] = checked.parts.find((p) => p.id === "api")!.rows;
   expect(first).toMatchObject({ what: "Lists orders.", proof: { line: 1 } });
   expect(second).toEqual(row);

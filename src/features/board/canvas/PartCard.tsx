@@ -1,8 +1,9 @@
 import { cn } from "cn";
-import { LoaderCircle, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Part, Tone } from "@shared/board";
 import { IconButton } from "@/components/IconButton";
+import { SpinnerOrStop } from "@/components/SpinnerOrStop";
 import type { StatusLine } from "../story/timeline";
 import { CardLabel } from "./CardLabel";
 
@@ -17,11 +18,14 @@ type Props = {
   /** Sending or receiving something right now. */
   active: boolean;
   faded: boolean;
+  /** Whether that inside is ready. Otherwise looking at it has it drawn first. */
   drawnInside: boolean;
   drawingInside: boolean;
   status: StatusLine[];
   onSelect(): void;
   onOpen(): void;
+  /** Stops the drawing of its inside. */
+  onStop(): void;
 };
 
 /**
@@ -40,6 +44,7 @@ export function PartCard({
   status,
   onSelect,
   onOpen,
+  onStop,
 }: Props) {
   return (
     <div className="group/card absolute" style={style}>
@@ -60,13 +65,13 @@ export function PartCard({
       </button>
       {opens && (
         <IconButton
-          icon={drawingInside ? LoaderCircle : Search}
-          label={drawingInside ? `Drawing the inside of ${part.name}` : `Look inside ${part.name}`}
-          onClick={onOpen}
+          icon={drawingInside ? SpinnerOrStop : Search}
+          label={`${drawingInside ? "Stop drawing" : drawnInside ? "Look inside" : "Draw the inside of"} ${part.name}`}
+          // The second click of a double click must not stop what the first one started.
+          onClick={(e) => (!drawingInside ? onOpen() : e.detail < 2 && onStop())}
           className={cn(
-            "absolute top-1.5 right-1.5 text-muted-foreground opacity-0 transition-none group-hover/card:opacity-100 focus-visible:opacity-100",
-            (selected || drawnInside || drawingInside) && "opacity-100",
-            drawingInside && "[&_svg]:animate-spin",
+            "group/stop absolute top-1.5 right-1.5 text-muted-foreground opacity-0 transition-none group-hover/card:opacity-100 focus-visible:opacity-100",
+            (selected || drawingInside) && "opacity-100",
           )}
         />
       )}

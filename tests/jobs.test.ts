@@ -40,7 +40,7 @@ it("replaces the code only once there is a new board to go with it", async () =>
   await vi.waitFor(() => expect(getJob(id)?.state).toBe("failed"));
   expect(await code()).toBe("old");
   expect(await loadBoard(id)).toEqual(board);
-  expect(await loadBoard(`${id}~api`)).toEqual(board);
+  expect(await loadBoard(`${id}~api`)).toEqual({ ...board, name: "api" });
   expect(existsSync(leftover)).toBe(false);
 
   const redrawn = { ...board, sha: "def" };
