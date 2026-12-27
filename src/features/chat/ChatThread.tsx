@@ -1,38 +1,47 @@
-import { cn } from "cn";
 import { ArrowDown } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { Answer } from "./Answer";
 import type { LiveTurn } from "./useChats";
 
-const NEAR_BOTTOM = 40;
+const NEAR_END = 40;
 
-type Props = { board: string; turns: LiveTurn[]; busy: boolean };
+type Props = { board: string; turns: LiveTurn[] };
 
 /**
- * Scrolls the way Claude and ChatGPT do. An earlier chat opens at its end. A new question goes to the top,
- * with room below for its answer, which then stays still while it is written.
+ * The newest text is always right above the box you type in, and older text moves up.
+ * Scrolling up stops that, until you are back at the end or ask something.
  */
-export function ChatThread({ board, turns, busy }: Props) {
+export function ChatThread({ board, turns }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  /** How many turns were already there. Any after them were asked just now. */
-  const [earlier] = useState(busy ? turns.length - 1 : turns.length);
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const lastTop = useRef(0);
   const [moreBelow, setMoreBelow] = useState(false);
-  const count = turns.length;
 
-  function measure() {
+  function toEnd() {
+    following.current = true;
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  }
+  function onScroll() {
     const box = scroller.current;
-    if (box) setMoreBelow(box.scrollHeight - box.scrollTop - box.clientHeight > NEAR_BOTTOM);
+    if (!box) return;
+    const away = box.scrollHeight - box.scrollTop - box.clientHeight > NEAR_END;
+    // Text that was just added also leaves the end further away. Only going up means the reader left it.
+    if (!away) following.current = true;
+    else if (box.scrollTop < lastTop.current) following.current = false;
+    lastTop.current = box.scrollTop;
+    setMoreBelow(away && !following.current);
   }
-  function toEnd(behavior: ScrollBehavior) {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior });
-  }
-  useLayoutEffect(() => {
-    // The last turn is as tall as the view, so the end of the chat is where its question is at the top.
-    toEnd(count > earlier + 1 ? "smooth" : "instant");
-  }, [count, earlier]);
-  useLayoutEffect(measure, [turns]);
+  useLayoutEffect(toEnd, [turns.length]);
+  useEffect(() => {
+    // Also sees a wider panel, a taller box to type in, and code that opens in an answer.
+    const sizes = new ResizeObserver(() => following.current && toEnd());
+    if (scroller.current) sizes.observe(scroller.current);
+    if (content.current) sizes.observe(content.current);
+    return () => sizes.disconnect();
+  }, []);
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -40,11 +49,13 @@ export function ChatThread({ board, turns, busy }: Props) {
         ref={scroller}
         aria-live="polite"
         className="absolute inset-0 overflow-y-auto px-4"
-        onScroll={measure}
+        onScroll={onScroll}
       >
-        {turns.map((turn, i) => (
-          <ChatTurn key={i} board={board} turn={turn} fillsView={i >= earlier && i === count - 1} />
-        ))}
+        <div ref={content} className="flex min-h-full flex-col justify-end gap-5 pb-2">
+          {turns.map((turn, i) => (
+            <ChatTurn key={i} board={board} turn={turn} />
+          ))}
+        </div>
       </div>
       {moreBelow && (
         <div className="absolute inset-x-0 bottom-1 flex justify-center">
@@ -53,7 +64,7 @@ export function ChatThread({ board, turns, busy }: Props) {
             label="Go to the end"
             variant="default"
             className="rounded-full"
-            onClick={() => toEnd("smooth")}
+            onClick={toEnd}
           />
         </div>
       )}
@@ -61,11 +72,11 @@ export function ChatThread({ board, turns, busy }: Props) {
   );
 }
 
-type TurnProps = { board: string; turn: LiveTurn; fillsView: boolean };
+type TurnProps = { board: string; turn: LiveTurn };
 
-function ChatTurn({ board, turn, fillsView }: TurnProps) {
+function ChatTurn({ board, turn }: TurnProps) {
   return (
-    <section className={cn("space-y-2 pb-5", fillsView && "min-h-full")}>
+    <section className="space-y-2">
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-secondary px-3 py-1.5 select-text">
         {turn.about && <span className="text-muted-foreground">{turn.about}: </span>}
         {turn.question}

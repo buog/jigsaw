@@ -37,7 +37,7 @@ export function ChatTab({ project, chat, subject, questions, listing, onListing,
           }}
         />
       ) : chat.turns.length ? (
-        <ChatThread key={chat.openId} board={project} turns={chat.turns} busy={chat.busy} />
+        <ChatThread key={chat.openId} board={project} turns={chat.turns} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 [&>:first-child]:mt-auto">
           {chat.openId === null && questions.length > 0 && (
