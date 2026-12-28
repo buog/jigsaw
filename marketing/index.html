@@ -17,7 +17,6 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/site.css" />
-    <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -49,6 +48,7 @@
             ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#apple" /></svg>Download for Mac</a
           >
           <small>Apple silicon, macOS 12 or later. Needs Claude Code.</small>
+          <a class="try" href="#try">Or try it right here, no download</a>
         </div>
       </div>
     </div>
@@ -59,11 +59,11 @@
     </svg>
 
     <main>
-      <figure>
+      <figure id="try">
         <div class="wide">
+          <h2 class="live">Try it right here. Click any part.</h2>
           <div class="window">
             <iframe src="/demo/" title="Jigsaw, showing its own code" loading="lazy"></iframe>
-            <button type="button" class="cover"><span>Click to try it</span></button>
           </div>
           <img
             class="still"

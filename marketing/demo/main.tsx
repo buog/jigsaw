@@ -9,6 +9,13 @@ const id = await projectId;
 sessionStorage.clear();
 localStorage.setItem("project", JSON.stringify(projectPlace(id)));
 
+// The board zooms when you scroll on it. On the website that would trap the page, so it only does after a click on it,
+// until the pointer leaves.
+let inUse = window === window.parent;
+addEventListener("pointerdown", () => (inUse = true), true);
+document.documentElement.addEventListener("mouseleave", () => (inUse = window === window.parent));
+addEventListener("wheel", (e) => !inUse && e.stopImmediatePropagation(), true);
+
 createRoot(document.getElementById("root")!).render(
   <>
     <div className="window-buttons" aria-hidden="true">
