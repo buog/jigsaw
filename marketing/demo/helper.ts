@@ -3,10 +3,10 @@ import type { Chat } from "@shared/chat";
 import type { AskEvent, Command, Input, Output } from "@shared/protocol";
 import { defaults } from "@shared/settings";
 import type { DemoData } from "./data";
+import { ASK_IN_APP, NEEDS_APP } from "./needs-app";
 
 /** Stands in for the app's helper program, with drawings and answers that were saved earlier. */
 
-export const NEEDS_APP = "This page only shows a saved drawing. Get the app to do this with your own code.";
 const WORD_MS = 18;
 
 const load = async (path: string) => {
@@ -66,8 +66,7 @@ export function streamAnswer({ question }: Input<"ask">, onEvent: (event: AskEve
   let stopped = false;
   async function answer(): Promise<Chat["turns"][number]> {
     const saved = (await demo).answers.find((a) => a.question === question.trim());
-    if (!saved)
-      throw new Error("Only the suggested questions have saved answers here. Get the app to ask anything.");
+    if (!saved) throw new Error(ASK_IN_APP);
     onEvent({ type: "highlight", parts: saved.highlight });
     let text = "";
     for (const word of saved.turn.answer.split(/(?<=\s)/)) {

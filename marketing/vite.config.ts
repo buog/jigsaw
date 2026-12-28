@@ -8,9 +8,11 @@ const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 export default defineConfig({
   plugins: [react(), tailwind()],
   resolve: {
-    // The demo is the app itself. Only what it asks the Mac for is swapped, so these come first.
+    // The demo is the app itself. Only what it cannot do here is swapped, so these come first.
     alias: [
       { find: "@/lib/helper", replacement: path("./demo/helper.ts") },
+      { find: "@/components/ErrorText", replacement: path("./demo/ErrorText.tsx") },
+      { find: "@/features/drawing/FailureDialog", replacement: path("./demo/FailureDialog.tsx") },
       { find: "@tauri-apps/api/core", replacement: path("./demo/tauri.ts") },
       { find: "@shared", replacement: path("../desktop/shared") },
       { find: "@", replacement: path("../desktop/src") },
