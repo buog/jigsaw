@@ -21,14 +21,14 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const { projects, error } = useProjects();
   const drawings = useDrawings();
   const settings = useSettings();
-  const { setup, ready } = useSetup();
+  const { setup, ready, check } = useSetup();
   return (
     <>
       <TitleBar navigation={navigation}>
         <IconButton icon={Settings} label="Settings" shortcut="⌘," onClick={settings.open} />
       </TitleBar>
       <main className="mx-auto flex h-full w-[380px] max-w-[calc(100%-32px)] flex-col justify-center gap-4 pb-16">
-        {ready ? <AddProject /> : setup && <SetUpClaude setup={setup} />}
+        {ready ? <AddProject /> : setup && <SetUpClaude setup={setup} onChange={check} />}
         {error && <ErrorText className="px-1">{error}</ErrorText>}
         <PagedSection title="Projects" items={projects} pageSize={PROJECTS_PER_PAGE}>
           {(page) => (

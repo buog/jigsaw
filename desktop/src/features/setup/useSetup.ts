@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Setup } from "@shared/settings";
 import { call } from "@/lib/helper";
 
@@ -9,13 +9,13 @@ const READY: Setup = { installed: true, signedIn: true };
 export function useSetup() {
   const [setup, setSetup] = useState<Setup>();
   const ready = !!setup && setup.installed && setup.signedIn;
+  // If it cannot be told, drawing says what is wrong.
+  const check = useCallback(() => call("setup", {}).then(setSetup, () => setSetup(READY)), []);
   useEffect(() => {
     if (ready) return;
-    // If it cannot be told, drawing says what is wrong.
-    const check = () => call("setup", {}).then(setSetup, () => setSetup(READY));
     void check();
     const timer = setInterval(() => void check(), CHECK_EVERY_MS);
     return () => clearInterval(timer);
-  }, [ready]);
-  return { setup, ready };
+  }, [ready, check]);
+  return { setup, ready, check };
 }

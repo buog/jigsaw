@@ -1,113 +1,33 @@
-import { useState, type ReactNode } from "react";
-import type { Settings, Setup } from "@shared/settings";
-import { ErrorText } from "@/components/ErrorText";
-import { Button } from "@/components/ui/button";
-import { call } from "@/lib/helper";
-import { KeyField } from "../settings/KeyField";
-import { useApiKey } from "../settings/useApiKey";
-import { useSettings } from "../settings/useSettings";
-import { useTask } from "./useTask";
+import type { Setup } from "@shared/settings";
+import { ConnectAccount } from "./ConnectAccount";
+import { InstallClaude } from "./InstallClaude";
+import { Step } from "./Step";
 
-/** For someone new: asks how Claude is paid for, and gets Claude Code onto the Mac if needed. It makes way once done. */
-export function SetUpClaude({ setup }: { setup: Setup }) {
-  const { change } = useSettings();
-  const key = useApiKey();
-  const [askingKey, setAskingKey] = useState(false);
-  const [installing, setInstalling] = useState(false);
-
-  async function getReady(runOn: Settings["runOn"]) {
-    await change({ runOn });
-    if ((await call("setup", {})).installed) return;
-    setInstalling(true);
-    try {
-      await call("installClaude", {});
-    } finally {
-      setInstalling(false);
-    }
-  }
-  const login = useTask(async () => {
-    setAskingKey(false);
-    await getReady("login");
-    // Someone who used Claude Code before may still be signed in.
-    if (!(await call("setup", {})).signedIn) await call("signIn", {});
-  });
-  const withKey = useTask(() => getReady("key"));
-  const inBrowser = login.busy && !installing;
-
+/** For someone new: every step until the first drawing, with the one to do now opened. It makes way once Claude is ready. */
+export function SetUpClaude({ setup, onChange }: { setup: Setup; onChange(): Promise<void> }) {
+  const current = setup.installed ? 2 : 1;
   return (
     <div>
-      <h1 className="text-[18px] font-semibold">Connect Claude</h1>
-      <p className="mt-1 text-muted-foreground">
-        Claude reads your code and draws it. Choose how to pay for it.
-      </p>
-      <ul className="mt-4 divide-y rounded-xl border bg-card">
-        <Way
-          name="Claude plan"
-          note={inBrowser ? "Finish in your browser." : "Pro, Max, Team or Enterprise"}
-          problem={login.problem}
-          action={
-            // Stays usable while waiting, in case the browser was closed.
-            <Button size="sm" disabled={installing || withKey.busy} onClick={login.run}>
-              {inBrowser ? "Open again" : "Sign in"}
-            </Button>
-          }
-        />
-        <Way
-          name="API key"
-          note="From the Claude Console"
-          problem={key.problem || withKey.problem}
-          action={
-            !askingKey && (
-              <Button
-                size="sm"
-                disabled={installing || withKey.busy}
-                // A key that was saved before need not be given again.
-                onClick={() => (key.ending ? withKey.run() : setAskingKey(true))}
-              >
-                Use key
-              </Button>
-            )
-          }
+      <h1 className="px-4 text-[18px] font-semibold">Set up Jigsaw</h1>
+      <ol className="mt-3 space-y-1">
+        <Step
+          number={1}
+          current={current}
+          name="Install Claude Code"
+          note="Free from Anthropic. Jigsaw uses it to read your code. It is a large download, so it can take a few minutes."
         >
-          {askingKey && !key.ending && (
-            <div className="mt-3">
-              <KeyField
-                saving={key.saving}
-                onSave={(text) =>
-                  void key.save(text).then((saved) => {
-                    if (!saved) return;
-                    setAskingKey(false);
-                    withKey.run();
-                  })
-                }
-              />
-            </div>
-          )}
-        </Way>
-      </ul>
-      {(installing || !setup.installed) && (
-        <p role="status" className="mt-3 text-[12px] text-muted-foreground">
-          {installing
-            ? "Installing Claude Code. This can take a few minutes."
-            : "Both also install Claude Code, free from Anthropic."}
-        </p>
-      )}
+          <InstallClaude downloaded={setup.downloaded} onDone={onChange} />
+        </Step>
+        <Step
+          number={2}
+          current={current}
+          name="Connect your Claude account"
+          note="Use a Pro, Max, Team or Enterprise plan, or an API key from the Claude Console."
+        >
+          <ConnectAccount onDone={onChange} />
+        </Step>
+        <Step number={3} current={current} name="Choose a project to draw" note="" />
+      </ol>
     </div>
   );
 }
-
-type WayProps = { name: string; note: string; problem: string; action: ReactNode; children?: ReactNode };
-
-const Way = ({ name, note, problem, action, children }: WayProps) => (
-  <li className="p-4">
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="font-medium">{name}</div>
-        <p className="text-[12px] text-muted-foreground">{note}</p>
-      </div>
-      {action}
-    </div>
-    {children}
-    {problem && <ErrorText className="mt-2 text-[12px]">{problem}</ErrorText>}
-  </li>
-);

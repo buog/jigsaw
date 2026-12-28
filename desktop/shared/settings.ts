@@ -44,7 +44,13 @@ export function readSettings(from: unknown): Partial<Settings> {
 }
 
 /** What Claude has on this computer. It can draw once both are true. */
-export type Setup = { installed: boolean; /** Or has an API key, if it runs on that. */ signedIn: boolean };
+export type Setup = {
+  installed: boolean;
+  /** Or has an API key, if it runs on that. */
+  signedIn: boolean;
+  /** Only while Claude Code is being installed: how many bytes have arrived. */
+  downloaded?: number;
+};
 
 /** The Claude account that drawings and answers run on. */
 export type Account = { signedIn: boolean; /** Such as an email address and a plan. */ name: string };
