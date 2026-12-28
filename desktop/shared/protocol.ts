@@ -52,7 +52,6 @@ export type Commands = {
   /** The Claude account in use. Null if Claude Code cannot say. */
   account: { input: Record<string, never>; output: Account | null };
   setup: { input: Record<string, never>; output: Setup };
-  installClaude: { input: Record<string, never>; output: null };
   /** Opens the browser, and ends when the person has signed in there. */
   signIn: { input: Record<string, never>; output: null };
   /** The last characters of the API key, or null without one. */

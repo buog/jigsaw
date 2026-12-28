@@ -41,19 +41,13 @@ export async function readOnlySession({ root, model, system, tools, abort }: Ses
   };
 }
 
-/** Uses the Claude Code already installed on this computer. */
+/** The Claude Code that comes with the app. It is the one the SDK was made for. */
 export function findClaude() {
-  const found = lookForClaude();
-  if (!found) throw new Error("Claude Code is not installed. The start screen helps you set it up.");
-  return found;
+  const claude = process.env.BOARD_CLAUDE;
+  if (!claude || !existsSync(claude))
+    throw new Error("A part of Jigsaw is missing. Download it again from the website.");
+  return claude;
 }
-export const isInstalled = () => !!lookForClaude();
-
-const lookForClaude = () =>
-  (process.env.PATH ?? "")
-    .split(path.delimiter)
-    .map((dir) => path.join(dir, "claude"))
-    .find(existsSync);
 
 /** Refuses any tool but ours, and any path outside the repository. */
 const onlyInside =

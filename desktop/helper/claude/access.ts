@@ -6,16 +6,18 @@ export async function claudeEnvironment() {
   const { runOn } = await loadSettings();
   if (runOn === "login") return cleanEnvironment();
   const key = await loadKey();
-  if (!key) throw new Error("There is no API key. Add one in Settings, or switch to your Claude Code.");
+  if (!key) throw new Error("There is no API key. Add one in Settings, or switch to your Claude account.");
   return withKey(key);
 }
 
 /** Drops variables of a Claude Code session this app may have been started from. */
 export function cleanEnvironment() {
   const inherited = /^CLAUDE(CODE$|_CODE_|_AGENT_)/;
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !inherited.test(key) || key === "CLAUDE_CODE_OAUTH_TOKEN"),
+  const kept = Object.entries(process.env).filter(
+    ([key]) => !inherited.test(key) || key === "CLAUDE_CODE_OAUTH_TOKEN",
   );
+  // The one in the app is only replaced together with the app.
+  return { ...Object.fromEntries(kept), DISABLE_AUTOUPDATER: "1" };
 }
 
 /** Leaves out any other login, and any other address the key could be sent to. */

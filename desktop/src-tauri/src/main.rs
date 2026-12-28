@@ -17,8 +17,11 @@ fn start(app: &AppHandle) -> Result<(Child, ChildStdin), String> {
     let exe = std::env::current_exe().map_err(|e| text(&e))?.with_file_name("helper");
     let data = app.path().app_data_dir().map_err(|e| text(&e))?;
     std::fs::create_dir_all(&data).map_err(|e| text(&e))?;
+    // Claude Code comes with the app, as Anthropic published it.
+    let claude = app.path().resource_dir().map_err(|e| text(&e))?.join("claude");
     let mut child = Command::new(exe)
         .env("BOARD_DATA", &data)
+        .env("BOARD_CLAUDE", &claude)
         .current_dir(&data)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

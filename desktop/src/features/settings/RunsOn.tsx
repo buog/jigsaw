@@ -11,11 +11,11 @@ import { useApiKey } from "./useApiKey";
 import { useSettings } from "./useSettings";
 
 const WAYS: { id: Settings["runOn"]; name: string }[] = [
-  { id: "login", name: "My Claude Code" },
+  { id: "login", name: "Claude account" },
   { id: "key", name: "API key" },
 ];
 
-/** Whether Claude runs on the person's own Claude Code login or on an API key. */
+/** Whether Claude runs on the person's own Claude account or on an API key. */
 export function RunsOn({ now }: { now: Settings["runOn"] }) {
   const { change } = useSettings();
   const account = useAccount();

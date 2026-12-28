@@ -13,7 +13,7 @@ export const modelName = (id: string) => MODELS.find((model) => model.id === id)
 
 /** To add a setting: a line here, its default below, and a row in SettingsDialog. */
 const Settings = z.object({
-  /** The login of the Claude Code on this computer, or an API key. */
+  /** The Claude account Claude Code is signed in to, or an API key. */
   runOn: z.enum(["login", "key"]),
   /** Model ids. */
   drawWith: z.string().min(1),
@@ -43,14 +43,8 @@ export function readSettings(from: unknown): Partial<Settings> {
   return Object.fromEntries(right) as Partial<Settings>;
 }
 
-/** What Claude has on this computer. It can draw once both are true. */
-export type Setup = {
-  installed: boolean;
-  /** Or has an API key, if it runs on that. */
-  signedIn: boolean;
-  /** Only while Claude Code is being installed: how many bytes have arrived. */
-  downloaded?: number;
-};
+/** Whether Claude can draw: signed in, or with an API key if it runs on that. */
+export type Setup = { signedIn: boolean };
 
 /** The Claude account that drawings and answers run on. */
 export type Account = { signedIn: boolean; /** Such as an email address and a plan. */ name: string };

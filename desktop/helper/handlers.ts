@@ -3,7 +3,7 @@ import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
 import { answerInChat } from "./claude/chat";
-import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
+import { checkSetup, signIn, stopSetup } from "./claude/setup";
 import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
   cancelJob,
@@ -188,10 +188,6 @@ export const handlers: Handlers = {
   saveSettings: (change) => saveSettings(change),
   account: async () => findAccount(),
   setup: () => checkSetup(),
-  async installClaude() {
-    await installClaude();
-    return null;
-  },
   async signIn() {
     await signIn();
     return null;
