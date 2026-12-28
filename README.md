@@ -30,7 +30,7 @@ These pictures show Jigsaw, drawn by Jigsaw.
 
 You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). On first launch you choose between the two, and the app installs Claude Code if you do not have it yet.
 
-1. [Download Jigsaw](https://github.com/buog/jigsaw/releases/latest/download/Jigsaw.dmg) and drag it to Applications.
+1. [Download Jigsaw](https://getjigsaw.vercel.app/Jigsaw.dmg) and drag it to Applications.
 2. Open it. macOS says it can't check the app, because it isn't registered with Apple yet. Open System Settings, then Privacy & Security, and choose Open Anyway.
 3. Add a repository, such as `owner/name`, or choose a folder.
 
