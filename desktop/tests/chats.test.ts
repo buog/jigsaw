@@ -67,12 +67,26 @@ it("keeps the question when there is no answer", async () => {
   expect(await put("Hello?", { chatId: "two" })).toMatchObject({ error: "Claude Code is not installed." });
   expect((await loadChat(project, "two"))?.turns).toHaveLength(1);
 });
+it("keeps what was offered or shown, with the board it belongs to", async () => {
+  const { loadChat } = await import("../helper/storage/chats");
+  const flow = board.flows[0];
+  answers({ type: "offer", title: "A sale" }, { type: "text", text: "It sells." });
+  await put("How?", { chatId: "three" });
+  answers({ type: "flow", flow });
+  await put("Yes", { chatId: "three" });
+  const place = { id: project, names: ["shop"] };
+  expect((await loadChat(project, "three"))?.turns).toEqual([
+    { question: "How?", answer: "It sells.", offer: "A sale", place },
+    { question: "Yes", answer: "", flow, place },
+  ]);
+  expect(ask.mock.calls[1][0].question).toContain('offered to show the flow "A sale"');
+});
 it("never leaves its own folder, skips broken files, and deletes chats with their project", async () => {
   const { deleteChats, listChats, loadChat, saveChat } = await import("../helper/storage/chats");
   expect(await loadChat(project, "../one")).toBeNull();
   await expect(saveChat(project, { id: "../x", at: "", turns: [] })).rejects.toThrow();
   await writeFile(path.join(data, "chats", project, "broken.json"), "{");
-  expect(await listChats(project)).toHaveLength(2);
+  expect(await listChats(project)).toHaveLength(3);
   await deleteChats(project);
   expect(await listChats(project)).toEqual([]);
 });

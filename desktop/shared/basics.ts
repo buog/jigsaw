@@ -1,5 +1,5 @@
 import type { Board, Part } from "./board";
-import { kindOfStore, type Fact } from "./databases";
+import { kindOfStore, productsIn, type Fact } from "./databases";
 
 type Named = Pick<Part, "kind" | "name">;
 type WithBasics = { basics?: Fact[] };
@@ -57,7 +57,7 @@ export const builtWith = ({ parts }: Board): Fact[] =>
     .flatMap((part) => {
       const known = { basics: basicsOf(part) };
       const value = [basic(known, "Type", "Framework", "Runs on"), basic(known, "Model", "Models")]
-        .flatMap((name) => (name ? withoutAsides(name) : []))
+        .flatMap((name) => (name ? productsIn(withoutAsides(name)) || [] : []))
         .join(", ");
       return value ? { label: part.name, value } : [];
     })

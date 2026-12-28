@@ -1,5 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChangeIcon } from "./ChangeIcon";
 import type { ProjectNews } from "./useNews";
 
 type Props = { news: ProjectNews; onShow(): void };
@@ -16,6 +17,7 @@ export function NewsButton({ news: { untold, updating }, onShow }: Props) {
       )}
       {untold > 0 && (
         <Button size="xs" variant="secondary" onClick={onShow}>
+          <ChangeIcon />
           {untold === 1 ? "1 new change" : `${untold} new changes`}
         </Button>
       )}

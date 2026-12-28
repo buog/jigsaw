@@ -1,10 +1,11 @@
 import { getSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import type { Board, Part } from "../../shared/board";
-import { isInside } from "../../shared/board-id";
+import { isInside, projectName } from "../../shared/board-id";
 import { subjectOf, type Chat, type Turn } from "../../shared/chat";
 import { errorMessage } from "../../shared/errors";
 import type { AskEvent } from "../../shared/protocol";
 import { codeRoot } from "../storage/folders";
+import { outerBoards } from "../storage/boards";
 import { loadChat, saveChat } from "../storage/chats";
 import { ask } from "./ask";
 
@@ -44,14 +45,25 @@ export async function answerInChat(asked: Question): Promise<Turn> {
       else if (event.type === "error") error = event.message;
       else emit(event);
       if (event.type === "text") turn.answer += event.text;
+      if (event.type === "offer") Object.assign(turn, { offer: event.title, flow: event.flow });
+      if (event.type === "flow") Object.assign(turn, { offer: undefined, flow: event.flow });
     }
   } catch (e) {
     error = errorMessage(e);
   }
+  if (turn.offer || turn.flow) turn.place = { id: boardId, names: await namesTo(boardId) };
   if (abort.signal.aborted) error = "Stopped";
-  turn.error = error ?? (turn.answer ? undefined : "No answer came back. Try again.");
+  turn.error = error ?? (turn.answer || turn.flow ? undefined : "No answer came back. Try again.");
   await saveChat(boardId, chat);
   return turn;
+}
+
+/** The names of the boards on the way to this one, the project first. */
+async function namesTo(boardId: string) {
+  const inner = (await outerBoards(boardId)).map(
+    ({ board, part }) => board.parts.find((p) => p.id === part)?.name ?? part,
+  );
+  return [projectName(boardId), ...inner.reverse()];
 }
 
 function introduce(boardId: string, board: Board, part?: Part) {
@@ -66,7 +78,8 @@ const MAX_RETOLD_CHARS = 20_000;
 export function retell(turns: Turn[]) {
   if (!turns.length) return "";
   const said = turns.map(
-    ({ question, about, answer }) => `Person: ${about ? `(about ${about}) ` : ""}${question}\nYou: ${answer}`,
+    ({ question, about, answer, offer }) =>
+      `Person: ${about ? `(about ${about}) ` : ""}${question}\nYou: ${answer}${offer ? ` (You offered to show the flow "${offer}".)` : ""}`,
   );
   return `Our conversation so far:\n\n${said.join("\n\n").slice(-MAX_RETOLD_CHARS)}\n\nMy next question:\n\n`;
 }

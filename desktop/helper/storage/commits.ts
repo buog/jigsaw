@@ -5,12 +5,18 @@ import { isPrivate } from "./private-files";
 const run = promisify(execFile);
 const TIME_LIMIT_MS = 30_000;
 const MAX_OUTPUT = 64_000_000;
-const MAX_PATCH_CHARS = 60_000;
+const MAX_COMMITS = "30";
+/** What Claude is given to read. */
+export const MAX_PATCH_CHARS = 60_000;
+/** What a person can look through. */
+const MAX_CHANGE_CHARS = 400_000;
 /** Each is checked for secrets by a program of its own. */
 const MAX_FILES_SHOWN = 200;
 
 const git = (root: string, ...args: string[]) =>
-  run("git", ["-C", root, "-c", "core.quotepath=false", ...args], {
+  run("git", ["-C", root, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", ...args], {
+    // Never in the way of git commands that the person runs.
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
     timeout: TIME_LIMIT_MS,
     maxBuffer: MAX_OUTPUT,
   }).then(({ stdout }) => stdout);
@@ -35,32 +41,99 @@ export async function compare(oldRoot: string, newRoot: string): Promise<Changed
   try {
     // The old copy has the old commit for sure. GitHub may not, after a forced push.
     await git(newRoot, "fetch", "-q", "--depth", "1", oldRoot, "HEAD");
-    const before = (await git(newRoot, "rev-parse", "FETCH_HEAD")).trim();
-    const names = await git(newRoot, "diff", "--no-renames", "--name-only", "-z", before, "HEAD");
-    const files = names.split("\0").filter(Boolean);
-    const candidates = files.filter(matters).slice(0, MAX_FILES_SHOWN);
-    const secret = await Promise.all(candidates.map((file) => isPrivate(newRoot, file)));
-    const shown = candidates.filter((_, i) => !secret[i]);
-    const patch = shown.length
-      ? await git(
-          newRoot,
-          "diff",
-          "--no-renames",
-          "--no-ext-diff",
-          "--no-textconv",
-          before,
-          "HEAD",
-          "--",
-          ...shown.map((f) => `:(literal)${f}`),
-        )
-      : "";
-    return {
-      files,
-      patch: patch.length > MAX_PATCH_CHARS ? `${patch.slice(0, MAX_PATCH_CHARS)}\n(cut off here)` : patch,
-    };
+    return await changedSince(newRoot, (await git(newRoot, "rev-parse", "FETCH_HEAD")).trim());
   } catch {
     return null;
   }
+}
+
+/** Anything else could be read as an option. */
+export const isCommit = (sha: string) => /^[0-9a-f]{40,64}$/.test(sha);
+
+/** What is different in a folder from how it was at a commit. Null if that commit is gone. */
+export const changedSince = (root: string, before: string) => difference(root, [before]);
+
+/** What one commit changed. What it did to the files in `first` comes first, since the end may be cut off. */
+export const changedIn = (root: string, before: string, sha: string, first: Set<string>) =>
+  difference(root, [before, sha], { first, most: MAX_CHANGE_CHARS, followMoves: true });
+
+/** A file that moved and changed a little is still the same file. */
+const FIND_MOVES = "--find-renames=30%";
+/** Read by code, so it must look the same whatever the person has set for git. */
+const PLAIN_DIFF = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
+
+type Options = { first?: Set<string>; most?: number; followMoves?: boolean };
+
+async function difference(root: string, between: string[], options: Options = {}): Promise<Changed | null> {
+  if (!between.every(isCommit)) return null;
+  const { first = new Set(), most = MAX_PATCH_CHARS, followMoves } = options;
+  const moves = followMoves ? FIND_MOVES : "--no-renames";
+  const diff = (...args: string[]) => git(root, "diff", moves, "--relative", ...args);
+  const patchOf = (touched: Touched[]) =>
+    touched.length
+      ? diff(
+          ...PLAIN_DIFF,
+          ...between,
+          "--",
+          ...touched.flatMap((names) => names.map((name) => `:(literal)${name}`)),
+        )
+      : "";
+  try {
+    const touched = touchedFiles(await diff("--name-status", "-z", ...between));
+    const candidates = touched
+      .filter(([file]) => matters(file))
+      .sort(([a], [b]) => Number(first.has(b)) - Number(first.has(a)))
+      .slice(0, MAX_FILES_SHOWN);
+    // What moved out of a private file is private too.
+    const secret = await Promise.all(
+      candidates.map(async (names) =>
+        (await Promise.all(names.map((name) => isPrivate(root, name)))).some(Boolean),
+      ),
+    );
+    const shown = candidates.filter((_, i) => !secret[i]);
+    const patches = [
+      shown.filter(([file]) => first.has(file)),
+      shown.filter(([file]) => !first.has(file)),
+    ].map(patchOf);
+    const patch = (await Promise.all(patches)).join("");
+    return { files: touched.map(([file]) => file), patch: cut(patch, most) };
+  } catch {
+    return null;
+  }
+}
+
+/** A file, and what it was called before if it moved. */
+type Touched = [file: string] | [file: string, from: string];
+
+/** Reads `--name-status -z`: a letter and a name, or two names for a file that moved. */
+function touchedFiles(status: string): Touched[] {
+  const fields = status.split("\0");
+  const touched: Touched[] = [];
+  for (let i = 0; i + 1 < fields.length;) {
+    const moved = /^[RC]/.test(fields[i]);
+    touched.push(moved ? [fields[i + 2], fields[i + 1]] : [fields[i + 1]]);
+    i += moved ? 3 : 2;
+  }
+  return touched;
+}
+
+export const cut = (patch: string, most: number) =>
+  patch.length > most ? `${patch.slice(0, most)}\n(cut off here)` : patch;
+
+/** The files that a commit made. Those it only moved are not new. */
+export async function filesAddedIn(root: string, before: string, sha: string): Promise<Set<string>> {
+  if (![before, sha].every(isCommit)) return new Set();
+  const args = ["diff", FIND_MOVES, "--diff-filter=A", "--relative", "--name-only", "-z", before, sha];
+  return new Set((await git(root, ...args).catch(() => "")).split("\0").filter(Boolean));
+}
+
+/** The files a commit touched. */
+export async function filesIn(root: string, before: string, sha: string): Promise<string[]> {
+  if (![before, sha].every(isCommit)) return [];
+  const names = await git(root, "diff", "--no-renames", "--relative", "--name-only", "-z", before, sha).catch(
+    () => "",
+  );
+  return names.split("\0").filter(Boolean);
 }
 
 const NO_CODE = [
@@ -72,14 +145,22 @@ const NO_CODE = [
 /** Whether a change to this file could change how the program works. */
 export const matters = (file: string) => !NO_CODE.some((pattern) => pattern.test(file));
 
-export type Commit = { sha: string; title: string; at: string; files: string[] };
+export type Commit = { sha: string; before: string; title: string; pr?: number; at: string; files: string[] };
 
 /** What was merged or committed lately, newest first. */
 export async function recentCommits(root: string): Promise<Commit[]> {
   const format = "%x1e%H%x1f%P%x1f%cI%x1f%s%x1f%b%x1f";
-  const log = await git(root, "log", "--first-parent", "-m", "--name-only", `--format=${format}`).catch(
-    () => "",
-  );
+  const log = await git(
+    root,
+    "log",
+    "-n",
+    MAX_COMMITS,
+    "--first-parent",
+    "-m",
+    "--relative",
+    "--name-only",
+    `--format=${format}`,
+  ).catch(() => "");
   return log
     .split("\x1e")
     .slice(1)
@@ -87,7 +168,14 @@ export async function recentCommits(root: string): Promise<Commit[]> {
       const [sha, parents, at, subject, body, files] = entry.split("\x1f");
       // Where the downloaded history begins, a commit seems to have added every file.
       if (!parents) return [];
-      return { sha, title: titleOf(subject, body), at, files: files.split("\n").filter(Boolean) };
+      return {
+        sha,
+        before: parents.split(" ")[0],
+        title: titleOf(subject, body),
+        pr: pullRequestOf(subject),
+        at,
+        files: files.split("\n").filter(Boolean),
+      };
     });
 }
 
@@ -95,4 +183,10 @@ export async function recentCommits(root: string): Promise<Commit[]> {
 export function titleOf(subject: string, body: string) {
   const merged = /^Merge pull request #\d+/.test(subject) && body.trim().split("\n")[0];
   return (merged || subject).replace(/\s*\(#\d+\)$/, "");
+}
+
+/** GitHub puts the number in a merge, and at the end of a pull request that became one commit. */
+export function pullRequestOf(subject: string) {
+  const [, merged, squashed] = /^Merge pull request #(\d+)|\(#(\d+)\)$/.exec(subject) ?? [];
+  return Number(merged ?? squashed) || undefined;
 }

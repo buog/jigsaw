@@ -1,9 +1,13 @@
+import type { Flow } from "@shared/board";
+
 /** What a person is looking at on a board. */
 export type BoardState = {
   /** The part whose own flows are told. It stays selected while they are. */
   within: string | null;
   /** The flow being told, or the last one that was. */
   flow: number;
+  /** A flow from the chat, told in place of one of the board. */
+  shown: Flow | null;
   /** Whether it is being told, playing or paused. Otherwise the board is at rest. */
   telling: boolean;
   step: number;
@@ -11,14 +15,20 @@ export type BoardState = {
   selected: string | null;
   /** Parts that stay bright while the rest fade. */
   highlighted: string[];
+  /** The change whose before and after is shown. */
+  change: string | null;
 };
 export type BoardAction =
   | { type: "select"; part: string }
   | { type: "highlight"; parts: string[] }
+  /** Shows what a change did to these parts. */
+  | { type: "compare"; change: string; parts: string[] }
   | { type: "clearSelection" }
   /** Leaves everything, back to the whole board at rest. */
   | { type: "showBoard" }
   | { type: "chooseFlow"; flow: number }
+  /** Tells a flow that came with an answer. */
+  | { type: "showFlow"; flow: Flow }
   | { type: "choosePartFlow"; flow: number; part: string }
   /** Moves within the flow. It keeps playing, or stays paused. */
   | { type: "goTo"; step: number }
@@ -30,22 +40,25 @@ export type BoardAction =
 export const INITIAL_STATE: BoardState = {
   within: null,
   flow: 0,
+  shown: null,
   telling: false,
   step: 0,
   playing: false,
   selected: null,
   highlighted: [],
+  change: null,
 };
 /** Opens a board with a part already open, as when it was clicked from inside its neighbour. */
 export const initialState = (part?: string): BoardState =>
   part ? boardReducer(INITIAL_STATE, { type: "select", part }) : INITIAL_STATE;
 
-const NOTHING_SELECTED = { selected: null, highlighted: [] };
+const NOTHING_SELECTED = { selected: null, highlighted: [], change: null };
 /** Leaving a part forgets which of its flows was told, because the board counts its own. */
 const atRest = (state: BoardState): BoardState => ({
   ...state,
   within: null,
   flow: state.within ? 0 : state.flow,
+  shown: null,
   telling: false,
   playing: false,
   step: 0,
@@ -53,7 +66,7 @@ const atRest = (state: BoardState): BoardState => ({
 /** Ends the flows of a part. */
 const leavePart = (state: BoardState) => (state.within ? atRest(state) : state);
 /** What moving through a flow lets go of. The part it belongs to stays selected. */
-const deselect = (state: BoardState) => (state.within ? { highlighted: [] } : NOTHING_SELECTED);
+const deselect = (state: BoardState) => (state.within ? { highlighted: [], change: null } : NOTHING_SELECTED);
 
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
@@ -62,10 +75,18 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         ...(action.part === state.within ? state : leavePart(state)),
         selected: action.part,
         highlighted: [action.part],
+        change: null,
         playing: false,
       };
     case "highlight":
-      return { ...leavePart(state), highlighted: action.parts, playing: false };
+      return { ...leavePart(state), highlighted: action.parts, change: null, playing: false };
+    case "compare":
+      return {
+        ...atRest(state),
+        selected: null,
+        highlighted: action.parts,
+        change: action.change,
+      };
     case "clearSelection":
       return { ...leavePart(state), ...NOTHING_SELECTED };
     case "chooseFlow":
@@ -74,10 +95,13 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         ...NOTHING_SELECTED,
         within: null,
         flow: action.flow,
+        shown: null,
         telling: true,
         playing: true,
         step: 0,
       };
+    case "showFlow":
+      return { ...atRest(state), ...NOTHING_SELECTED, shown: action.flow, telling: true, playing: true };
     case "showBoard":
       return { ...atRest(state), ...NOTHING_SELECTED };
     case "choosePartFlow":
@@ -85,8 +109,10 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         ...state,
         selected: action.part,
         highlighted: [],
+        change: null,
         within: action.part,
         flow: action.flow,
+        shown: null,
         telling: true,
         playing: true,
         step: 0,

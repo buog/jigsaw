@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Board } from "../../shared/board";
 import type { AskEvent } from "../../shared/protocol";
 import { loadSettings } from "../storage/settings";
+import { flowTools } from "./flow-tools";
 import { ANSWER, describeBoard } from "./prompts";
 import { failureOf, filesReadIn, readOnlySession } from "./session";
 
@@ -12,14 +13,15 @@ type Question = { root: string; board: Board; question: string; session?: string
 /** Answers a question about a repository, streaming text and the parts it points at. */
 export async function* ask({ root, board, question, session, abort }: Question): AsyncGenerator<AskEvent> {
   const known = new Set(board.parts.map((p) => p.id));
-  const highlights: AskEvent[] = [];
+  /** What the tools want the app to do. */
+  const shown: AskEvent[] = [];
   const lightUp = tool(
     "light_up",
     "Point the camera at parts of the diagram.",
     { ids: z.array(z.string()) },
     async ({ ids }) => {
       const parts = ids.filter((id) => known.has(id));
-      if (parts.length) highlights.push({ type: "highlight", parts });
+      if (parts.length) shown.push({ type: "highlight", parts });
       return {
         content: [
           { type: "text", text: parts.length ? "Shown." : `Use these ids: ${[...known].join(", ")}` },
@@ -36,7 +38,8 @@ export async function* ask({ root, board, question, session, abort }: Question):
         root,
         model: answerWith,
         system: `${ANSWER}\n\n${describeBoard(board)}`,
-        tools: [lightUp],
+        // A table map has no flows.
+        tools: board.map ? [lightUp] : [lightUp, ...flowTools(root, board, (event) => shown.push(event))],
         abort,
       })),
       effort: "low",
@@ -52,6 +55,8 @@ export async function* ask({ root, board, question, session, abort }: Question):
       yield { type: "session", id: message.session_id };
     if (message.type === "stream_event") {
       const { event } = message;
+      if (event.type === "content_block_start" && isMakingFlow(event.content_block))
+        yield { type: "progress", text: "Working out the steps" };
       const newBlock = event.type === "content_block_start" && event.content_block.type === "text";
       if (newBlock && started) yield { type: "text", text: "\n\n" };
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
@@ -61,8 +66,11 @@ export async function* ask({ root, board, question, session, abort }: Question):
     }
     for (const file of filesReadIn(root, message))
       yield { type: "progress", text: `Reading ${path.basename(file)}` };
-    yield* highlights.splice(0);
+    yield* shown.splice(0);
     const failure = failureOf(message);
     if (failure) yield { type: "error", message: failure };
   }
 }
+
+const isMakingFlow = (block: { type: string; name?: string }) =>
+  block.type === "tool_use" && !!block.name?.endsWith("make_flow");

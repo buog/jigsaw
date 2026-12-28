@@ -3,8 +3,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { agentsWithoutEffort, brokenRules } from "../helper/drawing/rules";
+import { agentsWithoutEffort, brokenRules, brokenDifferences, brokenGroups } from "../helper/drawing/rules";
 import type { BoardSpec } from "../shared/board";
+import { parseDiff } from "../shared/diff";
+import type { Difference } from "../shared/explanation";
 import { board } from "./fixtures";
 
 const proof = { file: "src/main.ts", quote: "start() \u2014 now" };
@@ -117,4 +119,43 @@ it("wants a summary told in its own words", async () => {
   expect(await told("An open source platform for selling.")).toContain("tagline");
   expect(await told("It lets small teams sell things online, without any code.")).toContain("README");
   expect(await told("You sell. ".repeat(30))).toContain("longer than");
+});
+
+it("wants the before and after of a change to be clear, and proven by a line that changed", () => {
+  const files = parseDiff(
+    "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n start()\n-every(5)\n+every(60)\n",
+  );
+  const shown = { file: "src/a.ts", quote: "every(60)" };
+  const check = (...some: Partial<Difference>[]) =>
+    brokenDifferences(
+      good,
+      { files, newParts: ["api"] },
+      some.map((one) => ({ part: "web", now: "Looks once a minute", proof: shown, ...one })),
+    );
+  expect(check({ before: "Looks every 5 seconds" })).toEqual([]);
+  expect(check({ now: "Works on macOS and/or Node.js" })).toEqual([]);
+  expect(check({ proof: { ...shown, quote: "every(5)" } })).toEqual([]);
+  expect(check({ part: "nowhere" })).toHaveLength(1);
+  expect(check({ before: "looks once a minute " })).toHaveLength(1);
+  expect(check({ before: "Calls save_order" })).toHaveLength(1);
+  expect(check({ now: "Uses src/order.ts" })).toHaveLength(1);
+  expect(check({}, {})).toHaveLength(1);
+  // A line that is only near the change proves nothing.
+  expect(check({ proof: { ...shown, quote: "start()" } })).toHaveLength(1);
+  expect(check({ proof: { ...shown, file: "src/b.ts" } })).toHaveLength(1);
+  expect(check({ part: "api", isNew: true })).toEqual([]);
+  expect(check({ part: "api", isNew: true, before: "Nothing" })).toHaveLength(1);
+  expect(check({ isNew: true })).toHaveLength(1);
+});
+it("wants every commit in one change, in order, with a title in plain words", () => {
+  const chats = { title: "Chats are kept", commits: [1, 2] };
+  expect(brokenGroups(3, [chats, { title: "The website is online", commits: [3] }])).toEqual([]);
+  for (const commits of [[], [2], [4], [3, 3]])
+    expect(brokenGroups(3, [chats, { title: "Other", commits }]).join()).toContain("each once and in order");
+  const titled = (title: string) => brokenGroups(1, [{ title, commits: [1] }]).join();
+  expect(titled("Change saveChat() to keep chats")).toContain("plain words");
+  expect(titled("Chats are kept on your Mac and can be read again whenever you like")).toContain(
+    "longer than",
+  );
+  expect(brokenGroups(1, [{ title: "saveChat()", commits: [1] }], { titles: false })).toEqual([]);
 });

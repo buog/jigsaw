@@ -50,6 +50,21 @@ it("lists only names in what a repository is built with", () => {
   expect(values({ "Runs on": "Bun, built into one program" })).toEqual(["Bun"]);
   expect(values({ "Runs on": "Docker, or Kubernetes" })).toEqual(["Docker, or Kubernetes"]);
 });
+it("leaves out plain files, which are nothing a repository is built with", () => {
+  const listed = (Type: string) =>
+    builtWith({ ...board, parts: [set(db, { Type })] }).map(({ value }) => value);
+  for (const type of [
+    "JSON files",
+    "Git clones, your own folders",
+    "In-memory Map",
+    "Files on the job's machine",
+  ])
+    expect(listed(type)).toEqual([]);
+  expect(listed("Folder on disk, or an S3 bucket")).toEqual(["S3 bucket"]);
+  expect(listed("SQLite file")).toEqual(["SQLite file"]);
+  expect(listed("Postgres 17")).toEqual(["Postgres 17"]);
+  expect(plain(set(db, { Type: "JSON files" }))).toEqual(["Type: JSON files"]);
+});
 it("shows the basics of a part inside it too", () => {
   const agent = set(api, { Framework: "eve", Effort: "medium" });
   const around = { board: { ...board, parts: [web, agent] }, part: agent.id };

@@ -22,7 +22,7 @@ it("keeps what was chosen and uses the defaults for the rest", async () => {
     drawWith: DEFAULT_MODEL,
     answerWith: DEFAULT_MODEL,
     drawAhead: true,
-    followGitHub: true,
+    followCode: true,
   });
   await Promise.all([saveSettings({ drawAhead: false }), saveSettings({ answerWith: "claude-sonnet-5-6" })]);
   expect(await loadSettings()).toEqual({
@@ -30,7 +30,7 @@ it("keeps what was chosen and uses the defaults for the rest", async () => {
     drawWith: DEFAULT_MODEL,
     answerWith: "claude-sonnet-5-6",
     drawAhead: false,
-    followGitHub: true,
+    followCode: true,
   });
   const file = path.join(data, "settings.json");
   expect(JSON.parse(await readFile(file, "utf8"))).not.toHaveProperty("drawWith");

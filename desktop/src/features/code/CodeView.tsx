@@ -1,9 +1,10 @@
 import { cn } from "cn";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ThemedToken } from "shiki/core";
-import { highlight } from "./highlight";
+import { ColouredLine } from "./ColouredLine";
+import { useColours } from "./useColours";
 
-const LINE_HEIGHT = 18;
+export const LINE_HEIGHT = 18;
 const LINES_ABOVE = 6;
 /** Lines are coloured in blocks as they come near, so long files open at once. */
 const BLOCK_LINES = 80;
@@ -13,25 +14,13 @@ type Props = { file: string; text: string; line: number; className?: string };
 /** A whole file that scrolls, starting at one line. */
 export function CodeView({ file, text, line, className }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [tokens, setTokens] = useState<ThemedToken[][] | null>(null);
+  const tokens = useColours(file, text);
   const lines = useMemo(() => text.replace(/\r/g, "").replace(/\n$/, "").split("\n"), [text]);
   const numbers = useMemo(() => lines.map((_, i) => i + 1).join("\n"), [lines]);
 
   useLayoutEffect(() => {
     scroller.current!.scrollTop = Math.max(0, line - 1 - LINES_ABOVE) * LINE_HEIGHT;
   }, [line, text]);
-
-  useEffect(() => {
-    let current = true;
-    highlight(file, lines.join("\n")).then(
-      (result) => current && setTokens(result),
-      // Plain text is still readable.
-      (e) => console.warn(`Could not colour ${file}`, e),
-    );
-    return () => {
-      current = false;
-    };
-  }, [file, lines]);
 
   return (
     <div
@@ -87,11 +76,7 @@ const Block = memo(function Block({ index, lines, tokens }: BlockProps) {
       {near && tokens
         ? tokens.slice(from, to).map((line, i) => (
             <span key={i}>
-              {line.map((token) => (
-                <span key={token.offset} style={token.htmlStyle}>
-                  {token.content}
-                </span>
-              ))}
+              <ColouredLine tokens={line} />
               {"\n"}
             </span>
           ))

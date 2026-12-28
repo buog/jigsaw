@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, type RefObject } from "react";
-import type { Board } from "@shared/board";
+import type { Board, Flow } from "@shared/board";
 import type { Crumb } from "../navigation/path";
 import { boardReducer, initialState } from "./board-state";
 import type { CanvasHandle } from "./canvas/BoardCanvas";
 import { findPart, partsAround } from "./model";
-import { flowsThrough } from "./story/steps";
+import { fitsBoard, flowsThrough } from "./story/steps";
 
 /** What a person is looking at on a board, and everything they can do there. Each move also points the camera. */
 export function useBoardControls(
@@ -24,7 +24,7 @@ export function useBoardControls(
   /** The flows to choose from now. */
   const flows = state.within ? partFlows : board.flows;
   /** Missing at rest. */
-  const told = state.telling ? flows[state.flow] : undefined;
+  const told = state.telling ? (state.shown ?? flows[state.flow]) : undefined;
   const showAll = () => canvas.current?.showAll();
 
   useEffect(() => {
@@ -40,6 +40,25 @@ export function useBoardControls(
     },
     [canvas],
   );
+  const compare = useCallback(
+    (change: string, parts: string[]) => {
+      dispatch({ type: "compare", change, parts });
+      canvas.current?.lookAt(parts);
+    },
+    [canvas],
+  );
+  /** Plays a flow that came with an answer. False if the board has changed too much for it. */
+  const showFlow = useCallback(
+    (flow: Flow) => {
+      if (!fitsBoard(board, flow)) return false;
+      const index = board.flows.findIndex(({ id, title }) => id === flow.id && title === flow.title);
+      dispatch(index < 0 ? { type: "showFlow", flow } : { type: "chooseFlow", flow: index });
+      canvas.current?.goTo(0);
+      canvas.current?.showAll();
+      return true;
+    },
+    [board, canvas],
+  );
   function lookAtSelected() {
     if (selected) canvas.current?.lookAt(partsAround(board, selected.id));
   }
@@ -52,10 +71,12 @@ export function useBoardControls(
     showAll();
   }
   /** Whether anything on the canvas stands out from the rest. */
-  const focused = !!state.selected || state.highlighted.length > 0 || state.telling;
+  const focused = !!state.selected || state.highlighted.length > 0 || !!state.change || state.telling;
   /** One step back towards the whole board: from the part, what an answer pointed at, or the flow. */
   function goBack() {
-    dispatch({ type: state.selected || state.highlighted.length ? "clearSelection" : "stopTelling" });
+    dispatch({
+      type: state.selected || state.highlighted.length || state.change ? "clearSelection" : "stopTelling",
+    });
     showAll();
   }
   /** Selecting a part again lets go of it. */
@@ -96,6 +117,8 @@ export function useBoardControls(
     told,
     focused,
     highlight,
+    compare,
+    showFlow,
     lookAtSelected,
     select,
     goBack,

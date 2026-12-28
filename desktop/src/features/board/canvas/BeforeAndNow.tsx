@@ -1,0 +1,41 @@
+import { cn } from "cn";
+import type { Part } from "@shared/board";
+import type { Difference } from "@shared/explanation";
+import { NewPartLabel } from "../../news/NewPartLabel";
+import { PartIcon } from "../PartIcon";
+
+type Props = { part: Part; difference: Difference; onSelect(): void };
+
+/**
+ * Lies over the card of a part and grows down, so the name of the group above stays readable.
+ * The room below a card is enough for two lines each.
+ */
+export const BeforeAndNow = ({ part, difference, onSelect }: Props) => (
+  <button
+    type="button"
+    data-part={part.id}
+    onClick={onSelect}
+    className={cn(
+      "absolute -top-1 left-0 z-10 w-full rounded-lg border bg-card px-3 py-1.5 text-left outline-none hover:border-foreground focus-visible:border-foreground",
+      difference.isNew ? "border-good ring-3 ring-good/20" : "border-muted-foreground",
+    )}
+  >
+    <span className="mb-0.5 flex items-center gap-2">
+      <PartIcon part={part} className="size-4" />
+      <span className="min-w-0 truncate text-[14px] leading-5 font-medium">{part.name}</span>
+      {difference.isNew && <NewPartLabel className="ml-auto" />}
+    </span>
+    <span className="block space-y-0.5 text-[12px] leading-4">
+      {difference.before && (
+        <span className="block text-muted-foreground">
+          <span className="mr-1.5 font-medium">Before</span>
+          {difference.before}
+        </span>
+      )}
+      <span className="block">
+        {!difference.isNew && <span className="mr-1.5 font-medium text-good">Now</span>}
+        {difference.now}
+      </span>
+    </span>
+  </button>
+);

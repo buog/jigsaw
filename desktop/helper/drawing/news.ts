@@ -1,0 +1,73 @@
+import { isFolder, repoOf, rootId } from "../../shared/board-id";
+import type { Change, News } from "../../shared/changes";
+import { changePage, githubPage } from "../../shared/github";
+import { loadBoard } from "../storage/boards";
+import { filesIn } from "../storage/commits";
+import { codeRoot } from "../storage/folders";
+import { openPage } from "../storage/editor";
+import { branchOf, canPull, pull, remoteOf } from "../storage/local-git";
+import { changesOf, isSorting, startSorting } from "./changes";
+import { isUpdating } from "./jobs";
+import { changesOn } from "./quoted";
+import { followCode, newestCommit, tryAgain } from "./update";
+
+/** Where the code of a project stands. If `follow` is true, its board is brought up to date with it. */
+export async function newsOf(onScreen: string, follow: boolean): Promise<News | null> {
+  const root = rootId(onScreen);
+  const newest = await newestCommit(root);
+  if (follow && newest) await followCode(onScreen, newest);
+  const [board, dir] = await Promise.all([loadBoard(root), codeRoot(root).catch(() => null)]);
+  const branch = dir && (await branchOf(dir));
+  // Without git there is nothing to tell.
+  if (!board || !branch) return null;
+  const { sha } = board;
+  // The person's own folder may have moved on since the board was drawn.
+  const changes = await changesOf(root, board, dir);
+  if (follow) startSorting(root, board, dir, changes);
+  const site = (await siteOf(root)) ?? undefined;
+  const inside = onScreen === root ? undefined : await changesInside(onScreen, dir, changes);
+  const about = { branch, site, sha, changes, inside, updating: isUpdating(root), sorting: isSorting(root) };
+  if (newest && newest !== sha) return { ...about, status: "behind" };
+  const pullable = isFolder(root) ? await canPull(dir) : newest ? false : null;
+  return { ...about, status: pullable === null ? "unknown" : pullable ? "pull" : "latest" };
+}
+
+/** The page of a project on GitHub. */
+const siteOf = async (root: string) =>
+  githubPage(isFolder(root) ? await remoteOf(await codeRoot(root)) : `https://github.com/${repoOf(root)}`);
+
+export async function openChange(board: string, change: { sha: string; pr?: number; since?: string }) {
+  const site = await siteOf(rootId(board));
+  if (!site) throw new Error("This project is not on GitHub.");
+  await openPage(changePage(site, change));
+}
+
+/** The files of a commit never change, so git is asked once. */
+const known = new Map<string, string[]>();
+
+/** The changes that touched the inside of a part. */
+async function changesInside(id: string, dir: string, changes: Change[]): Promise<Change[]> {
+  const board = await loadBoard(id);
+  if (!board || board.map) return [];
+  const commits = await Promise.all(
+    changes.map(async (change) => {
+      const { sha, before = "" } = change;
+      const key = `${dir} ${sha}`;
+      const files = known.get(key) ?? (await filesIn(dir, before, sha));
+      // Without any, its code may not be here yet.
+      if (files.length) known.set(key, files);
+      return { ...change, before, files };
+    }),
+  );
+  return changesOn(board, commits).filter((change) => change.parts.length);
+}
+
+/** Because a person asked: gets the newest code if theirs is older, and brings the board up to date with it. */
+export async function catchUp(onScreen: string) {
+  const root = rootId(onScreen);
+  const board = await loadBoard(root);
+  if (isFolder(root) && (await newestCommit(root)) === board?.sha) await pull(await codeRoot(root));
+  tryAgain(root);
+  const newest = await newestCommit(root);
+  if (newest) await followCode(onScreen, newest);
+}

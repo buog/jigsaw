@@ -1,5 +1,6 @@
-import type { Board, Job } from "./board";
+import type { Board, Flow, Job } from "./board";
 import type { News } from "./changes";
+import type { Difference } from "./explanation";
 import type { Chat, ChatSummary, Turn } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
@@ -19,12 +20,20 @@ export type Commands = {
   /** The board on screen. Its insides are drawn in the background, or no longer if `on` is false. */
   ahead: { input: { board: string; on: boolean }; output: null };
   /**
-   * What was merged lately. If `look` is true, first looks for newer code on GitHub and starts an update if there is
-   * any. Null for a folder on this computer.
+   * The branch, what was merged lately and whether there is newer code. If `follow` is true, also starts bringing the
+   * board up to date. Null without git.
    */
-  follow: { input: { board: string; look: boolean }; output: News | null };
+  news: { input: { board: string; follow: boolean }; output: News | null };
+  /** What a change made different on this board, in words. Asks Claude the first time. */
+  explain: { input: { board: string; sha: string }; output: Difference[] };
+  /** The code of a change, without private files and those that cannot matter to a board. */
+  changedCode: { input: { board: string; sha: string }; output: string };
+  /** Pulls newer code into the person's folder if there is any, and brings the board up to date. */
+  catchUp: { input: { board: string }; output: null };
   progress: { input: { board: string }; output: Progress };
   status: { input: { board: string }; output: BoardStatus };
+  /** Opens a change on GitHub: its pull request, its commit, or all commits after `since`. */
+  openChange: { input: { board: string; sha: string; pr?: number; since?: string }; output: null };
   /** The text of one file. */
   file: { input: { board: string; path: string }; output: string };
   /** The tables behind a part. Null if the code does not define them in SQL. */
@@ -91,5 +100,9 @@ export type AskEvent =
   | { type: "session"; id: string }
   | { type: "progress"; text: string }
   | { type: "highlight"; parts: string[] }
+  /** Asks whether to show this. Without a flow, one has to be made first. */
+  | { type: "offer"; title: string; flow?: Flow }
+  /** Plays this now. */
+  | { type: "flow"; flow: Flow }
   | { type: "text"; text: string }
   | { type: "error"; message: string };

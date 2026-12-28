@@ -24,3 +24,6 @@ export async function openInEditor(file: string, line: number) {
   const editor = EDITORS.find(({ app }) => isInstalled(app));
   await run("open", editor ? [editorLink(editor.scheme, file, line)] : ["-t", file]);
 }
+
+/** Opens a page in the person's browser. */
+export const openPage = (url: string) => run("open", [url]);

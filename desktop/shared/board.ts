@@ -183,6 +183,9 @@ export const BoardSpec = z.object({
   questions: z.array(z.string().max(60)).max(4).describe("Good first questions about this repository"),
 });
 export type BoardSpec = z.infer<typeof BoardSpec>;
+/** One flow, for when Claude makes one to go with an answer. */
+export const FlowSpec = BoardSpec.shape.flows.element;
+export type FlowSpec = z.infer<typeof FlowSpec>;
 
 export type Tone = z.infer<typeof Tone>;
 export type PartKind = (typeof KINDS)[number];

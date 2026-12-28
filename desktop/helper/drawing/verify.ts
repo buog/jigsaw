@@ -1,4 +1,4 @@
-import type { BoardSpec, Flow, Found, Part, Row, Step, Wire } from "../../shared/board";
+import type { Board, BoardSpec, Flow, FlowSpec, Found, Part, Row, Step, Wire } from "../../shared/board";
 import { readInside } from "../storage/repository";
 
 type Quote = { file: string; quote: string };
@@ -104,7 +104,7 @@ async function verifyWires(spec: BoardSpec, parts: Part[], quotes: QuoteFinder, 
 }
 
 async function verifyFlows(
-  spec: BoardSpec,
+  spec: Pick<BoardSpec, "flows">,
   parts: Part[],
   wires: Wire[],
   quotes: QuoteFinder,
@@ -131,6 +131,15 @@ async function verifyFlows(
     else report(`flow ${flow.id}`, "fewer than two steps are backed by code");
   }
   return flows;
+}
+
+/** Checks one flow against a board that is already drawn. */
+export async function verifyFlow(root: string, board: Board, flow: FlowSpec) {
+  const problems: string[] = [];
+  const report: Report = (where, problem) => void problems.push(`${where}: ${problem}`);
+  const { parts, wires } = board;
+  const [found] = await verifyFlows({ flows: [flow] }, parts, wires, new QuoteFinder(root), report);
+  return { flow: found as Flow | undefined, problems };
 }
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();

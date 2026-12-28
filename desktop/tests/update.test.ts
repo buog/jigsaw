@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Board } from "@shared/board";
 import { changesSince } from "@shared/changes";
 import { dayOf } from "@/lib/day";
-import { matters, recentCommits, titleOf } from "../helper/storage/commits";
+import { matters, pullRequestOf, recentCommits, titleOf } from "../helper/storage/commits";
 import { board as saved } from "./fixtures";
 
 const { draw, latest, clone } = vi.hoisted(() => ({ draw: vi.fn(), latest: vi.fn(), clone: vi.fn() }));
@@ -80,7 +80,7 @@ beforeEach(async () => {
 });
 async function follow(sha: string, onScreen = id) {
   latest.mockResolvedValue(sha);
-  await update.followGitHub(onScreen);
+  await update.followCode(onScreen, sha);
   await vi.waitFor(() => expect(jobs.isBusy(id)).toBe(false), 5000);
   // The insides come after the project, with a short pause between them.
   await new Promise((next) => setTimeout(next, 100));
@@ -90,7 +90,7 @@ async function follow(sha: string, onScreen = id) {
 it("does nothing when there is nothing new, or when GitHub cannot be reached", async () => {
   await follow((await boards.loadBoard(id))!.sha);
   latest.mockResolvedValue(null);
-  await update.followGitHub(id);
+  expect(await update.newestCommit(id)).toBeNull();
   expect(jobs.isBusy(id)).toBe(false);
   expect(draw).not.toHaveBeenCalled();
 });
@@ -126,7 +126,7 @@ it("shows Claude what changed, and draws again only the insides it touched", asy
   expect(draw.mock.calls[1][0].inside.part.id).toBe("api");
 
   const [now, api, mail] = await Promise.all([id, `${id}~api`, `${id}~mail`].map(boards.loadBoard));
-  expect(now!.changes).toMatchObject([{ title: "Retry orders", parts: ["api"] }]);
+  expect(now!.changes).toMatchObject([{ title: "Retry orders", pr: 12, parts: ["api"] }]);
   expect([now, api, mail].map((b) => b!.sha)).toEqual([sha, sha, sha]);
   expect(mail!.madeAt).toBe(saved.madeAt);
   expect(await readFile(path.join(data, "app/repos", id, "src/api.ts"), "utf8")).toContain("retry()");
@@ -163,7 +163,7 @@ it("gives way to a person who asks for a redraw", async () => {
     ({ signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("Stopped")))),
   );
   latest.mockResolvedValue(sha);
-  await update.followGitHub(id);
+  await update.followCode(id, sha);
   await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(1), 5000);
   draw.mockImplementation(async ({ sha: at }) => boardAt(at));
   jobs.startJob(id);
@@ -187,7 +187,10 @@ it("names a merge after its pull request, and lists its files", async () => {
     "-m",
     "Add refunds",
   );
-  expect(await recentCommits(github)).toMatchObject([{ title: "Add refunds", files: ["src/refund.ts"] }]);
+  expect(await recentCommits(github)).toMatchObject([
+    { title: "Add refunds", pr: 7, files: ["src/refund.ts"] },
+  ]);
+  expect(pullRequestOf("Undo #3 for now")).toBeUndefined();
 });
 it("knows what can change how a program works", () => {
   for (const file of ["README.md", "package-lock.json", "tests/a.ts", "src/a.test.ts", "logo.png"])
@@ -206,6 +209,9 @@ it("lists what came after the last visit", () => {
   expect(changesSince(changes, "a").map((c) => c.sha)).toEqual(["c", "b"]);
   expect(changesSince(changes, "c")).toEqual([]);
   expect(changesSince(changes, "long ago")).toHaveLength(3);
+  const joined = [{ ...changes[0], shas: ["c", "b"] }, changes[2]];
+  expect(changesSince(joined, "b")).toEqual([joined[0]]);
+  expect(changesSince(joined, "c")).toEqual([]);
 });
 it("says the day in few words", () => {
   const now = new Date(2026, 11, 27, 9);

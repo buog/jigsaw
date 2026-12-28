@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Board, Part } from "@shared/board";
+import type { Board, Flow, Part } from "@shared/board";
 import { newChatId, subjectOf, type Turn } from "@shared/chat";
 import { errorMessage } from "@shared/errors";
 import type { AskEvent } from "@shared/protocol";
@@ -12,6 +12,8 @@ export type OnScreen = {
   part: Part | null;
   /** Points at the parts an answer is about. */
   highlight(parts: string[]): void;
+  /** Plays a flow. False if it no longer fits the board. */
+  showFlow(flow: Flow): boolean;
 };
 /** A turn, with what Claude is doing before it starts to write. */
 export type LiveTurn = Turn & { activity?: string };
@@ -83,6 +85,7 @@ export function useChats(project: string, onScreen: OnScreen | null) {
         changeLast(id, (t) => ({ ...t, answer: t.answer + event.text, activity: undefined }));
       // The person may have gone to another board since.
       if (event.type === "highlight" && screen.current?.id === board) screen.current.highlight(event.parts);
+      if (event.type === "flow" && screen.current?.id === board) screen.current.showFlow(event.flow);
     }
     const request = streamAnswer({ board, chat: id, question, part: part?.id }, receive);
     stops.current.set(id, request.stop);

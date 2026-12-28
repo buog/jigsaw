@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 type Props = {
   title: string;
+  icon?: ReactNode;
   /** Small print beside the title. */
   detail?: ReactNode;
   /** Buttons at the top right. */
@@ -15,7 +16,7 @@ type Props = {
 };
 
 /** A small window over the app. Click outside it or press Escape to close it. */
-export function Modal({ title, detail, actions, size = "small", children, onClose }: Props) {
+export function Modal({ title, icon, detail, actions, size = "small", children, onClose }: Props) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -28,6 +29,7 @@ export function Modal({ title, detail, actions, size = "small", children, onClos
           )}
         >
           <div className="flex min-h-6 items-baseline gap-2">
+            {icon && <div className="shrink-0 self-center">{icon}</div>}
             <Dialog.Title className="shrink-0 text-[16px] font-semibold">{title}</Dialog.Title>
             <div className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
               {detail}

@@ -2,9 +2,11 @@ import { cn } from "cn";
 import { Search } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Part, Tone } from "@shared/board";
+import type { Difference } from "@shared/explanation";
 import { IconButton } from "@/components/IconButton";
 import { SpinnerOrStop } from "@/components/SpinnerOrStop";
 import type { StatusLine } from "../story/timeline";
+import { BeforeAndNow } from "./BeforeAndNow";
 import { CardLabel } from "./CardLabel";
 
 const TONES: Record<Tone, string> = { normal: "", good: "text-good", bad: "text-bad" };
@@ -23,6 +25,8 @@ type Props = {
   drawingInside: boolean;
   /** Whether its code changed since the last visit. */
   changed: boolean;
+  /** What the change being looked at did to it. */
+  difference?: Difference;
   status: StatusLine[];
   onSelect(): void;
   onOpen(): void;
@@ -44,6 +48,7 @@ export function PartCard({
   drawnInside,
   drawingInside,
   changed,
+  difference,
   status,
   onSelect,
   onOpen,
@@ -66,7 +71,8 @@ export function PartCard({
       >
         <CardLabel part={part} faded={faded} />
       </button>
-      {changed && (
+      {difference && <BeforeAndNow part={part} difference={difference} onSelect={onSelect} />}
+      {changed && !difference && (
         <span className="pointer-events-none absolute -top-2 left-3 rounded-sm border bg-card px-1.5 text-[10px] leading-4 text-muted-foreground">
           Changed
         </span>

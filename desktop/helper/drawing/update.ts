@@ -2,14 +2,25 @@ import { rename, rm } from "node:fs/promises";
 import type { Board } from "../../shared/board";
 import { isFolder, parentOf, repoOf, rootId } from "../../shared/board-id";
 import { boardsInside, deleteBoards, loadBoard, saveBoard } from "../storage/boards";
-import { compare, latestCommit, matters, recentCommits, type Changed } from "../storage/commits";
+import {
+  changedSince,
+  compare,
+  latestCommit,
+  matters,
+  recentCommits,
+  type Changed,
+} from "../storage/commits";
+import { quotedFiles } from "../../shared/quoted-files";
+import { codeRoot, commitOf } from "../storage/folders";
+import { isHalfway } from "../storage/local-git";
 import { repoDir, updateRepoDir } from "../storage/paths";
 import { loadSettings } from "../storage/settings";
+import { keepVersion, versionAt } from "../storage/versions";
 import { clone } from "../storage/repository";
 import { carryOnAhead } from "./ahead";
 import { draw } from "./draw";
-import { isBusy, startUpdate, type Report } from "./jobs";
-import { changesOn, quotedFiles } from "./quoted";
+import { cancelJob, drawnAhead, isBusy, startUpdate, type Report } from "./jobs";
+import { changesOn } from "./quoted";
 import { verify } from "./verify";
 
 const TRY_AGAIN_AFTER_MS = 30 * 60_000;
@@ -19,28 +30,41 @@ const failed = (id: string, sha: string) =>
   Date.now() - (failures.get(`${id} ${sha}`) ?? -Infinity) < TRY_AGAIN_AFTER_MS;
 const markFailed = (id: string, sha: string) => failures.set(`${id} ${sha}`, Date.now());
 
-/**
- * Looks for newer code on GitHub, and starts bringing the project up to date. Of the boards inside it, only those a
- * person is about to see are drawn again. The others follow once someone goes there.
- */
-export async function followGitHub(onScreen: string) {
-  const root = rootId(onScreen);
-  if (isBusy(root)) return;
-  // A person's own folder changes all the time while they work in it.
-  const board = isFolder(root) ? null : await loadBoard(root);
-  const latest = board && (await latestCommit(repoOf(root)));
-  // Something may have started in the meantime.
-  if (!board || !latest || isBusy(root)) return;
-  const behind = latest !== board.sha && !failed(root, latest);
-  if (behind || (await outdated(onScreen, board.sha)).length)
-    void bringUpToDate(onScreen, behind ? latest : null);
+/** Forgets failures, because a person asked. */
+export const tryAgain = (root: string) => {
+  for (const key of [...failures.keys()])
+    if (rootId(key) === root || key.startsWith(`${root} `)) failures.delete(key);
+};
+
+/** The commit a project should show: what is in the person's folder, or the newest on GitHub. Null if unknown. */
+export async function newestCommit(root: string): Promise<string | null> {
+  if (!isFolder(root)) return latestCommit(repoOf(root));
+  const dir = await codeRoot(root).catch(() => null);
+  return dir && !(await isHalfway(dir)) ? (await commitOf(dir)) || null : null;
 }
 
-async function bringUpToDate(onScreen: string, latest: string | null) {
+/**
+ * Starts bringing a project up to date with `newest`. Of the boards inside it, only those a person is about to see are
+ * drawn again. The others follow once someone goes there.
+ */
+export async function followCode(onScreen: string, newest: string) {
   const root = rootId(onScreen);
-  if (latest) {
-    const worked = await startUpdate(root, (signal, report) => updateRepository(root, signal, report));
-    if (!worked) markFailed(root, latest);
+  const board = await loadBoard(root);
+  if (!board) return;
+  const behind = newest !== board.sha && !failed(root, newest);
+  const old = await outdated(onScreen, board.sha);
+  // Insides that nobody asked for are being drawn from old code, so they give way.
+  if (behind) for (const id of drawnAhead()) if (rootId(id) === root) cancelJob(id);
+  if (isBusy(root)) return;
+  if (behind || old.length) void bringUpToDate(onScreen, behind ? newest : null);
+}
+
+async function bringUpToDate(onScreen: string, newest: string | null) {
+  const root = rootId(onScreen);
+  if (newest) {
+    const work = isFolder(root) ? updateFolder : updateRepository;
+    const worked = await startUpdate(root, (signal, report) => work(root, signal, report));
+    if (!worked) markFailed(root, newest);
   }
   const sha = (await loadBoard(root))?.sha;
   if (!sha) return;
@@ -89,11 +113,41 @@ async function updateRepository(id: string, signal: AbortSignal, report: Report)
   }
 }
 
+/** After a checkout, a commit or a pull in the person's own folder. Coming back to a commit brings its boards back. */
+async function updateFolder(id: string, signal: AbortSignal, report: Report) {
+  const root = await codeRoot(id);
+  const previous = await loadBoard(id);
+  if (!previous) throw new Error("There is no board to update.");
+  const sha = await commitOf(root);
+  await keepVersion(id);
+  const [changed, [known, ...insides]] = await Promise.all([
+    changedSince(root, previous.sha),
+    versionAt(id, sha),
+  ]);
+  const board =
+    (known && (await stillFits(root, known.board))) ??
+    (changed && (await asItWas(root, previous, changed))) ??
+    (await draw({ root, repo: repoOf(id), sha, previous, changed: changed ?? undefined, signal, report }));
+  signal.throwIfAborted();
+  await saveBoard(id, { ...board, sha });
+  await sortOutInsides(id, sha, changed);
+  for (const inside of insides) {
+    const parent = parentOf(inside.id)!;
+    const outer = await loadBoard(parent.board);
+    const fits = outer?.parts.some((p) => p.id === parent.part) && (await stillFits(root, inside.board));
+    if (fits) await saveBoard(inside.id, fits);
+  }
+}
+
+/** A board with its quotes looked up again, or null if the code no longer has them all. */
+async function stillFits(root: string, old: Board): Promise<Board | null> {
+  const { board, problems } = await verify(root, old);
+  return problems.length ? null : { ...old, ...board };
+}
+
 /** The same board, if nothing that changed can matter to it. Then Claude need not look. */
 export async function asItWas(root: string, previous: Board, { files }: Changed): Promise<Board | null> {
-  if (files.some(matters)) return null;
-  const { board, problems } = await verify(root, previous);
-  return problems.length ? null : { ...previous, ...board };
+  return files.some(matters) ? null : stillFits(root, previous);
 }
 
 /** Insides that quote nothing that changed are still right. The others keep their old commit, and so are drawn again. */

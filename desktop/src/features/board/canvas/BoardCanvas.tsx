@@ -1,5 +1,6 @@
 import { useMemo, type Ref } from "react";
 import type { Board, Flow, Part } from "@shared/board";
+import type { Difference } from "@shared/explanation";
 import type { OuterBoard } from "@shared/protocol";
 import type { Point } from "@/lib/geometry";
 import { layoutBoard, surround } from "../layout";
@@ -39,6 +40,8 @@ type Props = {
   drawingInside: string[];
   /** Parts whose code changed since the last visit. */
   changed: string[];
+  /** What the change being looked at did to parts. */
+  differences: Difference[];
   canOpen(part: Part): boolean;
   onSelect(partId: string): void;
   onOpen(partId: string): void;
@@ -151,6 +154,7 @@ export function BoardCanvas(props: Props) {
               drawnInside={drawnInside.includes(part.id)}
               drawingInside={drawingInside.includes(part.id)}
               changed={props.changed.includes(part.id)}
+              difference={props.differences.find((one) => one.part === part.id)}
               status={status.filter((line) => line.part === part.id)}
               onSelect={() => onSelect(part.id)}
               onOpen={() => onOpen(part.id)}

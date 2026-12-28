@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { boardReducer, INITIAL_STATE, initialState, type BoardAction } from "@/features/board/board-state";
+import { board } from "./fixtures";
 
 const run = (...actions: BoardAction[]) => actions.reduce(boardReducer, INITIAL_STATE);
 
@@ -58,4 +59,20 @@ it("leaves everything for the whole board", () => {
 it("keeps the open part while an answer points at others", () => {
   const pointed = run({ type: "select", part: "api" }, { type: "highlight", parts: ["db"] });
   expect(pointed).toMatchObject({ selected: "api", highlighted: ["db"] });
+});
+
+it("shows a change until something else is looked at", () => {
+  const open = boardReducer(INITIAL_STATE, { type: "compare", change: "abc", parts: ["web"] });
+  expect(open).toMatchObject({ change: "abc", highlighted: ["web"], selected: null });
+  expect(boardReducer(open, { type: "select", part: "web" }).change).toBeNull();
+  expect(boardReducer(open, { type: "highlight", parts: ["web"] }).change).toBeNull();
+  expect(boardReducer(open, { type: "clearSelection" })).toMatchObject({ change: null, highlighted: [] });
+  expect(boardReducer(open, { type: "chooseFlow", flow: 0 }).change).toBeNull();
+});
+it("tells a flow from the chat in place of the board's own, and forgets it afterwards", () => {
+  const flow = board.flows[0];
+  const told = run({ type: "chooseFlow", flow: 0 }, { type: "stepped", step: 1 }, { type: "showFlow", flow });
+  expect(told).toMatchObject({ shown: flow, telling: true, playing: true, step: 0 });
+  expect(boardReducer(told, { type: "stopTelling" })).toMatchObject({ shown: null, telling: false });
+  expect(boardReducer(told, { type: "chooseFlow", flow: 0 }).shown).toBeNull();
 });

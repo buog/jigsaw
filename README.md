@@ -12,7 +12,7 @@ Jigsaw is a Mac app. Point it at a GitHub repository or a folder, and Claude rea
 - **Watch it work.** Play a flow and follow it across the board, one step at a time.
 - **Look inside.** Open a part to see what it is made of. Databases show the tables that part uses.
 - **Check it.** Drawn parts link to the lines of code they came from.
-- **Ask.** Ask a question, or describe a fix and get a prompt for your coding agent. Your chats are kept on your Mac.
+- **Ask.** Ask a question, or describe a fix and get a prompt for your coding agent. If the answer is about something that moves, Claude offers to play it on the board. Your chats are kept on your Mac.
 
 It only reads your code. It never changes a repository.
 
@@ -55,7 +55,7 @@ open "desktop/src-tauri/target/release/bundle/macos/Jigsaw.app"
 
 Jigsaw runs the Claude Code on your Mac, with the account you are signed in to there. To pay per use instead, choose "API key" in Settings (⌘,) and paste an Anthropic API key. It is kept in your Mac's Keychain. Claude Code has to be installed either way.
 
-**Boards follow GitHub.** While a project is open, Jigsaw looks for new commits every minute. It lists what was merged since you last looked, marks the parts that changed, and has Claude update the board from those changes. If only docs, tests or images changed, it does not use Claude. Turn off "Follow GitHub" in Settings to stop that. Folders on your Mac are not followed; use Redraw for those.
+**Boards follow your code.** A folder's board shows the branch you have checked out. After a checkout, a commit or a pull, Jigsaw lists what changed since you last looked, marks those parts, and has Claude update the board from those changes. Coming back to a branch brings its board back without Claude, and so do changes to only docs, tests or images. If GitHub has newer commits, a Pull button appears. Claude puts commits that belong together into one change and says what is different in plain words. Each change links to its pull request or commits on GitHub. Open a change to see, on the parts it affected, how they worked before and how they work now. Each comes with the changed lines that prove it. Claude writes that the first time you open it, and Jigsaw checks that the lines are really in the commit. Boards of repositories from GitHub follow the main branch there. To stop all this, turn off "Keep up to date" in Settings.
 
 **Every drawing uses your Claude usage.** A repository takes a few minutes. While you look at a board, the insides of its parts are drawn in the background, two at a time, and that counts too. Turn off "Draw ahead" in Settings to stop that.
 

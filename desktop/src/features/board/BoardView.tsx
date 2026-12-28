@@ -15,6 +15,9 @@ import type { Crumb } from "../navigation/path";
 import { useSettings } from "../settings/useSettings";
 import { TitleBar } from "../navigation/TitleBar";
 import { NewsButton } from "../news/NewsButton";
+import { ChangedPartDialog } from "../news/ChangedPartDialog";
+import { filesOf } from "../news/files-of";
+import { useComparison } from "../news/useComparison";
 import type { ProjectNews } from "../news/useNews";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
@@ -49,11 +52,20 @@ export function BoardView(props: Props) {
   useDrawAhead(id);
   const controls = useBoardControls(board, canvas, arrival);
   const { state, selected, told } = controls;
-  const { highlight } = controls;
+  const { highlight, showFlow } = controls;
+  const comparison = useComparison(id, state.change, controls.compare);
+  // One change at a time while it is open, and otherwise all that is new.
+  const touched = [
+    ...(state.change
+      ? [...news.fresh, ...news.earlier].filter(({ sha }) => sha === state.change)
+      : news.fresh
+    ).flatMap((change) => change.parts),
+    ...comparison.differences.map(({ part }) => part),
+  ];
   useEffect(() => {
-    onScreen({ id, board, part: selected, highlight });
+    onScreen({ id, board, part: selected, highlight, showFlow });
     return () => onScreen(null);
-  }, [id, board, selected, highlight, onScreen]);
+  }, [id, board, selected, highlight, showFlow, onScreen]);
 
   function open(partId: string) {
     const part = findPart(board, partId);
@@ -83,12 +95,14 @@ export function BoardView(props: Props) {
 
   /** Goes to the whole project, where what is new is listed. */
   function showNews() {
-    panel.onTab("details");
+    panel.onTab("changes");
     news.markTold();
     if (outside.length) navigation.goToLevel(1);
     else controls.showBoard();
   }
 
+  const readPart = findPart(board, comparison.reading);
+  const readDifference = comparison.differences.find(({ part }) => part === comparison.reading);
   const outside = path.slice(0, -1);
   const here = path[path.length - 1];
   const { step } = state;
@@ -120,9 +134,11 @@ export function BoardView(props: Props) {
             highlighted={state.highlighted}
             drawnInside={drawnInside}
             drawingInside={drawingInside}
-            changed={outside.length ? [] : news.fresh.flatMap((change) => change.parts)}
+            changed={touched}
+            differences={comparison.differences}
             canOpen={(part) => opens(id, part, drawnInside)}
             onSelect={(part) => {
+              if (state.change && touched.includes(part)) return comparison.read(part);
               panel.onTab("details");
               controls.togglePart(part);
             }}
@@ -170,11 +186,21 @@ export function BoardView(props: Props) {
         controls={controls}
         panel={panel}
         news={news}
+        comparison={comparison}
         onOpen={open}
         onStop={stop}
         onOpenTable={openTable}
         onOpenAllTables={openAllTables}
       />
+      {readPart && (
+        <ChangedPartDialog
+          board={id}
+          part={readPart}
+          difference={readDifference}
+          files={filesOf(readPart, comparison.files, readDifference?.proof.file)}
+          onClose={() => comparison.read(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirmingRedraw}
         title="Redraw this board?"

@@ -46,3 +46,12 @@ export function flowsThrough(board: Board, members: string[]): Flow[] {
     return steps.length ? [{ ...flow, steps }] : [];
   });
 }
+
+/** Whether a board still has every part and wire of a flow. */
+export function fitsBoard(board: Board, flow: Flow) {
+  const parts = new Set(board.parts.map((p) => p.id));
+  const wires = new Set(board.wires.map((w) => w.id));
+  return flow.steps.every(
+    ({ focus, moves }) => focus.every((id) => parts.has(id)) && moves.every(({ wire }) => wires.has(wire)),
+  );
+}

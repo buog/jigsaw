@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import type { Turn } from "@shared/chat";
 import { ListRow } from "@/components/ListRow";
 import { PromptField } from "@/components/PromptField";
 import { Section } from "@/components/Section";
@@ -9,6 +10,8 @@ import type { Chats } from "./useChats";
 type Props = {
   project: string;
   chat: Chats;
+  /** Plays the flow of an answer on the board. */
+  onShow(turn: Turn): void;
   /** The open part, which a question is then about. */
   subject?: string;
   /** Offered in a new chat. */
@@ -20,7 +23,7 @@ type Props = {
 };
 
 /** A chat about the project. It stays while you move between its boards. */
-export function ChatTab({ project, chat, subject, questions, listing, onListing, inputRef }: Props) {
+export function ChatTab({ project, chat, onShow, subject, questions, listing, onListing, inputRef }: Props) {
   function ask(question: string) {
     onListing(false);
     void chat.ask(question);
@@ -37,7 +40,7 @@ export function ChatTab({ project, chat, subject, questions, listing, onListing,
           }}
         />
       ) : chat.turns.length ? (
-        <ChatThread key={chat.openId} board={project} turns={chat.turns} />
+        <ChatThread key={chat.openId} board={project} turns={chat.turns} busy={chat.busy} onShow={onShow} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 [&>:first-child]:mt-auto">
           {chat.openId === null && questions.length > 0 && (

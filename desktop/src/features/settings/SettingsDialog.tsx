@@ -32,11 +32,11 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
                 onChange={(answerWith) => change({ answerWith })}
               />
             </Row>
-            <Row title="Follow GitHub" note="Updates a board when something is merged. Uses some Claude.">
+            <Row title="Keep up to date" note="Updates a board when its code changes. Uses some Claude.">
               <Switch
-                label="Follow GitHub"
-                on={settings.followGitHub}
-                onChange={(followGitHub) => change({ followGitHub })}
+                label="Keep up to date"
+                on={settings.followCode}
+                onChange={(followCode) => change({ followCode })}
               />
             </Row>
             <Row

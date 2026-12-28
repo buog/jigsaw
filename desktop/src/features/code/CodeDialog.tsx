@@ -1,31 +1,24 @@
-import { Minimize2, SquareArrowOutUpRight } from "lucide-react";
+import { Minimize2 } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@shared/errors";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
-import { call } from "@/lib/helper";
 import { CodeView } from "./CodeView";
+import { EditorButton } from "./EditorButton";
 
 type Props = { board: string; file: string; line: number; text: string; onClose(): void };
 
 /** A whole file in a large popup, with a way to open it in a real editor. */
 export function CodeDialog({ board, file, line, text, onClose }: Props) {
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState("");
   const cut = file.lastIndexOf("/") + 1;
-
-  function openInEditor() {
-    setError("");
-    call("edit", { board, path: file, line }).catch((e) => setError(errorMessage(e)));
-  }
-
   return (
     <Modal
       size="large"
       title={file.slice(cut)}
-      detail={error ? <span className="text-destructive">{error}</span> : file.slice(0, cut)}
+      detail={problem ? <span className="text-destructive">{problem}</span> : file.slice(0, cut)}
       actions={
         <>
-          <IconButton icon={SquareArrowOutUpRight} label="Open in your editor" onClick={openInEditor} />
+          <EditorButton board={board} file={file} line={line} onProblem={setProblem} />
           <IconButton icon={Minimize2} label="Close" onClick={onClose} />
         </>
       }

@@ -1,63 +1,84 @@
 import { useCallback, useEffect, useState } from "react";
-import { changesSince, newestOf, type News } from "@shared/changes";
+import { isInside } from "@shared/board-id";
+import { changesSince, newestOf, type Change, type News } from "@shared/changes";
 import { call } from "@/lib/helper";
 import { useSettings } from "../settings/useSettings";
+import { useTask } from "../setup/useTask";
 
+/** Coming back to the window looks right away, so this is only for someone who has it beside their editor. */
 const LOOK_EVERY_MS = 60_000;
 const UPDATING_POLL_MS = 2000;
 
-/** What was merged since the person last looked at a project. Keeps looking while the project is on screen. */
+/** Up to which change a person knows a branch: when they came to it, and by now. */
+type Seen = { key: string; since: string; told: string };
+
+/** The branch, and what changed on it since the person last looked. Keeps looking while the project is on screen. */
 export function useNews(project: string, board: string) {
-  const look = useSettings().settings?.followGitHub;
-  const [news, setNews] = useState<News | null>(null);
-  const key = `seen-changes ${project}`;
-  /** Stays the same during a visit, so what is new does not vanish while it is being read. */
-  const [since, setSince] = useState(() => localStorage.getItem(key));
-  const [told, setTold] = useState(since);
+  const follow = useSettings().settings?.followCode;
+  /** Not there while it is being looked up. */
+  const [found, setFound] = useState<{ board: string; news: News | null }>();
+  const news = found?.news ?? null;
+  const [seen, setSeen] = useState<Seen | null>(null);
 
   const ask = useCallback(async () => {
-    if (look === undefined) return;
-    // Without internet there is simply nothing new.
-    const next = await call("follow", { board, look }).catch(() => null);
+    if (follow === undefined) return;
+    // If it cannot be told, there is simply nothing new.
+    const next = await call("news", { board, follow }).catch(() => null);
+    const answer = { board, news: next };
+    setFound((now) => (JSON.stringify(now) === JSON.stringify(answer) ? now : answer));
     if (!next) return;
-    setNews((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
-    if (localStorage.getItem(key) !== null) return;
+    const key = `seen-changes ${project} ${next.branch}`;
     // Seen for the first time, so nothing on it is new.
-    localStorage.setItem(key, newestOf(next));
-    setSince(newestOf(next));
-    setTold(newestOf(next));
-  }, [board, look, key]);
+    const since = localStorage.getItem(key) ?? newestOf(next);
+    localStorage.setItem(key, since);
+    // Stays the same during a visit, so what is new does not vanish while it is being read.
+    setSeen((now) => (now?.key === key ? now : { key, since, told: since }));
+  }, [project, board, follow]);
 
   const updating = !!news?.updating;
+  const soon = updating || !!news?.sorting;
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- only sets state after the helper replies
     void ask();
-    const timer = setInterval(() => void ask(), updating ? UPDATING_POLL_MS : LOOK_EVERY_MS);
-    const onFocus = () => void ask();
+    // Nobody sees a hidden window.
+    const timer = setInterval(() => !document.hidden && void ask(), soon ? UPDATING_POLL_MS : LOOK_EVERY_MS);
+    const onFocus = () => !document.hidden && void ask();
     addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       clearInterval(timer);
       removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [ask, updating]);
+  }, [ask, soon]);
+
+  const catchUp = useTask(() => call("catchUp", { board }).then(ask));
 
   const newest = news && newestOf(news);
   const markTold = useCallback(() => {
-    if (!newest) return;
-    localStorage.setItem(key, newest);
-    setTold(newest);
-  }, [newest, key]);
+    if (newest) setSeen((now) => now && { ...now, told: newest });
+  }, [newest]);
+  useEffect(() => {
+    if (seen) localStorage.setItem(seen.key, seen.told);
+  }, [seen]);
 
   const changes = news?.changes ?? [];
-  const fresh = since === null ? [] : changesSince(changes, since);
+  const fresh = seen ? changesSince(changes, seen.since) : [];
+  const isFresh = (change: Change) => fresh.some(({ sha }) => sha === change.sha);
+  // Those that touched the board on screen. The answer may still be about the one before it.
+  const here = isInside(board) ? (found?.board === board && news?.inside) || [] : changes;
   return {
+    /** False for a project without git. */
+    exists: !found || !!news,
+    now: news,
     updating,
-    changes,
-    /** Those since the last visit. */
-    fresh,
-    /** How many of them the person was not shown yet. */
-    untold: told === null ? 0 : Math.min(fresh.length, changesSince(changes, told).length),
+    /** The changes that touched the board on screen, in two lists: those since the last visit, and those before. */
+    fresh: here.filter(isFresh),
+    earlier: here.filter((change) => !isFresh(change)),
+    /** How many of all new ones the person was not shown yet. */
+    untold: seen ? Math.min(fresh.length, changesSince(changes, seen.told).length) : 0,
     markTold,
+    catchUp,
   };
 }
 export type ProjectNews = ReturnType<typeof useNews>;

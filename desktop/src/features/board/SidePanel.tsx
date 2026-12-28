@@ -9,16 +9,25 @@ import { ResizeHandle } from "@/components/ResizeHandle";
 import { usePanelWidth } from "@/lib/usePanelWidth";
 import { useShortcuts } from "@/lib/useShortcuts";
 import { ChatTab } from "../chat/ChatTab";
+import type { Turn } from "@shared/chat";
 import type { Chats } from "../chat/useChats";
 import { BoardDetails } from "./BoardDetails";
 import { FlowsTab } from "./FlowsTab";
 import { PartDetails } from "./PartDetails";
 import { MapDetails, TableDetails } from "./tables";
+import { ChangesTab } from "../news/ChangesTab";
+import type { Comparison } from "../news/useComparison";
 import type { ProjectNews } from "../news/useNews";
 import type { BoardControls } from "./useBoardControls";
 
-export type PanelTab = "details" | "flows" | "chat";
-export type PanelState = { chat: Chats; tab: PanelTab; onTab(tab: PanelTab): void };
+export type PanelTab = "changes" | "details" | "flows" | "chat";
+export type PanelState = {
+  chat: Chats;
+  /** Plays the flow of an answer on the board. */
+  show(turn: Turn): void;
+  tab: PanelTab;
+  onTab(tab: PanelTab): void;
+};
 
 type Props = {
   boardId: string;
@@ -30,6 +39,7 @@ type Props = {
   controls: BoardControls;
   panel: PanelState;
   news: ProjectNews;
+  comparison: Comparison;
   onOpen(partId: string): void;
   onStop(partId: string): void;
   onOpenTable(partId: string, tableId: string): void;
@@ -43,7 +53,10 @@ export function SidePanel(props: Props) {
   const { drawnInside, drawingInside, onStop } = props;
   const { selected: part } = controls;
   const { chat, onTab } = props.panel;
-  const tab = props.panel.tab === "flows" && !board.flows.length ? "details" : props.panel.tab;
+  /** A table map has neither flows nor changes, and a folder without git has no changes. */
+  const has = { changes: props.news.exists && !board.map, flows: board.flows.length > 0 };
+  const { tab: wanted } = props.panel;
+  const tab = (wanted === "changes" || wanted === "flows") && !has[wanted] ? "details" : wanted;
   const [listing, setListing] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const chatting = tab === "chat";
@@ -74,9 +87,9 @@ export function SidePanel(props: Props) {
         <Tabs
           label="Right side"
           tabs={[
+            ...(has.changes ? [{ id: "changes" as const, name: "Changes" }] : []),
             { id: "details", name: "Description" },
-            // A table map has none.
-            ...(board.flows.length ? [{ id: "flows" as const, name: "Flows" }] : []),
+            ...(has.flows ? [{ id: "flows" as const, name: "Flows" }] : []),
             { id: "chat", name: "Chat" },
           ]}
           current={tab}
@@ -102,11 +115,22 @@ export function SidePanel(props: Props) {
         <ChatTab
           project={rootId(boardId)}
           chat={chat}
+          onShow={props.panel.show}
           subject={part?.name}
           questions={board.questions}
           listing={listing}
           onListing={setListing}
           inputRef={input}
+        />
+      ) : tab === "changes" ? (
+        <ChangesTab
+          boardId={boardId}
+          board={board}
+          inside={outer.length > 0}
+          news={props.news}
+          comparison={props.comparison}
+          onCompare={controls.compare}
+          onClose={controls.goBack}
         />
       ) : tab === "flows" ? (
         <FlowsTab part={part} controls={controls} />
@@ -129,13 +153,7 @@ export function SidePanel(props: Props) {
       ) : board.map ? (
         <MapDetails board={board} onSelect={controls.select} onOpenAll={() => onOpenAllTables()} />
       ) : (
-        <BoardDetails
-          board={board}
-          around={outer[0]}
-          // Changes are about the whole project.
-          news={outer.length ? undefined : props.news}
-          onHighlight={controls.highlight}
-        />
+        <BoardDetails board={board} around={outer[0]} />
       )}
     </aside>
   );

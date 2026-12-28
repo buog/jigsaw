@@ -1,4 +1,4 @@
-import type { Board, Part } from "./board";
+import type { Board, Flow, Part } from "./board";
 import { isInside } from "./board-id";
 
 /** One question and its answer. */
@@ -7,6 +7,12 @@ export type Turn = {
   /** The part or inside it was asked about. Without it, the whole project. */
   about?: string;
   answer: string;
+  /** What Claude offered to show on the board, as the title of a flow. */
+  offer?: string;
+  /** What to play on the board: made for this answer, or one it had already. */
+  flow?: Flow;
+  /** The board that was on screen, which the flow belongs to. */
+  place?: { id: string; names: string[] };
   error?: string;
 };
 /** A conversation about one project, wherever in it the questions were asked. */

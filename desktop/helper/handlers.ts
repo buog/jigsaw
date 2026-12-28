@@ -12,10 +12,10 @@ import {
   forgetJobs,
   getJob,
   isBeingRead,
-  isUpdating,
   startJob,
 } from "./drawing/jobs";
-import { followGitHub } from "./drawing/update";
+import { changedCode, explain } from "./drawing/explain";
+import { catchUp, newsOf, openChange } from "./drawing/news";
 import {
   deleteBoards,
   drawnInside,
@@ -31,6 +31,8 @@ import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
 import { readInside, resolveInside } from "./storage/repository";
 import { loadSettings, saveSettings } from "./storage/settings";
+import { isCommit } from "./storage/commits";
+import { forgetExplained, forgetVersions } from "./storage/versions";
 
 const MAX_QUESTION_CHARS = 4000;
 
@@ -65,7 +67,7 @@ export const handlers: Handlers = {
       throw new Error("Claude is still drawing this project. Remove it once that is done.");
     forgetAhead(id);
     forgetJobs(id);
-    await Promise.all([deleteBoards(id), deleteChats(id)]);
+    await Promise.all([deleteBoards(id), deleteChats(id), forgetVersions(id), forgetExplained(id)]);
     // Only ever the copy this app downloaded, never a person's own folder.
     if (isFolder(id)) await forgetFolder(id);
     else
@@ -97,12 +99,29 @@ export const handlers: Handlers = {
     return null;
   },
 
-  async follow({ board, look }) {
-    const root = rootId(board);
-    if (isFolder(root)) return null;
-    if (look) await followGitHub(board);
-    const now = await loadBoard(root);
-    return now && { sha: now.sha, changes: now.changes ?? [], updating: isUpdating(root) };
+  news: ({ board, follow }) => newsOf(board, follow),
+
+  async explain({ board, sha }) {
+    if (!isBoardId(board) || !isCommit(sha)) throw new Error("There is no such change.");
+    return explain(board, sha);
+  },
+
+  async changedCode({ board, sha }) {
+    if (!isBoardId(board) || !isCommit(sha)) throw new Error("There is no such change.");
+    return changedCode(board, sha);
+  },
+
+  async openChange({ board, sha, pr, since }) {
+    const commits = since === undefined ? [sha] : [sha, since];
+    if (!isBoardId(board) || !commits.every(isCommit) || (pr !== undefined && !Number.isInteger(pr)))
+      throw new Error("There is no such change.");
+    await openChange(board, { sha, pr, since });
+    return null;
+  },
+
+  async catchUp({ board }) {
+    await catchUp(board);
+    return null;
   },
 
   async progress({ board }) {

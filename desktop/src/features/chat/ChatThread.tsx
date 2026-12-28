@@ -1,19 +1,21 @@
 import { ArrowDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { Turn } from "@shared/chat";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { Answer } from "./Answer";
+import { ShowFlow } from "./ShowFlow";
 import type { LiveTurn } from "./useChats";
 
 const NEAR_END = 40;
 
-type Props = { board: string; turns: LiveTurn[] };
+type Props = { board: string; turns: LiveTurn[]; busy: boolean; onShow(turn: Turn): void };
 
 /**
  * The newest text is always right above the box you type in, and older text moves up.
  * Scrolling up stops that, until you are back at the end or ask something.
  */
-export function ChatThread({ board, turns }: Props) {
+export function ChatThread({ board, turns, busy, onShow }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -53,7 +55,11 @@ export function ChatThread({ board, turns }: Props) {
       >
         <div ref={content} className="flex min-h-full flex-col justify-end gap-5 pb-2">
           {turns.map((turn, i) => (
-            <ChatTurn key={i} board={board} turn={turn} />
+            <ChatTurn key={i} board={board} turn={turn}>
+              {turn.place && (turn.flow || (!busy && i === turns.length - 1)) && (
+                <ShowFlow turn={turn} onShow={() => onShow(turn)} />
+              )}
+            </ChatTurn>
           ))}
         </div>
       </div>
@@ -72,9 +78,9 @@ export function ChatThread({ board, turns }: Props) {
   );
 }
 
-type TurnProps = { board: string; turn: LiveTurn };
+type TurnProps = { board: string; turn: LiveTurn; children?: ReactNode };
 
-function ChatTurn({ board, turn }: TurnProps) {
+function ChatTurn({ board, turn, children }: TurnProps) {
   return (
     <section className="space-y-2">
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-secondary px-3 py-1.5 select-text">
@@ -85,6 +91,7 @@ function ChatTurn({ board, turn }: TurnProps) {
       {turn.activity && (
         <p className="animate-pulse truncate text-[12px] text-muted-foreground">{turn.activity}</p>
       )}
+      {children}
       {turn.error && <ErrorText>{turn.error}</ErrorText>}
     </section>
   );

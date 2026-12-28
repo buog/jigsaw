@@ -1,6 +1,8 @@
-import type { BoardSpec } from "../../shared/board";
+import type { BoardSpec, FlowSpec } from "../../shared/board";
 import { basic, isAgent, isStore, NAMES, withoutAsides } from "../../shared/basics";
 import { namesProducts, saysWhatKind } from "../../shared/databases";
+import { findQuote, type FileDiff } from "../../shared/diff";
+import type { Difference } from "../../shared/explanation";
 import { readInside } from "../storage/repository";
 import { rowsThatAreNoTables } from "../storage/tables";
 
@@ -32,12 +34,21 @@ const tooLong = ({ parts, flows }: BoardSpec) => [
   ...parts
     .filter((part) => part.what.length > MAX_WHAT_CHARS)
     .map((part) => `part ${part.id}: "what" is longer than ${MAX_WHAT_CHARS} characters`),
-  ...flows.flatMap((flow) =>
-    flow.steps.flatMap(({ text }, i) =>
-      text.length > MAX_STEP_CHARS
-        ? `flow ${flow.id} step ${i + 1}: the text is longer than ${MAX_STEP_CHARS} characters, too long to read while it plays`
-        : [],
-    ),
+  ...flows.flatMap(stepsTooLong),
+];
+const stepsTooLong = ({ id, steps }: FlowSpec) =>
+  steps.flatMap(({ text }, i) =>
+    text.length > MAX_STEP_CHARS
+      ? `flow ${id} step ${i + 1}: the text is longer than ${MAX_STEP_CHARS} characters, too long to read while it plays`
+      : [],
+  );
+
+/** The same, for a flow made to go with an answer. */
+export const brokenFlow = (flow: FlowSpec) => [
+  ...stepsTooLong(flow),
+  ...dashes(flow),
+  ...flow.steps.flatMap(({ moves }, i) =>
+    moves.length ? [] : `flow ${flow.id} step ${i + 1}: nothing moves in it, so there is nothing to see`,
   ),
 ];
 
@@ -49,7 +60,7 @@ const sameNames = ({ groups, parts }: BoardSpec) =>
     .map(({ id }) => `group ${id}: has the same name as a part in it; say where the part runs or belongs`);
 
 /** Quotes are copied from the code, so they may hold any character. */
-const dashes = (spec: BoardSpec) =>
+const dashes = (spec: BoardSpec | FlowSpec) =>
   JSON.stringify(spec, (key, value) => (key === "proof" ? undefined : value)).includes("\u2014")
     ? ["text: contains an em dash; use a comma, a colon or two sentences"]
     : [];
@@ -142,4 +153,62 @@ async function wrongTables(root: string, { parts }: BoardSpec) {
     ),
   );
   return wrong.flat();
+}
+
+/** What a commit changed, and the parts whose code it made. */
+type Change = { files: FileDiff[]; newParts: string[] };
+
+/** What is wrong with the differences Claude sees in a change: unclear at a glance, or not backed up by it. */
+export function brokenDifferences(
+  { parts }: Pick<BoardSpec, "parts">,
+  { files, newParts }: Change,
+  differences: Difference[],
+): string[] {
+  const seen = new Set<string>();
+  return differences.flatMap(({ part, before, now, isNew, proof }) => {
+    if (!parts.some((p) => p.id === part)) return `${part}: there is no such part. Use the ids listed`;
+    if (seen.has(part)) return `${part}: listed twice. Keep what matters most`;
+    seen.add(part);
+    const file = files.find((f) => f.file === proof.file);
+    const code = [before, now].find((text) => text && CODE_NAME.test(text));
+    return [
+      before?.trim().toLowerCase() === now.trim().toLowerCase()
+        ? "before and now are the same. Say what is different, or leave the part out"
+        : [],
+      code ? `"${code}" names something from the code. Say it in plain words` : [],
+      !file || !findQuote(file, proof.quote)
+        ? `the quote is not among the changed lines of ${proof.file}. Copy it exactly, or leave the part out`
+        : [],
+      isNew && !newParts.includes(part) ? "some of its code was there before, so it is not new" : [],
+      isNew && before ? "a new part has no before" : [],
+    ]
+      .flat()
+      .map((problem) => `${part}: ${problem}`);
+  });
+}
+/** Such as save_board, saveBoard(), `board` or src/board.ts, but not Node.js. */
+const CODE_NAME =
+  /`|\w_\w|\w\(\)|\w\/\w+\.\w|\b[a-z][\w-]*\.(tsx?|jsx?|py|go|rs|rb|java|sql|json|ya?ml|toml)\b/;
+
+const MAX_CHANGE_TITLE_CHARS = 60;
+type Sorted = { title: string; commits: number[] }[];
+
+/** What is wrong with how commits were sorted into changes: one missing or out of order, or an unclear title. */
+export function brokenGroups(count: number, changes: Sorted, { titles = true } = {}): string[] {
+  const order = changes.flatMap(({ commits }) => commits);
+  const complete = order.length === count && order.every((n, i) => n === i + 1);
+  return [
+    complete
+      ? []
+      : `the commits must be 1 to ${count}, each once and in order; only commits next to each other can be one change`,
+    titles
+      ? changes.flatMap(({ title }) => [
+          title.length > MAX_CHANGE_TITLE_CHARS
+            ? `"${title}" is longer than ${MAX_CHANGE_TITLE_CHARS} characters`
+            : [],
+          CODE_NAME.test(title) ? `"${title}" names something from the code. Say it in plain words` : [],
+          title.includes("\u2014") ? `"${title}" contains an em dash` : [],
+        ])
+      : [],
+  ].flat(2);
 }

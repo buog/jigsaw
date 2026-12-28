@@ -28,11 +28,15 @@ Write rules for any repository, never for the one the problem was found in. Then
 | Database rows that are not the exact names of its tables         | yes           | yes            |
 | A store, app or agent without its basics, such as its framework  | yes           | yes            |
 | More than a name in what a part is built with                    | yes           | yes            |
+| Plain files listed as something the repository is built with     | yes           | set by code    |
 | An agent that does not say how hard its model thinks             | yes           | asked once     |
 | Tables the subject uses that are not listed                      | yes           | asked once     |
 | Tables listed that the subject does not use                      | yes           | no             |
 | Code names where a newcomer needs plain words                    | yes           | no             |
 | The inside of a part named after the repository                  | yes           | set by code    |
+| A before and after without the changed lines that prove it       | yes           | yes            |
+| A part called new when only its settings were                    | yes           | mostly         |
+| Changes listed commit by commit, in the words of the commit      | yes           | mostly         |
 | Another board each time the same code is drawn                   | yes           | no             |
 
 Add a row when a new kind of mistake is fixed.

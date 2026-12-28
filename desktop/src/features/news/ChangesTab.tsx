@@ -1,0 +1,45 @@
+import { useEffect } from "react";
+import type { Board } from "@shared/board";
+import { BranchRow } from "./BranchRow";
+import { ChangeList } from "./ChangeList";
+import type { Comparison } from "./useComparison";
+import type { ProjectNews } from "./useNews";
+
+type Props = {
+  boardId: string;
+  board: Board;
+  /** Whether this is the inside of a part. */
+  inside: boolean;
+  news: ProjectNews;
+  comparison: Comparison;
+  onCompare(change: string, parts: string[]): void;
+  onClose(): void;
+};
+
+/** What changed on the board on screen, newest first. Opening a change shows its before and after. */
+export function ChangesTab({ boardId, board, inside, news, comparison, onCompare, onClose }: Props) {
+  const { now, fresh, markTold } = news;
+  // The rest has nothing to show here.
+  const [recent, earlier] = [fresh, news.earlier].map((all) => all.filter(({ parts }) => parts.length));
+  // Being listed here is being told. The inside of a part lists only some.
+  useEffect(() => {
+    if (!inside && fresh.length) markTold();
+  }, [inside, fresh.length, markTold]);
+  const list = { boardId, site: now?.site, board, comparison, onCompare, onClose };
+  return (
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
+      <BranchRow news={news} />
+      <div className="space-y-4">
+        <ChangeList title="New since last time" changes={recent} {...list} />
+        <ChangeList title={recent.length ? "Earlier" : undefined} changes={earlier} {...list} />
+      </div>
+      {now && !recent.length && !earlier.length && (
+        <p className="text-muted-foreground">
+          {inside
+            ? "None of the latest changes touched this part."
+            : "No recent change touched a part of this board."}
+        </p>
+      )}
+    </div>
+  );
+}
