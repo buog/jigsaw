@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { keepPlaces } from "@shared/arrangement";
+import type { Board } from "@shared/board";
 import type { Box, Point } from "@/lib/geometry";
 import { layoutBoard, surround, type Layout } from "@/features/board/layout";
 import { board } from "./fixtures";
@@ -17,12 +19,12 @@ const segments = (points: Point[]) =>
     };
   });
 
-function expectSound(layout: Layout) {
+function expectSound(layout: Layout, { parts: cards, wires }: Board = board) {
   const parts = Object.entries(layout.parts);
   for (const [a, boxA] of parts)
     for (const [b, boxB] of parts) if (a < b) expect(overlaps(boxA, boxB), `${a} and ${b}`).toBe(false);
-  for (const p of board.parts) expect(contains(layout.groups[p.group], layout.parts[p.id]), p.id).toBe(true);
-  for (const wire of board.wires) {
+  for (const p of cards) expect(contains(layout.groups[p.group], layout.parts[p.id]), p.id).toBe(true);
+  for (const wire of wires) {
     expect(layout.wires[wire.id], wire.id).toBeDefined();
     const others = parts.filter(([id]) => id !== wire.from && id !== wire.to);
     for (const s of segments(layout.wires[wire.id]))
@@ -54,5 +56,47 @@ describe("surround", () => {
     for (const p of board.parts)
       if (p.id !== part)
         expect(first.layout.parts[p.id]).toMatchObject({ w: inner.parts.web.w, h: inner.parts.web.h });
+  });
+});
+
+describe("a board that is drawn again", () => {
+  const before = layoutBoard(board);
+  const again = (next: Partial<Board>) => keepPlaces(board, { ...board, ...next });
+  const wire = { ...board.wires[0], id: "new", from: "cache", to: "buyer" };
+  const mail = board.parts.find((p) => p.id === "mail")!;
+
+  it("keeps every part in place when only lines and flows are different", () => {
+    const next = again({ wires: [...board.wires, wire], flows: [] });
+    expect(layoutBoard(next).parts).toEqual(before.parts);
+    // Also the next time, and the time after that.
+    const later = keepPlaces(next, { ...board, wires: [wire], flows: [] });
+    expect(layoutBoard(later).parts).toEqual(before.parts);
+  });
+  it("puts a new part where one left, and moves nothing else", () => {
+    const parts = board.parts.map((p) => (p === mail ? { ...mail, id: "sms" } : p));
+    const wires = board.wires.filter((w) => w.to !== "mail");
+    const { mail: place, ...others } = before.parts;
+    expect(layoutBoard(again({ parts, wires })).parts).toEqual({ ...others, sms: place });
+  });
+  it("finds room for new parts and groups, and closes the gaps of old ones", () => {
+    const groups = [...board.groups.filter((g) => g.id !== "data"), { id: "out", label: "Outside" }];
+    const parts = [
+      ...board.parts.filter((p) => p.group !== "data" && p.id !== "api"),
+      ...["sms", "push", "fax"].map((id) => ({ ...mail, id })),
+      { ...mail, id: "post", group: "out" },
+    ];
+    const has = (id: string) => parts.some((p) => p.id === id);
+    const next = again({
+      groups,
+      parts,
+      wires: board.wires.filter((w) => has(w.from) && has(w.to)),
+      flows: [],
+    });
+    expect(next.arrangedAs).toBeDefined();
+    expectSound(layoutBoard(next), next);
+  });
+  it("starts over when hardly anything is left of it", () => {
+    const parts = board.parts.map((p, i) => (i < 5 ? { ...p, id: `${p.id}2` } : p));
+    expect(again({ parts }).arrangedAs).toBeUndefined();
   });
 });

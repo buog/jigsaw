@@ -3,7 +3,6 @@ import type { Change } from "@shared/changes";
 import { ListRow } from "@/components/ListRow";
 import { Section } from "@/components/Section";
 import { groupByDay } from "@/lib/day";
-import { ChangeIcon } from "./ChangeIcon";
 import { ChangeLink } from "./ChangeLink";
 import { ChangeDetails } from "./ChangeDetails";
 import type { Comparison } from "./useComparison";
@@ -45,7 +44,6 @@ export const ChangeList = ({ title, changes, boardId, site, board, comparison, o
                         title={change.commits?.join("\n")}
                         onClick={() => (open ? onClose() : onCompare(sha, parts))}
                       >
-                        <ChangeIcon />
                         <span className="min-w-0 flex-1 wrap-break-word">{change.title}</span>
                       </ListRow>
                       <ChangeLink board={boardId} change={change} online={!!site && !change.local} />

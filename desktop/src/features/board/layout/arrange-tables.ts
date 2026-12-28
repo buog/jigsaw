@@ -53,7 +53,7 @@ const heightOf = (part: Part) =>
 /** Places boxes of any height in columns that end close together. */
 function pack(board: Board, heights: Map<string, number>, size: Size): Placement {
   const most = Math.min(MAX_COLUMNS, heights.size);
-  return anneal<Plan>({
+  const best = anneal<Plan>({
     first: { order: [...heights.keys()], columns: Math.ceil(most / 2) },
     mutate: (plan, random) =>
       random() < 0.1
@@ -62,6 +62,7 @@ function pack(board: Board, heights: Map<string, number>, size: Size): Placement
     place: (plan) => place(plan, heights, size),
     cost: (placement) => costOf(board, placement, []),
   });
+  return place(best, heights, size);
 }
 
 /** Each box goes in the column that is shortest so far. */

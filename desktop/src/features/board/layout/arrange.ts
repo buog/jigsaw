@@ -1,6 +1,6 @@
-import type { Board, Part } from "@shared/board";
+import type { Shape } from "@shared/arrangement";
+import type { Board } from "@shared/board";
 import { remember } from "@/lib/remember";
-import { partsIn } from "../model";
 import { firstSteps, startOf } from "../story/steps";
 import { anneal, swapped } from "./anneal";
 import { arrangeTables } from "./arrange-tables";
@@ -15,24 +15,22 @@ import {
   GROUP_PADDING,
   snapDown,
 } from "./grid";
+import { cardsIn, fitted, type Plan } from "./plan";
 import type { Placement } from "./types";
-
-/** One way to arrange a board: groups in lanes, left to right, and cards in columns inside each group. */
-type Plan = {
-  order: string[];
-  /** Whether the group at this position starts a new lane. */
-  startsLane: boolean[];
-  columns: Record<string, number>;
-  cards: Record<string, string[]>;
-};
 
 /**
  * Finds an arrangement that fills the window and keeps connected parts close.
- * The part where the main flow starts is always at the top left.
+ * The part where the main flow starts is at the top left.
  * It is slow enough to notice, so the answer is remembered.
  */
 export const arrange = remember((board: Board): Placement => {
   if (board.map) return arrangeTables(board);
+  // Drawn again, so everything stays where people know it.
+  if (board.arrangedAs) return place(fitted(planFor(board.arrangedAs), board));
+  return place(planFor(board));
+});
+
+function planFor(board: Shape): Plan {
   const groups = board.groups.map((g) => g.id);
   const order = [...firstSteps(board, board.flows[0]).keys()];
   const start = board.parts.find((p) => p.id === startOf(board));
@@ -42,20 +40,20 @@ export const arrange = remember((board: Board): Placement => {
     place,
     cost: (placement) => costOf(board, placement, order),
   });
-});
+}
 
-function firstPlan(board: Board): Plan {
+function firstPlan(board: Shape): Plan {
   const order = board.groups.map((g) => g.id);
   return {
     order,
     startsLane: order.map(() => true),
     columns: Object.fromEntries(order.map((g) => [g, 1])),
-    cards: Object.fromEntries(order.map((g) => [g, partsIn(board, g).map((p) => p.id)])),
+    cards: Object.fromEntries(order.map((g) => [g, cardsIn(board, g)])),
   };
 }
 
 /** Puts a part first in its group, and its group first on the board. */
-function startingAt(start: Part | undefined, plan: Plan): Plan {
+function startingAt(start: Shape["parts"][number] | undefined, plan: Plan): Plan {
   if (!start) return plan;
   const { id, group } = start;
   return {

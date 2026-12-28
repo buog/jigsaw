@@ -12,25 +12,23 @@ type Problem<Plan> = {
 };
 
 /** Simulated annealing with a fixed seed, so the same board always gets the same picture. */
-export function anneal<Plan>({ first, mutate, place, cost: costOf }: Problem<Plan>): Placement {
+export function anneal<Plan>({ first, mutate, place, cost: costOf }: Problem<Plan>): Plan {
   const random = seededRandom(7);
   let plan = first;
-  let placement = place(plan);
-  let cost = costOf(placement);
-  let best = { placement, cost };
+  let cost = costOf(place(plan));
+  let best = { plan, cost };
 
   for (let i = 0; i < TRIES; i++) {
     const nextPlan = mutate(plan, random);
-    placement = place(nextPlan);
-    const nextCost = costOf(placement);
+    const nextCost = costOf(place(nextPlan));
     const heat = 0.12 * (1 - i / TRIES) + 0.0005;
     if (nextCost < cost || random() < Math.exp((cost - nextCost) / heat)) {
       plan = nextPlan;
       cost = nextCost;
-      if (cost < best.cost) best = { placement, cost };
+      if (cost < best.cost) best = { plan, cost };
     }
   }
-  return best.placement;
+  return best.plan;
 }
 
 export function swapped<T>(list: T[], random: () => number): T[] {

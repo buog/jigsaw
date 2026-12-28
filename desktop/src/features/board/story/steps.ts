@@ -1,9 +1,13 @@
+import type { Shape } from "@shared/arrangement";
 import type { Board, Flow, Step } from "@shared/board";
 
 type Move = Step["moves"][number];
 
 /** The step at which each part first joins a flow, counted from 0. Parts it never reaches are left out. */
-export function firstSteps(board: Board, flow: Flow | undefined): Map<string, number> {
+export function firstSteps(
+  board: Pick<Shape, "wires">,
+  flow: Shape["flows"][number] | undefined,
+): Map<string, number> {
   const wires = new Map(board.wires.map((w) => [w.id, w]));
   const steps = new Map<string, number>();
   flow?.steps.forEach((step, i) => {
@@ -18,7 +22,7 @@ export function firstSteps(board: Board, flow: Flow | undefined): Map<string, nu
 }
 
 /** The part that sets off the main flow. Without a flow, the first part nothing leads to. */
-export function startOf(board: Board): string | undefined {
+export function startOf(board: Shape): string | undefined {
   const [first] = firstSteps(board, board.flows[0]).keys();
   return first ?? board.parts.find((p) => !board.wires.some((w) => w.to === p.id))?.id;
 }

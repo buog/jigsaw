@@ -1,3 +1,4 @@
+import type { Shape } from "./arrangement";
 import { z } from "zod";
 import type { Change } from "./changes";
 import type { Fact } from "./databases";
@@ -224,6 +225,8 @@ export type Board = Omit<BoardSpec, "parts" | "wires" | "flows"> & {
   sha: string;
   madeAt: string;
   dropped: number;
+  /** What the board was like when its parts got their places. Without it, they get them from the board as it is. */
+  arrangedAs?: Shape;
   /** What was merged last on GitHub, newest first, and the parts it touched. */
   changes?: Change[];
   /**

@@ -1,4 +1,5 @@
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
+import { keepPlaces } from "../../shared/arrangement";
 import { BoardSpec, type Board, type Part, type Stage } from "../../shared/board";
 import {
   DRAW_INSIDE,
@@ -154,7 +155,8 @@ export async function draw({
   if (unchanged) return unchanged;
   if (!result.best) throw new Error("Claude could not back up a board with the code.");
   const { board, problems } = result.best;
-  return { ...board, repo, sha, madeAt: new Date().toISOString(), dropped: problems.length };
+  const drawn = { ...board, repo, sha, madeAt: new Date().toISOString(), dropped: problems.length };
+  return previous ? keepPlaces(previous, drawn) : drawn;
 }
 
 const askEffort = (id: string) =>
