@@ -2,10 +2,11 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { rootId } from "../../shared/board-id";
 
-const DATA = process.env.BOARD_DATA ?? path.join(homedir(), ".jigsaw");
+export const DATA = process.env.BOARD_DATA ?? path.join(homedir(), ".jigsaw");
 
 export const BOARDS_DIR = path.join(DATA, "boards");
 export const REPOS_DIR = path.join(DATA, "repos");
+export const SETTINGS_FILE = path.join(DATA, "settings.json");
 export const FOLDERS_DIR = path.join(DATA, "folders");
 /** The conversations about a project, one file each. */
 export const chatsDir = (id: string) => path.join(DATA, "chats", rootId(id));

@@ -2,6 +2,7 @@ import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { BoardSpec, type Board, type Part, type Stage } from "../../shared/board";
 import { DRAW_INSIDE, DRAW_REPOSITORY, insideRequest, previousDrawing } from "../claude/prompts";
 import { failureOf, filesReadIn, readOnlySession } from "../claude/session";
+import { loadSettings } from "../storage/settings";
 import { unlistedTables, type UnlistedTable } from "../storage/table-uses";
 import { agentsWithoutEffort, brokenRules } from "./rules";
 import { verify } from "./verify";
@@ -81,10 +82,17 @@ export async function draw({ root, repo, sha, inside, previous, signal, report }
     ? insideRequest(repo, inside.outer, inside.part)
     : `Study ${repo} and submit its board.`;
   try {
+    const { drawWith } = await loadSettings();
     const messages = query({
       prompt: request + (previous ? previousDrawing(previous) : ""),
       options: {
-        ...readOnlySession(root, inside ? DRAW_INSIDE : DRAW_REPOSITORY, [submit], abort),
+        ...(await readOnlySession({
+          root,
+          model: drawWith,
+          system: inside ? DRAW_INSIDE : DRAW_REPOSITORY,
+          tools: [submit],
+          abort,
+        })),
         effort: inside ? "low" : "medium",
         maxTurns: 150,
         persistSession: false,

@@ -1,6 +1,7 @@
 import { insideId, projectName } from "@shared/board-id";
 import type { Chat } from "@shared/chat";
 import type { AskEvent, Command, Input, Output } from "@shared/protocol";
+import { defaults } from "@shared/settings";
 import type { DemoData } from "./data";
 
 /** Stands in for the app's helper program, with drawings and answers that were saved earlier. */
@@ -46,6 +47,10 @@ const answers: Answers = {
   stop: async () => null,
   tables: async () => null,
   chats: async () => [],
+  settings: async () => defaults(),
+  account: async () => null,
+  apiKey: async () => null,
+  setup: async () => ({ installed: true, signedIn: true }),
   file: async ({ path }) => (await load(`files/${path}.txt`)).text(),
 };
 

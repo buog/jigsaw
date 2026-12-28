@@ -3,6 +3,7 @@ import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import type { Board } from "../../shared/board";
 import type { AskEvent } from "../../shared/protocol";
+import { loadSettings } from "../storage/settings";
 import { ANSWER, describeBoard } from "./prompts";
 import { failureOf, filesReadIn, readOnlySession } from "./session";
 
@@ -27,10 +28,17 @@ export async function* ask({ root, board, question, session, abort }: Question):
     },
   );
 
+  const { answerWith } = await loadSettings();
   const messages = query({
     prompt: question,
     options: {
-      ...readOnlySession(root, `${ANSWER}\n\n${describeBoard(board)}`, [lightUp], abort),
+      ...(await readOnlySession({
+        root,
+        model: answerWith,
+        system: `${ANSWER}\n\n${describeBoard(board)}`,
+        tools: [lightUp],
+        abort,
+      })),
       effort: "low",
       maxTurns: 40,
       includePartialMessages: true,

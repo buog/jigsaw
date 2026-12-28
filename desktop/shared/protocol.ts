@@ -1,5 +1,6 @@
 import type { Board, Job } from "./board";
 import type { Chat, ChatSummary, Turn } from "./chat";
+import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
 /** Everything the window can ask the helper program to do, with what it gets back. */
@@ -30,6 +31,19 @@ export type Commands = {
   /** Asks in a chat, about a part or the whole board. A chat that does not exist yet is started. */
   ask: { input: { board: string; chat: string; question: string; part?: string }; output: Turn };
   stop: { input: { request: number }; output: null };
+  settings: { input: Record<string, never>; output: Settings };
+  /** Changes some settings and returns them all. */
+  saveSettings: { input: Partial<Settings>; output: Settings };
+  /** The Claude account in use. Null if Claude Code cannot say. */
+  account: { input: Record<string, never>; output: Account | null };
+  setup: { input: Record<string, never>; output: Setup };
+  installClaude: { input: Record<string, never>; output: null };
+  /** Opens the browser, and ends when the person has signed in there. */
+  signIn: { input: Record<string, never>; output: null };
+  /** The last characters of the API key, or null without one. */
+  apiKey: { input: Record<string, never>; output: string | null };
+  /** Checks and keeps a key, or removes it. */
+  saveApiKey: { input: { key: string | null }; output: string | null };
 };
 export type Command = keyof Commands;
 export type Input<C extends Command> = Commands[C]["input"];

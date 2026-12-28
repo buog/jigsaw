@@ -1,5 +1,7 @@
+import { Settings } from "lucide-react";
 import { projectName } from "@shared/board-id";
 import { ErrorText } from "@/components/ErrorText";
+import { IconButton } from "@/components/IconButton";
 import { ListRow } from "@/components/ListRow";
 import { PagedSection } from "@/components/PagedSection";
 import { useDrawings } from "../drawing/useDrawings";
@@ -8,6 +10,9 @@ import type { Navigation } from "../navigation/useNavigation";
 import { projectPlace } from "../navigation/history";
 import { AddProject } from "../projects/AddProject";
 import { useProjects } from "../projects/useProjects";
+import { SetUpClaude } from "../setup/SetUpClaude";
+import { useSetup } from "../setup/useSetup";
+import { useSettings } from "../settings/useSettings";
 
 const PROJECTS_PER_PAGE = 6;
 
@@ -15,11 +20,15 @@ const PROJECTS_PER_PAGE = 6;
 export function HomeScreen({ navigation }: { navigation: Navigation }) {
   const { projects, error } = useProjects();
   const drawings = useDrawings();
+  const settings = useSettings();
+  const { setup, ready } = useSetup();
   return (
     <>
-      <TitleBar navigation={navigation} />
+      <TitleBar navigation={navigation}>
+        <IconButton icon={Settings} label="Settings" shortcut="⌘," onClick={settings.open} />
+      </TitleBar>
       <main className="mx-auto flex h-full w-[380px] max-w-[calc(100%-32px)] flex-col justify-center gap-4 pb-16">
-        <AddProject />
+        {ready ? <AddProject /> : setup && <SetUpClaude setup={setup} />}
         {error && <ErrorText className="px-1">{error}</ErrorText>}
         <PagedSection title="Projects" items={projects} pageSize={PROJECTS_PER_PAGE}>
           {(page) => (

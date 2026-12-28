@@ -1,7 +1,9 @@
 import { rm } from "node:fs/promises";
 import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
+import { findAccount } from "./claude/account";
 import { answerInChat } from "./claude/chat";
+import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
 import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
   cancelJob,
@@ -20,16 +22,21 @@ import {
   outerBoards,
   tablesOf,
 } from "./storage/boards";
+import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
 import { readInside, resolveInside } from "./storage/repository";
+import { loadSettings, saveSettings } from "./storage/settings";
 
 const MAX_QUESTION_CHARS = 4000;
 
 type Context = { id: number; emit(event: AskEvent): void };
 type Handlers = { [C in Command]: (input: Input<C>, context: Context) => Promise<Output<C>> };
+
+/** Enough to tell keys apart. The key itself never goes to the window. */
+const keyEnding = async () => (await loadKey())?.slice(-4) ?? null;
 
 const answering = new Map<number, AbortController>();
 
@@ -146,6 +153,24 @@ export const handlers: Handlers = {
     }
   },
 
+  settings: () => loadSettings(),
+  saveSettings: (change) => saveSettings(change),
+  account: async () => findAccount(),
+  setup: () => checkSetup(),
+  async installClaude() {
+    await installClaude();
+    return null;
+  },
+  async signIn() {
+    await signIn();
+    return null;
+  },
+  apiKey: () => keyEnding(),
+  async saveApiKey({ key }) {
+    await (key === null ? removeKey() : saveKey(key));
+    return keyEnding();
+  },
+
   async stop({ request }) {
     answering.get(request)?.abort();
     return null;
@@ -153,5 +178,6 @@ export const handlers: Handlers = {
 };
 
 export function stopEverything() {
+  stopSetup();
   for (const abort of answering.values()) abort.abort();
 }

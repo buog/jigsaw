@@ -61,7 +61,7 @@ export function AddProject({ onOpened }: { onOpened?(): void }) {
         <ErrorText className="px-1">{error}</ErrorText>
       ) : (
         <p className="px-1 text-[12px] text-muted-foreground">
-          Claude reads the code through your Claude Code login. It skips secrets and files git ignores.
+          Claude reads the code. It skips secrets and files git ignores.
         </p>
       )}
     </div>

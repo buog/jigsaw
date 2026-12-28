@@ -28,7 +28,7 @@ These pictures show Jigsaw, drawn by Jigsaw.
 
 ## Get started
 
-You need a Mac with Apple silicon, macOS 12 or later, and [Claude Code](https://claude.com/claude-code), installed and signed in.
+You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). If you do not have it yet, the app helps you install it and sign in.
 
 1. [Download Jigsaw](https://github.com/buog/jigsaw/releases/latest/download/Jigsaw.dmg) and drag it to Applications.
 2. Open it. macOS says it can't check the app, because it isn't registered with Apple yet. Open System Settings, then Privacy & Security, and choose Open Anyway.
@@ -53,14 +53,14 @@ open "desktop/src-tauri/target/release/bundle/macos/Jigsaw.app"
 
 ## What it uses
 
-Jigsaw runs the Claude Code on your Mac, with the account you are signed in to there. It has no sign-in of its own and never sees your credentials.
+Jigsaw runs the Claude Code on your Mac, with the account you are signed in to there. To pay per use instead, choose "API key" in Settings (⌘,) and paste an Anthropic API key. It is kept in your Mac's Keychain. Claude Code has to be installed either way.
 
-**Every drawing uses your Claude usage.** A repository takes a few minutes. While you look at a board, the insides of its parts are drawn in the background, two at a time, and that counts too. Choose "Stop drawing ahead" in the board's menu to turn it off.
+**Every drawing uses your Claude usage.** A repository takes a few minutes. While you look at a board, the insides of its parts are drawn in the background, two at a time, and that counts too. Turn off "Draw ahead" in Settings to stop that.
 
-It uses Claude Opus 5.6. To use another model, start it with `BOARD_MODEL`:
+It uses Claude Opus 5.6. You can pick another model in Settings (⌘,), one for drawing and one for chat. If your Claude Code uses its own model names, for example through a cloud provider, give one with `BOARD_MODEL`:
 
 ```bash
-open --env BOARD_MODEL=claude-sonnet-5-6 -a "Jigsaw"
+open --env BOARD_MODEL=your-model-name -a "Jigsaw"
 ```
 
 ## Privacy and safety

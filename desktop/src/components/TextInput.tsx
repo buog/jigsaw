@@ -14,11 +14,13 @@ type Props = {
   action?: ReactNode;
   autoFocus?: boolean;
   onKeyDown?(e: KeyboardEvent): void;
-} & (
-  | { multiline?: false; inputRef?: Ref<HTMLInputElement> }
-  /** Grows with the text, up to a point. */
-  | { multiline: true; inputRef?: Ref<HTMLTextAreaElement> }
-);
+} &
+  /** Secret hides what is typed. */
+  (
+    | { multiline?: false; secret?: boolean; inputRef?: Ref<HTMLInputElement> }
+    /** Grows with the text, up to a point. */
+    | { multiline: true; inputRef?: Ref<HTMLTextAreaElement> }
+  );
 
 const FIELD =
   "min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] leading-5 outline-none select-text placeholder:text-muted-foreground";
@@ -58,7 +60,7 @@ export function TextInput(props: Props) {
       ) : (
         <input
           ref={props.inputRef}
-          type="text"
+          type={props.secret ? "password" : "text"}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"

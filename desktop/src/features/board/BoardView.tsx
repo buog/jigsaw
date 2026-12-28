@@ -12,6 +12,7 @@ import { useDrawAhead } from "../drawing/useDrawAhead";
 import { useDrawings } from "../drawing/useDrawings";
 import { placeInside } from "../navigation/history";
 import type { Crumb } from "../navigation/path";
+import { useSettings } from "../settings/useSettings";
 import { TitleBar } from "../navigation/TitleBar";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
@@ -40,7 +41,8 @@ export function BoardView(props: Props) {
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
   const drawings = useDrawings();
-  const ahead = useDrawAhead(id);
+  const settings = useSettings();
+  useDrawAhead(id);
   const controls = useBoardControls(board, canvas, arrival);
   const { state, selected, told } = controls;
   const { highlight } = controls;
@@ -130,10 +132,7 @@ export function BoardView(props: Props) {
               { label: "Fit to window", onSelect: () => canvas.current?.showAll() },
               // A table map is read from the code each time.
               ...(board.map ? [] : [{ label: "Redraw", onSelect: () => setConfirmingRedraw(true) }]),
-              {
-                label: ahead.on ? "Stop drawing ahead" : "Draw insides ahead",
-                onSelect: ahead.toggle,
-              },
+              { label: "Settings", onSelect: settings.open },
             ]}
           />
         </TitleBar>
