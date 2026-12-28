@@ -1,5 +1,6 @@
 node_modules
 dist
-src-tauri/target
-src-tauri/gen
-src-tauri/binaries
+desktop/src-tauri/target
+desktop/src-tauri/gen
+desktop/src-tauri/binaries
+.vercel

@@ -1,0 +1,92 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { AskEvent } from "@shared/protocol";
+import { byDay } from "@/features/chat/by-day";
+import { board } from "./fixtures";
+
+const { ask, getSessionInfo } = vi.hoisted(() => ({ ask: vi.fn(), getSessionInfo: vi.fn() }));
+vi.mock("../helper/claude/ask", () => ({ ask }));
+vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ getSessionInfo }));
+
+const project = "acme--shop";
+let data: string;
+beforeAll(async () => {
+  data = await mkdtemp(path.join(tmpdir(), "jigsaw-"));
+  vi.stubEnv("BOARD_DATA", data);
+});
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await rm(data, { recursive: true, force: true });
+});
+beforeEach(() => vi.clearAllMocks());
+
+const answers = (...events: AskEvent[]) =>
+  ask.mockImplementationOnce(async function* () {
+    yield* events;
+  });
+async function put(question: string, more: object = {}) {
+  const { answerInChat } = await import("../helper/claude/chat");
+  const abort = new AbortController();
+  return answerInChat({ boardId: project, board, chatId: "one", question, abort, emit: vi.fn(), ...more });
+}
+
+it("keeps a chat, and carries on with it from any board of the project", async () => {
+  const { listChats, loadChat } = await import("../helper/storage/chats");
+  answers({ type: "session", id: "s1" }, { type: "text", text: "It " }, { type: "text", text: "sells." });
+  await put("What is this?");
+  getSessionInfo.mockResolvedValueOnce({ sessionId: "s1" });
+  answers({ type: "text", text: "Orders." });
+  await put("And this?", { boardId: `${project}~api`, part: board.parts[2] });
+
+  expect(ask.mock.calls[1][0]).toMatchObject({
+    session: "s1",
+    question: 'About the part "api" (id api): And this?',
+  });
+  expect((await loadChat(project, "one"))?.turns).toEqual([
+    { question: "What is this?", answer: "It sells." },
+    { question: "And this?", about: "api", answer: "Orders." },
+  ]);
+  expect(await listChats(`${project}~api`)).toMatchObject([{ id: "one", title: "What is this?" }]);
+});
+it("tells Claude what was said when its own record of the chat is gone", async () => {
+  getSessionInfo.mockResolvedValueOnce(undefined);
+  answers({ type: "session", id: "s2" }, { type: "text", text: "Yes." });
+  await put("Sure?");
+  const { session, question } = ask.mock.calls[0][0];
+  expect(session).toBeUndefined();
+  expect(question).toContain("It sells.");
+  expect(question).toMatch(/Sure\?$/);
+});
+it("keeps the question when there is no answer", async () => {
+  const { loadChat } = await import("../helper/storage/chats");
+  ask.mockImplementationOnce(() => {
+    throw new Error("Claude Code is not installed.");
+  });
+  expect(await put("Hello?", { chatId: "two" })).toMatchObject({ error: "Claude Code is not installed." });
+  expect((await loadChat(project, "two"))?.turns).toHaveLength(1);
+});
+it("never leaves its own folder, skips broken files, and deletes chats with their project", async () => {
+  const { deleteChats, listChats, loadChat, saveChat } = await import("../helper/storage/chats");
+  expect(await loadChat(project, "../one")).toBeNull();
+  await expect(saveChat(project, { id: "../x", at: "", turns: [] })).rejects.toThrow();
+  await writeFile(path.join(data, "chats", project, "broken.json"), "{");
+  expect(await listChats(project)).toHaveLength(2);
+  await deleteChats(project);
+  expect(await listChats(project)).toEqual([]);
+});
+it("sorts past chats by day", () => {
+  const now = new Date(2026, 5, 15, 9);
+  const chat = (id: string, day: number, hour: number) => ({
+    id,
+    title: id,
+    at: new Date(2026, 5, day, hour).toISOString(),
+  });
+  const days = byDay([chat("a", 15, 0), chat("b", 14, 23), chat("c", 1, 8)], now);
+  expect(days.map(({ day, chats }) => [day, chats[0].id])).toEqual([
+    ["Today", "a"],
+    ["Yesterday", "b"],
+    ["Earlier", "c"],
+  ]);
+});

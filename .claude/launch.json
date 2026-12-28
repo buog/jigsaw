@@ -1,4 +1,12 @@
 {
   "version": "0.0.1",
-  "configurations": []
+  "configurations": [
+    {
+      "name": "website",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "site"],
+      "port": 4330,
+      "url": "http://127.0.0.1:4330"
+    }
+  ]
 }

@@ -1,51 +1,27 @@
 {
-  "name": "repo-board",
-  "version": "0.1.0",
+  "name": "jigsaw",
   "private": true,
   "description": "A Mac app that draws how a codebase works",
   "license": "Apache-2.0",
-  "repository": "github:buog/create",
-  "type": "module",
+  "repository": "github:buog/jigsaw",
+  "workspaces": [
+    "desktop",
+    "marketing"
+  ],
   "scripts": {
-    "app": "tauri dev",
-    "package": "tauri build",
-    "ui:dev": "vite",
-    "ui:build": "vite build",
-    "helper": "bun build --compile --minify --target=bun-darwin-arm64 helper/main.ts --outfile src-tauri/binaries/helper-aarch64-apple-darwin",
-    "typecheck": "tsc --noEmit",
+    "app": "npm run app -w desktop",
+    "helper": "npm run helper -w desktop",
+    "package": "npm run package -w desktop",
+    "release": "npm run release -w desktop",
+    "site": "npm run dev -w marketing",
+    "typecheck": "npm run typecheck --workspaces",
     "lint": "oxlint",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "npm test -w desktop",
     "check": "npm run typecheck && npm run lint && prettier --check . && npm test"
   },
-  "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
-    "@shikijs/langs": "^4.8.2",
-    "@shikijs/themes": "^4.8.2",
-    "@tauri-apps/api": "~2.12.0",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.2",
-    "lucide-react": "^1.96.0",
-    "radix-ui": "^1.9.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "shiki": "^4.8.2",
-    "tw-animate-css": "^1.5.0",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@tauri-apps/cli": "^2.13.1",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
     "oxlint": "^1.99.0",
-    "prettier": "^3.10.3",
-    "simple-icons": "^16.41.0",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "prettier": "^3.10.3"
   }
 }

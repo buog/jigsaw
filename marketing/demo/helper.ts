@@ -1,0 +1,76 @@
+import { insideId, projectName } from "@shared/board-id";
+import type { Chat } from "@shared/chat";
+import type { AskEvent, Command, Input, Output } from "@shared/protocol";
+import type { DemoData } from "./data";
+
+/** Stands in for the app's helper program, with drawings and answers that were saved earlier. */
+
+export const NEEDS_APP = "This page only shows a saved drawing. Get the app to do this with your own code.";
+const WORD_MS = 18;
+
+const load = async (path: string) => {
+  const reply = await fetch(`/data/${path}`);
+  if (!reply.ok) throw new Error(NEEDS_APP);
+  return reply;
+};
+const demo: Promise<DemoData> = load("demo.json").then((reply) => reply.json());
+export const projectId = demo.then(({ boards }) => boards[0].id);
+
+type Answers = { [C in Command]?: (input: Input<C>) => Promise<Output<C>> };
+
+const answers: Answers = {
+  async list() {
+    const { id, board } = (await demo).boards[0];
+    const { repo, summary, madeAt } = board;
+    return [{ id, repo, name: projectName(id), summary, madeAt, folder: null }];
+  },
+  async status({ board: id }) {
+    const { boards } = await demo;
+    const board = boards.find((b) => b.id === id)?.board;
+    if (!board) throw new Error(NEEDS_APP);
+    const outer = boards.flatMap((b) =>
+      b.board.parts.filter((p) => insideId(b.id, p.id) === id).map((p) => ({ board: b.board, part: p.id })),
+    );
+    const drawnInside = board.parts
+      .map((p) => p.id)
+      .filter((p) => boards.some((b) => b.id === insideId(id, p)));
+    return { board, outer, drawnInside, drawingInside: [], drawingAhead: false };
+  },
+  async draw({ board, again }) {
+    const known = (await demo).boards.some((b) => b.id === board);
+    if (again || !known) throw new Error(NEEDS_APP);
+    return null;
+  },
+  progress: async () => ({ drawn: true }),
+  ahead: async () => null,
+  stop: async () => null,
+  tables: async () => null,
+  chats: async () => [],
+  file: async ({ path }) => (await load(`files/${path}.txt`)).text(),
+};
+
+export async function call<C extends Command>(command: C, input: Input<C>): Promise<Output<C>> {
+  const answer = answers[command] as ((input: Input<C>) => Promise<Output<C>>) | undefined;
+  if (!answer) throw new Error(NEEDS_APP);
+  return answer(input);
+}
+
+/** Gives a saved answer, a word at a time, as it arrives in the app. */
+export function streamAnswer({ question }: Input<"ask">, onEvent: (event: AskEvent) => void) {
+  let stopped = false;
+  async function answer(): Promise<Chat["turns"][number]> {
+    const saved = (await demo).answers.find((a) => a.question === question.trim());
+    if (!saved)
+      throw new Error("Only the suggested questions have saved answers here. Get the app to ask anything.");
+    onEvent({ type: "highlight", parts: saved.highlight });
+    let text = "";
+    for (const word of saved.turn.answer.split(/(?<=\s)/)) {
+      if (stopped) return { ...saved.turn, answer: text };
+      text += word;
+      onEvent({ type: "text", text: word });
+      await new Promise((next) => setTimeout(next, WORD_MS));
+    }
+    return saved.turn;
+  }
+  return { done: answer(), stop: () => void (stopped = true) };
+}

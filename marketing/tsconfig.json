@@ -1,0 +1,11 @@
+{
+  "extends": "../desktop/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/lib/helper": ["./demo/helper.ts"],
+      "@/*": ["../desktop/src/*"],
+      "@shared/*": ["../desktop/shared/*"]
+    }
+  },
+  "include": ["demo", "src", "record-demo.ts", "vite.config.ts"]
+}

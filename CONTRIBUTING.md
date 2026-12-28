@@ -10,31 +10,35 @@ Thanks for helping. Small, focused pull requests are the easiest to review. For 
 npm install
 npm run app      # run while developing
 npm run check    # types, lint, formatting and tests
-npm run helper   # build the helper again, after changing helper/ or shared/
-npm run package  # check everything and build Repo Board.app
+npm run helper   # build the helper again, after changing desktop/helper/ or desktop/shared/
+npm run package  # check everything and build Jigsaw.app
+npm run release  # the same, with a .dmg to download
+npm run site     # run the website while changing it
 ```
 
 `npm run check` must pass.
 
 ## Where things are
 
-The window and the helper exchange one JSON object per line. `shared/protocol.ts` types every command, so adding one means adding it there, in `helper/handlers.ts`, and calling it with `call()`.
+The window and the helper exchange one JSON object per line. `desktop/shared/protocol.ts` types every command, so adding one means adding it there, in `desktop/helper/handlers.ts`, and calling it with `call()`.
 
-| Folder                                      | What is in it                                                    |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| `shared/`                                   | The board format, board ids and the protocol, used by both sides |
-| `helper/claude/`                            | Read-only Claude sessions, prompts and answering questions       |
-| `helper/drawing/`                           | Drawing jobs, and checking every claim against the code          |
-| `helper/storage/`                           | Saved boards, downloaded repositories and database tables        |
-| `src/components/`                           | Reusable UI. `ui/` holds shadcn/ui parts                         |
-| `src/lib/`                                  | Shared helpers: geometry, shortcuts and calls to the helper      |
-| `src/features/board/layout/`                | Where cards and wires go. Plain functions, no React              |
-| `src/features/board/canvas/`                | Camera, painting and cards                                       |
-| `src/features/board/story/`                 | The flows, steps and timing                                      |
-| `src/features/brands/`                      | Product logos, and which names they go with                      |
-| `src/features/{chat,code,home,navigation}/` | One folder per feature                                           |
+| Folder                                              | What is in it                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| `desktop/shared/`                                   | The board format, board ids and the protocol, used by both sides |
+| `desktop/helper/claude/`                            | Read-only Claude sessions, prompts and answering questions       |
+| `desktop/helper/drawing/`                           | Drawing jobs, and checking every claim against the code          |
+| `desktop/helper/storage/`                           | Saved boards, downloaded repositories and database tables        |
+| `desktop/src/components/`                           | Reusable UI. `ui/` holds shadcn/ui parts                         |
+| `desktop/src/lib/`                                  | Shared helpers: geometry, shortcuts and calls to the helper      |
+| `desktop/src/features/board/layout/`                | Where cards and wires go. Plain functions, no React              |
+| `desktop/src/features/board/canvas/`                | Camera, painting and cards                                       |
+| `desktop/src/features/board/story/`                 | The flows, steps and timing                                      |
+| `desktop/src/features/brands/`                      | Product logos, and which names they go with                      |
+| `desktop/src/features/{chat,code,home,navigation}/` | One folder per feature                                           |
 
-Colours are tokens at the top of `src/app/styles.css`. `--signal` is the accent.
+The website is plain HTML in `marketing/index.html`. The demo on it is the app itself: `marketing/demo/` only swaps the helper for saved data, so a change to the app shows there too. `marketing/record-demo.ts` saves that data again.
+
+Colours are tokens at the top of `desktop/src/app/styles.css`. `--signal` is the accent.
 
 ## When a board is wrong
 

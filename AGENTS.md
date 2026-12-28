@@ -1,6 +1,6 @@
-# Working on Repo Board
+# Working on Jigsaw
 
-Repo Board is a product. People point it at repositories we have never seen, and Claude draws them with the prompt and checks in this repository. `README.md` says how to run it and where things are.
+Jigsaw is a product. People point it at repositories we have never seen, and Claude draws them with the prompt and checks in this repository. `README.md` says how to run it and where things are.
 
 ## A fix must hold for the next drawing
 
@@ -8,9 +8,9 @@ When someone points out a problem on a board, first find where it came from:
 
 - **The app showed it badly.** Fix the app. Every board, old and new, gets the fix.
 - **Claude drew it badly**: a wrong or missing part, name, text, row, group or flow. Fix how boards are made, never the saved board:
-  1. Say what is wanted in `helper/claude/prompts.ts`, and in the field descriptions in `shared/board.ts`, which Claude reads too.
-  2. If code can tell right from wrong, check it in `helper/drawing/rules.ts`. A drawing that breaks a rule goes back to Claude to be fixed. A prompt alone gets ignored now and then. If code can only suspect a mistake, have `helper/drawing/draw.ts` ask about it once, as it does for tables that are not listed.
-  3. Add a test in `tests/rules.test.ts` with the mistake that was reported.
+  1. Say what is wanted in `desktop/helper/claude/prompts.ts`, and in the field descriptions in `desktop/shared/board.ts`, which Claude reads too.
+  2. If code can tell right from wrong, check it in `desktop/helper/drawing/rules.ts`. A drawing that breaks a rule goes back to Claude to be fixed. A prompt alone gets ignored now and then. If code can only suspect a mistake, have `desktop/helper/drawing/draw.ts` ask about it once, as it does for tables that are not listed.
+  3. Add a test in `desktop/tests/rules.test.ts` with the mistake that was reported.
 - **Often it is both.** When the app starts to show, hide or rely on something, check that the prompt still asks for the right thing. Stop asking for text that is no longer shown.
 
 Write rules for any repository, never for the one the problem was found in. Then draw a real repository again and look at the result. Redrawing starts from the last board and keeps what is right in it, so a new rule for how things are named or grouped shows only where the prompt or a check calls the old way wrong. Boards drawn before a fix keep the old mistake until they are redrawn, so say so.
@@ -27,6 +27,7 @@ Write rules for any repository, never for the one the problem was found in. Then
 | Too many parts inside a part                                     | yes           | yes            |
 | Database rows that are not the exact names of its tables         | yes           | yes            |
 | A store, app or agent without its basics, such as its framework  | yes           | yes            |
+| More than a name in what a part is built with                    | yes           | yes            |
 | An agent that does not say how hard its model thinks             | yes           | asked once     |
 | Tables the subject uses that are not listed                      | yes           | asked once     |
 | Tables listed that the subject does not use                      | yes           | no             |
@@ -38,6 +39,7 @@ Add a row when a new kind of mistake is fixed.
 
 ## Code
 
-- `npm run check` must pass. Rebuild the helper after changing `helper/` or `shared/`; `npm run package` does all of it.
+- The app is in `desktop/`, its website in `marketing/`. The demo on the website runs the app's own components, so check it after changing `desktop/shared/protocol.ts`.
+- `npm run check` must pass. Rebuild the helper after changing `desktop/helper/` or `desktop/shared/`; `npm run package` does all of it.
 - Small components and plain functions, kept apart from React where possible. One short comment in plain English where the reason is not obvious.
 - Text in the app is short and plain, without em dashes.

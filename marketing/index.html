@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Jigsaw: see how a codebase works before you read it</title>
+    <meta
+      name="description"
+      content="A free Mac app that has Claude read a repository and draw it as a board you can explore."
+    />
+    <meta name="theme-color" content="#e3809a" />
+    <meta property="og:title" content="Jigsaw" />
+    <meta property="og:description" content="See how a codebase works before you read it." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/site.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="apple" viewBox="0 0 24 24">
+        <path
+          d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+        />
+      </symbol>
+    </svg>
+    <div class="top">
+      <header class="wide">
+        <a class="name" href="/"><img src="./icon.svg" width="44" height="44" alt="" />Jigsaw</a>
+        <a class="github" href="https://github.com/buog/jigsaw"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+            /></svg
+          >GitHub</a
+        >
+      </header>
+      <div class="wide hero">
+        <h1>See how a codebase works before you read it.</h1>
+        <p>
+          Point this free Mac app at a repository. Claude reads the code and draws it as a board you can click
+          through.
+        </p>
+        <div>
+          <a class="button" href="https://github.com/buog/jigsaw/releases/latest/download/Jigsaw.dmg"
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#apple" /></svg>Download for Mac</a
+          >
+          <small>Apple silicon, macOS 12 or later. Needs Claude Code.</small>
+        </div>
+      </div>
+    </div>
+    <!-- The pieces of the icon, as big as the page: each one has a tab that fits into the next. -->
+    <svg class="seam" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="var(--pink)" d="M0 0H1440V18L992 70L1008 122L846 112L870 64L0 34Z" />
+      <path fill="var(--ink)" d="M0 52L846 81L822 128L1032 141L1015 85L1440 36V160H0Z" />
+    </svg>
+
+    <main>
+      <figure>
+        <div class="wide">
+          <div class="window">
+            <iframe src="/demo/" title="Jigsaw, showing its own code" loading="lazy"></iframe>
+            <button type="button" class="cover"><span>Click to try it</span></button>
+          </div>
+          <img
+            class="still"
+            src="./flow.gif"
+            width="900"
+            height="711"
+            loading="lazy"
+            alt="A flow playing across a board, one step at a time"
+          />
+          <figcaption>
+            <span class="live"
+              >This is the real app, showing its own code. The drawing and the answers were saved
+              earlier.</span
+            >
+            <span class="recorded">Jigsaw, showing its own code.</span>
+          </figcaption>
+        </div>
+      </figure>
+
+      <section class="pieces" aria-label="What you can do">
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+          <path class="a" fill="var(--red)" d="M0 0H716L704 250L800 282L768 380L672 352L664 424L0 396Z" />
+          <path class="b" fill="var(--pink)" d="M734 0H1440V380L790 398L820 272L720 238Z" />
+          <path class="c" fill="var(--plum)" d="M0 414L662 442L650 560L540 548L534 690L646 702L630 900H0Z" />
+          <path class="d" fill="var(--ink)" d="M682 442L1440 398V900H648L664 720L554 706L560 566L668 578Z" />
+        </svg>
+        <div class="a">
+          <h2>Press play</h2>
+          <p>Watch a request go from part to part, one step at a time.</p>
+        </div>
+        <div class="b">
+          <h2>Look inside</h2>
+          <p>Open any part to see what it's made of, down to the tables it uses.</p>
+        </div>
+        <div class="c">
+          <h2>Check it</h2>
+          <p>Every part links to the lines of code it came from.</p>
+        </div>
+        <div class="d">
+          <h2>Ask it</h2>
+          <p>Ask how something works, or describe a fix and get a prompt for your coding agent.</p>
+        </div>
+      </section>
+
+      <section class="wide before">
+        <h2>Before you install</h2>
+        <dl>
+          <dt>You need Claude Code</dt>
+          <dd>
+            Jigsaw uses the
+            <a href="https://claude.com/claude-code">Claude Code</a> on your Mac, signed in to your own
+            account. Each drawing takes a few minutes and counts towards your Claude usage.
+          </dd>
+          <dt>The first time you open it</dt>
+          <dd>
+            macOS will say it can't check the app, because it isn't registered with Apple yet. Open System
+            Settings, then Privacy &amp; Security, and choose Open Anyway.
+          </dd>
+          <dt>Your code</dt>
+          <dd>
+            Boards and chats stay on your Mac. The code Claude reads goes to Anthropic, or whichever provider
+            your Claude Code uses. Jigsaw never changes a repository, and skips secrets and files git ignores.
+          </dd>
+          <dt>It can be wrong</dt>
+          <dd>
+            Every claim comes with a quote that is looked up in the code. That shows where it came from, not
+            that it is right.
+          </dd>
+        </dl>
+      </section>
+    </main>
+
+    <svg class="seam" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="var(--red)" d="M0 96L420 74L402 24L560 14L548 68L1440 30V160H0Z" />
+    </svg>
+    <footer>
+      <div class="wide">
+        <a class="button" href="https://github.com/buog/jigsaw/releases/latest/download/Jigsaw.dmg"
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#apple" /></svg>Download for Mac</a
+        >
+        <p>
+          Open source under Apache 2.0. The code is on
+          <a href="https://github.com/buog/jigsaw">GitHub</a>.<br />
+          An independent project, not made or endorsed by Anthropic.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

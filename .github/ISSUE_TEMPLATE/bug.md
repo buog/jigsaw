@@ -9,4 +9,4 @@ about: Something does not work or looks wrong
 
 **How to make it happen**
 
-**macOS version, and Repo Board version or commit**
+**macOS version, and Jigsaw version or commit**

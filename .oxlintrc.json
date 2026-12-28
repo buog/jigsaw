@@ -14,5 +14,5 @@
     "jsx-a11y/no-noninteractive-tabindex": "off",
     "jsx-a11y/prefer-tag-over-role": "off"
   },
-  "ignorePatterns": ["dist", "src-tauri", "src/components/ui"]
+  "ignorePatterns": ["**/dist", "desktop/src-tauri", "desktop/src/components/ui", "marketing/public"]
 }

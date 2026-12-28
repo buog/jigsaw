@@ -1,0 +1,18 @@
+import { homedir } from "node:os";
+import path from "node:path";
+import { rootId } from "../../shared/board-id";
+
+const DATA = process.env.BOARD_DATA ?? path.join(homedir(), ".jigsaw");
+
+export const BOARDS_DIR = path.join(DATA, "boards");
+export const REPOS_DIR = path.join(DATA, "repos");
+export const FOLDERS_DIR = path.join(DATA, "folders");
+/** The conversations about a project, one file each. */
+export const chatsDir = (id: string) => path.join(DATA, "chats", rootId(id));
+export const boardFile = (id: string) => path.join(BOARDS_DIR, `${id}.json`);
+/** The downloaded copy of a GitHub repository. For the code of any project, use `codeRoot`. */
+export const repoDir = (id: string) => path.join(REPOS_DIR, rootId(id));
+/** Where a new copy waits until its board is drawn. No repository name can contain "~". */
+export const newRepoDir = (id: string) => `${repoDir(id)}~new`;
+/** Says where a folder on this computer is. */
+export const folderFile = (id: string) => path.join(FOLDERS_DIR, `${rootId(id)}.txt`);

@@ -1,6 +1,7 @@
 dist
-src-tauri/target
-src-tauri/gen
-src-tauri/binaries
-src/components/ui
+desktop/src-tauri/target
+desktop/src-tauri/gen
+desktop/src-tauri/binaries
+desktop/src/components/ui
 package-lock.json
+marketing/public/data
