@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod update;
+
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
@@ -62,8 +64,14 @@ async fn choose_folder(window: WebviewWindow) -> Option<String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Helper::default())
-        .invoke_handler(tauri::generate_handler![send, choose_folder])
+        .invoke_handler(tauri::generate_handler![
+            send,
+            choose_folder,
+            update::new_version,
+            update::install_update
+        ])
         .build(tauri::generate_context!())
         .expect("the app could not start")
         .run(|app, event| {

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "@/components/IconButton";
 import { DrawingMenu } from "../drawing/DrawingMenu";
+import { UpdateButton } from "../update/UpdateButton";
 import { Breadcrumb } from "./Breadcrumb";
 import type { Crumb } from "./path";
 import type { Navigation } from "./useNavigation";
@@ -44,6 +45,7 @@ export function TitleBar({ navigation, crumbs, showsDrawing, children }: Props) 
         arrows
       )}
       <div className="ml-auto flex min-w-0 items-center gap-0.5">
+        <UpdateButton />
         {!showsDrawing && <DrawingMenu boardId={navigation.place.id} />}
         {children}
       </div>

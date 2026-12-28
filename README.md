@@ -35,6 +35,8 @@ You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or 
 
 To open private repositories, you also need the [GitHub CLI](https://cli.github.com).
 
+When a new version is out, an Update Jigsaw button appears at the top right. It installs the version and opens Jigsaw again, and your boards stay.
+
 ### Build it yourself
 
 This needs:
@@ -67,6 +69,7 @@ open --env BOARD_MODEL=your-model-name -a "Jigsaw"
 ## Privacy and safety
 
 - Boards and downloaded repositories stay on your Mac, in `~/Library/Application Support/io.github.buog.jigsaw`.
+- Jigsaw asks getjigsaw.vercel.app whether a new version is out when it opens, and every few hours after that. It sends nothing about you or your code.
 - The code Claude reads is sent to the provider your Claude Code uses, as in any Claude Code session.
 - Claude can only read files inside the repository. Files that look like secrets, and files git ignores, stay unread.
 - A repository's own Claude settings, hooks, MCP servers and `CLAUDE.md` are not loaded.

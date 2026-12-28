@@ -12,7 +12,7 @@ npm run app      # run while developing
 npm run check    # types, lint, formatting and tests
 npm run helper   # build the helper again, after changing desktop/helper/ or desktop/shared/
 npm run package  # check everything and build Jigsaw.app
-npm run release  # the same, with a .dmg to download
+npm run release  # a signed version for the website, for maintainers (see desktop/scripts/release.sh)
 npm run site     # run the website while changing it
 ```
 
