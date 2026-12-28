@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Change } from "./changes";
 import type { Fact } from "./databases";
 import type { CardLine, Column, TableLink } from "./tables";
 
@@ -220,6 +221,8 @@ export type Board = Omit<BoardSpec, "parts" | "wires" | "flows"> & {
   sha: string;
   madeAt: string;
   dropped: number;
+  /** What was merged last on GitHub, newest first, and the parts it touched. */
+  changes?: Change[];
   /**
    * Set on a map of database tables: the main ones with their columns, or all of them by name. Those are read from
    * SQL, not drawn by Claude, and have no flows.

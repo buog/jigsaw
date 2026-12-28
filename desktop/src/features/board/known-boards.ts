@@ -4,10 +4,10 @@ import type { BoardStatus, OuterBoard } from "@shared/protocol";
 
 const known = new Map<string, Board>();
 
-/** The object already in use for a board, unless it has been drawn again since. */
+/** The object already in use for a board, unless it has been drawn again or checked against newer code since. */
 function reuse(id: string, board: Board): Board {
   const before = known.get(id);
-  if (before?.madeAt === board.madeAt) return before;
+  if (before?.madeAt === board.madeAt && before.sha === board.sha) return before;
   known.set(id, board);
   return board;
 }

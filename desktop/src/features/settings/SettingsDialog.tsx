@@ -32,6 +32,13 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
                 onChange={(answerWith) => change({ answerWith })}
               />
             </Row>
+            <Row title="Follow GitHub" note="Updates a board when something is merged. Uses some Claude.">
+              <Switch
+                label="Follow GitHub"
+                on={settings.followGitHub}
+                onChange={(followGitHub) => change({ followGitHub })}
+              />
+            </Row>
             <Row
               title="Draw ahead"
               note="Draws the insides of parts before you open them. Uses up your plan or credit faster."

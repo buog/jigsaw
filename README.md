@@ -28,7 +28,7 @@ These pictures show Jigsaw, drawn by Jigsaw.
 
 ## Get started
 
-You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). If you do not have it yet, the app helps you install it and sign in.
+You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). On first launch you choose between the two, and the app installs Claude Code if you do not have it yet.
 
 1. [Download Jigsaw](https://github.com/buog/jigsaw/releases/latest/download/Jigsaw.dmg) and drag it to Applications.
 2. Open it. macOS says it can't check the app, because it isn't registered with Apple yet. Open System Settings, then Privacy & Security, and choose Open Anyway.
@@ -54,6 +54,8 @@ open "desktop/src-tauri/target/release/bundle/macos/Jigsaw.app"
 ## What it uses
 
 Jigsaw runs the Claude Code on your Mac, with the account you are signed in to there. To pay per use instead, choose "API key" in Settings (⌘,) and paste an Anthropic API key. It is kept in your Mac's Keychain. Claude Code has to be installed either way.
+
+**Boards follow GitHub.** While a project is open, Jigsaw looks for new commits every minute. It lists what was merged since you last looked, marks the parts that changed, and has Claude update the board from those changes. If only docs, tests or images changed, it does not use Claude. Turn off "Follow GitHub" in Settings to stop that. Folders on your Mac are not followed; use Redraw for those.
 
 **Every drawing uses your Claude usage.** A repository takes a few minutes. While you look at a board, the insides of its parts are drawn in the background, two at a time, and that counts too. Turn off "Draw ahead" in Settings to stop that.
 

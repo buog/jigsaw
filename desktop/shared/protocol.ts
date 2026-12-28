@@ -1,4 +1,5 @@
 import type { Board, Job } from "./board";
+import type { News } from "./changes";
 import type { Chat, ChatSummary, Turn } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
@@ -17,6 +18,11 @@ export type Commands = {
   cancel: { input: { board: string }; output: null };
   /** The board on screen. Its insides are drawn in the background, or no longer if `on` is false. */
   ahead: { input: { board: string; on: boolean }; output: null };
+  /**
+   * What was merged lately. If `look` is true, first looks for newer code on GitHub and starts an update if there is
+   * any. Null for a folder on this computer.
+   */
+  follow: { input: { board: string; look: boolean }; output: News | null };
   progress: { input: { board: string }; output: Progress };
   status: { input: { board: string }; output: BoardStatus };
   /** The text of one file. */

@@ -20,6 +20,8 @@ const Settings = z.object({
   answerWith: z.string().min(1),
   /** Whether the insides of the board on screen are drawn in the background. */
   drawAhead: z.boolean(),
+  /** Whether the project on screen is kept up to date with GitHub. */
+  followGitHub: z.boolean(),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -28,6 +30,7 @@ export const defaults = (model = DEFAULT_MODEL): Settings => ({
   drawWith: model,
   answerWith: model,
   drawAhead: true,
+  followGitHub: true,
 });
 
 /** What can be used of saved or sent settings. A wrong value is left out, so one mistake does not lose the rest. */

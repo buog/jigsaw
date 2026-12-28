@@ -28,6 +28,11 @@ export async function drawAhead(id: string) {
   next();
 }
 
+/** Picks up what an update kept from being drawn. */
+export function carryOnAhead(root: string) {
+  if (onScreen && rootId(onScreen) === root) void drawAhead(onScreen);
+}
+
 export function stopAhead() {
   onScreen = "";
   waiting = [];

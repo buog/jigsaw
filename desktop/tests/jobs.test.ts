@@ -48,7 +48,7 @@ it("replaces the code only once there is a new board to go with it", async () =>
   startJob(id);
   await vi.waitFor(() => expect(getJob(id)).toBeUndefined());
   expect(await code()).toBe("new");
-  expect(await loadBoard(id)).toEqual(redrawn);
+  expect(await loadBoard(id)).toEqual({ ...redrawn, changes: [] });
   expect(await loadBoard(`${id}~api`)).toBeNull();
   expect(existsSync(leftover)).toBe(false);
 });

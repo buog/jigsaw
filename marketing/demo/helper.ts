@@ -44,6 +44,7 @@ const answers: Answers = {
   },
   progress: async () => ({ drawn: true }),
   ahead: async () => null,
+  follow: async () => null,
   stop: async () => null,
   tables: async () => null,
   chats: async () => [],

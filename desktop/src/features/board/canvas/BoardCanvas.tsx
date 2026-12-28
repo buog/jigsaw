@@ -37,6 +37,8 @@ type Props = {
   /** Parts whose insides are already drawn. */
   drawnInside: string[];
   drawingInside: string[];
+  /** Parts whose code changed since the last visit. */
+  changed: string[];
   canOpen(part: Part): boolean;
   onSelect(partId: string): void;
   onOpen(partId: string): void;
@@ -148,6 +150,7 @@ export function BoardCanvas(props: Props) {
               faded={focus !== null && !focus.has(part.id)}
               drawnInside={drawnInside.includes(part.id)}
               drawingInside={drawingInside.includes(part.id)}
+              changed={props.changed.includes(part.id)}
               status={status.filter((line) => line.part === part.id)}
               onSelect={() => onSelect(part.id)}
               onOpen={() => onOpen(part.id)}

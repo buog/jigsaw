@@ -12,8 +12,10 @@ import {
   forgetJobs,
   getJob,
   isBeingRead,
+  isUpdating,
   startJob,
 } from "./drawing/jobs";
+import { followGitHub } from "./drawing/update";
 import {
   deleteBoards,
   drawnInside,
@@ -25,7 +27,7 @@ import {
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
-import { newRepoDir, repoDir } from "./storage/paths";
+import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
 import { readInside, resolveInside } from "./storage/repository";
 import { loadSettings, saveSettings } from "./storage/settings";
@@ -66,7 +68,9 @@ export const handlers: Handlers = {
     await Promise.all([deleteBoards(id), deleteChats(id)]);
     // Only ever the copy this app downloaded, never a person's own folder.
     if (isFolder(id)) await forgetFolder(id);
-    else for (const dir of [repoDir(id), newRepoDir(id)]) await rm(dir, { recursive: true, force: true });
+    else
+      for (const dir of [repoDir(id), newRepoDir(id), updateRepoDir(id)])
+        await rm(dir, { recursive: true, force: true });
     return null;
   },
 
@@ -91,6 +95,14 @@ export const handlers: Handlers = {
     if (on) await drawAhead(board);
     else stopAhead();
     return null;
+  },
+
+  async follow({ board, look }) {
+    const root = rootId(board);
+    if (isFolder(root)) return null;
+    if (look) await followGitHub(board);
+    const now = await loadBoard(root);
+    return now && { sha: now.sha, changes: now.changes ?? [], updating: isUpdating(root) };
   },
 
   async progress({ board }) {

@@ -15,5 +15,7 @@ export const boardFile = (id: string) => path.join(BOARDS_DIR, `${id}.json`);
 export const repoDir = (id: string) => path.join(REPOS_DIR, rootId(id));
 /** Where a new copy waits until its board is drawn. No repository name can contain "~". */
 export const newRepoDir = (id: string) => `${repoDir(id)}~new`;
+/** The same for an update, which a redraw may replace at any time. */
+export const updateRepoDir = (id: string) => `${repoDir(id)}~update`;
 /** Says where a folder on this computer is. */
 export const folderFile = (id: string) => path.join(FOLDERS_DIR, `${rootId(id)}.txt`);

@@ -92,6 +92,13 @@ export async function drawnInside(id: string) {
   return [...new Set([...drawn, ...parts.filter((_, i) => mapped[i])])];
 }
 
+/** The saved boards inside this one, as they were drawn, outer ones first. */
+export async function boardsInside(id: string) {
+  const below = (await savedIds()).filter((other) => other.startsWith(`${id}~`)).sort();
+  const all = await Promise.all(below.map(async (other) => ({ id: other, board: await savedBoard(other) })));
+  return all.flatMap(({ board, ...inside }) => (board ? { ...inside, board } : []));
+}
+
 /** Deletes every board inside this one. */
 export async function forgetInside(id: string) {
   const below = (await savedIds()).filter((other) => other.startsWith(`${id}~`));

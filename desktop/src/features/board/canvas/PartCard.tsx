@@ -21,6 +21,8 @@ type Props = {
   /** Whether that inside is ready. Otherwise looking at it has it drawn first. */
   drawnInside: boolean;
   drawingInside: boolean;
+  /** Whether its code changed since the last visit. */
+  changed: boolean;
   status: StatusLine[];
   onSelect(): void;
   onOpen(): void;
@@ -41,6 +43,7 @@ export function PartCard({
   faded,
   drawnInside,
   drawingInside,
+  changed,
   status,
   onSelect,
   onOpen,
@@ -63,6 +66,11 @@ export function PartCard({
       >
         <CardLabel part={part} faded={faded} />
       </button>
+      {changed && (
+        <span className="pointer-events-none absolute -top-2 left-3 rounded-sm border bg-card px-1.5 text-[10px] leading-4 text-muted-foreground">
+          Changed
+        </span>
+      )}
       {opens && (
         <IconButton
           icon={drawingInside ? SpinnerOrStop : Search}

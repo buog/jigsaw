@@ -64,7 +64,9 @@ export function RunsOn({ now }: { now: Settings["runOn"] }) {
         ) : (
           <KeyField
             saving={key.saving}
-            onSave={(text) => void key.save(text).then((saved) => saved && change({ runOn: "key" }))}
+            onSave={(text) =>
+              void key.save(text).then((saved) => (saved ? change({ runOn: "key" }) : undefined))
+            }
           />
         )}
       </div>

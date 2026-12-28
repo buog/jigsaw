@@ -14,6 +14,7 @@ import { BoardDetails } from "./BoardDetails";
 import { FlowsTab } from "./FlowsTab";
 import { PartDetails } from "./PartDetails";
 import { MapDetails, TableDetails } from "./tables";
+import type { ProjectNews } from "../news/useNews";
 import type { BoardControls } from "./useBoardControls";
 
 export type PanelTab = "details" | "flows" | "chat";
@@ -28,6 +29,7 @@ type Props = {
   drawingInside: string[];
   controls: BoardControls;
   panel: PanelState;
+  news: ProjectNews;
   onOpen(partId: string): void;
   onStop(partId: string): void;
   onOpenTable(partId: string, tableId: string): void;
@@ -127,7 +129,13 @@ export function SidePanel(props: Props) {
       ) : board.map ? (
         <MapDetails board={board} onSelect={controls.select} onOpenAll={() => onOpenAllTables()} />
       ) : (
-        <BoardDetails board={board} around={outer[0]} />
+        <BoardDetails
+          board={board}
+          around={outer[0]}
+          // Changes are about the whole project.
+          news={outer.length ? undefined : props.news}
+          onHighlight={controls.highlight}
+        />
       )}
     </aside>
   );

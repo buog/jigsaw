@@ -1,7 +1,14 @@
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { BoardSpec, type Board, type Part, type Stage } from "../../shared/board";
-import { DRAW_INSIDE, DRAW_REPOSITORY, insideRequest, previousDrawing } from "../claude/prompts";
+import {
+  DRAW_INSIDE,
+  DRAW_REPOSITORY,
+  insideRequest,
+  previousDrawing,
+  updateRequest,
+} from "../claude/prompts";
 import { failureOf, filesReadIn, readOnlySession } from "../claude/session";
+import type { Changed } from "../storage/commits";
 import { loadSettings } from "../storage/settings";
 import { unlistedTables, type UnlistedTable } from "../storage/table-uses";
 import { agentsWithoutEffort, brokenRules } from "./rules";
@@ -20,13 +27,24 @@ type Subject = {
   inside?: { outer: Board; part: Part };
   /** The last drawing of the same thing. */
   previous?: Board | null;
+  /** What changed in the code since then. Without it, all of the code is read again. */
+  changed?: Changed;
   /** Stops the drawing, which then fails. */
   signal: AbortSignal;
   report(stage: Stage, filesRead: number): void;
 };
 
 /** Has Claude study the code and submit a board, sending back every claim the code does not support. */
-export async function draw({ root, repo, sha, inside, previous, signal, report }: Subject): Promise<Board> {
+export async function draw({
+  root,
+  repo,
+  sha,
+  inside,
+  previous,
+  changed,
+  signal,
+  report,
+}: Subject): Promise<Board> {
   signal.throwIfAborted();
   const abort = new AbortController();
   const cancel = () => abort.abort();
@@ -78,22 +96,40 @@ export async function draw({ root, repo, sha, inside, previous, signal, report }
     },
   );
 
-  const request = inside
-    ? insideRequest(repo, inside.outer, inside.part)
-    : `Study ${repo} and submit its board.`;
+  /** For an update that turns out to change nothing on the board. */
+  let unchanged: Board | null = null;
+  const stillRight = tool(
+    "still_right",
+    "Say that nothing on the board has to change. Returns any quotes that are no longer in the code.",
+    {},
+    async () => {
+      const { board, problems } = await verify(root, previous!);
+      if (problems.length)
+        return { content: [{ type: "text", text: `Not so:\n- ${problems.join("\n- ")}` }], isError: true };
+      unchanged = { ...previous!, ...board };
+      result.accepted = true;
+      return { content: [{ type: "text", text: "Accepted. You are finished." }] };
+    },
+  );
+  const updating = previous && changed;
+  const request = updating
+    ? updateRequest(repo, previous, changed, (await verify(root, previous)).problems)
+    : inside
+      ? insideRequest(repo, inside.outer, inside.part)
+      : `Study ${repo} and submit its board.`;
   try {
     const { drawWith } = await loadSettings();
     const messages = query({
-      prompt: request + (previous ? previousDrawing(previous) : ""),
+      prompt: request + (previous && !updating ? previousDrawing(previous) : ""),
       options: {
         ...(await readOnlySession({
           root,
           model: drawWith,
           system: inside ? DRAW_INSIDE : DRAW_REPOSITORY,
-          tools: [submit],
+          tools: updating ? [submit, stillRight] : [submit],
           abort,
         })),
-        effort: inside ? "low" : "medium",
+        effort: inside || updating ? "low" : "medium",
         maxTurns: 150,
         persistSession: false,
       },
@@ -115,6 +151,7 @@ export async function draw({ root, repo, sha, inside, previous, signal, report }
   }
   signal.throwIfAborted();
 
+  if (unchanged) return unchanged;
   if (!result.best) throw new Error("Claude could not back up a board with the code.");
   const { board, problems } = result.best;
   return { ...board, repo, sha, madeAt: new Date().toISOString(), dropped: problems.length };

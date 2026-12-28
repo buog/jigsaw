@@ -6,7 +6,8 @@ type SettingsState = {
   settings?: Settings;
   /** Why the last change was not kept. */
   problem: string;
-  change(change: Partial<Settings>): void;
+  /** Done once it is saved. */
+  change(change: Partial<Settings>): Promise<void>;
   /** Shows the settings. */
   open(): void;
 };

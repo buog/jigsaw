@@ -14,6 +14,8 @@ import { placeInside } from "../navigation/history";
 import type { Crumb } from "../navigation/path";
 import { useSettings } from "../settings/useSettings";
 import { TitleBar } from "../navigation/TitleBar";
+import { NewsButton } from "../news/NewsButton";
+import type { ProjectNews } from "../news/useNews";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
 import { findPart, opens } from "./model";
@@ -32,12 +34,14 @@ type Props = {
   navigation: Navigation;
   onScreen(now: OnScreen | null): void;
   panel: PanelState;
+  news: ProjectNews;
+  resume?: string;
 };
 
 /** A board with everything around it: its flows and what is on screen explained on the right. */
 export function BoardView(props: Props) {
-  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel } = props;
-  const [arrival] = useState(navigation.place.target);
+  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel, news } = props;
+  const [arrival] = useState(props.resume ?? navigation.place.target);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
   const drawings = useDrawings();
@@ -77,6 +81,14 @@ export function BoardView(props: Props) {
     else leave(1);
   }
 
+  /** Goes to the whole project, where what is new is listed. */
+  function showNews() {
+    panel.onTab("details");
+    news.markTold();
+    if (outside.length) navigation.goToLevel(1);
+    else controls.showBoard();
+  }
+
   const outside = path.slice(0, -1);
   const here = path[path.length - 1];
   const { step } = state;
@@ -108,6 +120,7 @@ export function BoardView(props: Props) {
             highlighted={state.highlighted}
             drawnInside={drawnInside}
             drawingInside={drawingInside}
+            changed={outside.length ? [] : news.fresh.flatMap((change) => change.parts)}
             canOpen={(part) => opens(id, part, drawnInside)}
             onSelect={(part) => {
               panel.onTab("details");
@@ -125,6 +138,7 @@ export function BoardView(props: Props) {
           navigation={navigation}
           crumbs={[...outside, { ...here, onSelect: controls.showBoard }, ...controls.path]}
         >
+          <NewsButton news={news} onShow={showNews} />
           <ActionMenu
             icon={MoreHorizontal}
             label="More"
@@ -155,6 +169,7 @@ export function BoardView(props: Props) {
         drawingInside={drawingInside}
         controls={controls}
         panel={panel}
+        news={news}
         onOpen={open}
         onStop={stop}
         onOpenTable={openTable}

@@ -9,14 +9,14 @@ const CLONE_TIMEOUT_MS = 180_000;
 const MAX_FILE_CHARS = 2_000_000;
 
 /**
- * Downloads the latest commit into `dir`, replacing what is there, and returns its hash.
+ * Downloads the latest commit, with a few before it, into `dir`, replacing what is there, and returns its hash.
  * Symlinks become plain files, so a repository cannot point outside itself.
  */
 export async function clone(repo: string, dir: string) {
   await mkdir(REPOS_DIR, { recursive: true });
   await rm(dir, { recursive: true, force: true });
 
-  const flags = ["--depth", "1", "-c", "core.symlinks=false"];
+  const flags = ["--depth", "20", "-c", "core.symlinks=false"];
   const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_LFS_SKIP_SMUDGE: "1" };
   const options = { env, timeout: CLONE_TIMEOUT_MS };
   try {

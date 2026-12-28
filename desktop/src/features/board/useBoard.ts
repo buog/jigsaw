@@ -13,7 +13,11 @@ const NO_PARTS: string[] = [];
 const NO_OUTER: OuterBoard[] = [];
 
 /** Loads a board, drawing it first if it has never been drawn, and follows the drawing until it is done. */
-export function useBoard(id: string) {
+export function useBoard(
+  id: string,
+  /** Whether the project is catching up with GitHub, which can change this board at any time. */
+  updating: boolean,
+) {
   const [status, setStatus] = useState<BoardStatus | null>(null);
   const [error, setError] = useState("");
   const { revision } = useDrawings();
@@ -42,11 +46,11 @@ export function useBoard(id: string) {
     void draw();
   }, [draw]);
 
-  // A drawing that starts or finishes can change this board, or which of its insides are drawn.
+  // An update or a drawing that starts or finishes can change this board, or which of its insides are drawn.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- only sets state after the helper replies
     void refresh();
-  }, [revision, refresh]);
+  }, [revision, updating, refresh]);
 
   // Redrawing a repository removes what was drawn inside it, which may be what is on screen.
   const hadBoard = useRef(false);
@@ -60,7 +64,7 @@ export function useBoard(id: string) {
 
   const working = status?.job?.state === "working";
   const busy = working || !!status?.drawingInside?.length;
-  const wait = busy ? POLL_MS : status?.drawingAhead ? AHEAD_POLL_MS : null;
+  const wait = busy ? POLL_MS : status?.drawingAhead || updating ? AHEAD_POLL_MS : null;
   useEffect(() => {
     if (!wait) return;
     const timer = setInterval(() => void refresh(), wait);
