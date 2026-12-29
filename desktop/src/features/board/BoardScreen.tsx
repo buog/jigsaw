@@ -5,7 +5,6 @@ import type { Navigation } from "../navigation/useNavigation";
 import { BoardView } from "./BoardView";
 import { DrawingFailed, DrawingInProgress } from "../drawing/DrawingPage";
 import { useDrawings } from "../drawing/useDrawings";
-import { HOME } from "../navigation/history";
 import type { ProjectNews } from "../news/useNews";
 import type { PanelState } from "./SidePanel";
 import { useBoard } from "./useBoard";
@@ -28,14 +27,6 @@ export function BoardScreen({ id, navigation, onScreen, panel, news, resume }: P
   const { names } = navigation.place;
   const name = names[names.length - 1];
   const path = pathTo(names, (level) => navigation.goToLevel(level));
-
-  function stop() {
-    // Leave first, since this page would have nothing to show.
-    if (names.length > 1) navigation.goToLevel(names.length - 1);
-    else if (navigation.canGoBack) navigation.goBack();
-    else navigation.goTo(HOME);
-    void drawings.stop(id);
-  }
 
   if (board)
     return (
@@ -60,7 +51,7 @@ export function BoardScreen({ id, navigation, onScreen, panel, news, resume }: P
       {error ? (
         <DrawingFailed name={name} reason={error} onRetry={() => void drawings.redraw({ id, names })} />
       ) : (
-        job && <DrawingInProgress boardId={id} name={name} job={job} onStop={stop} />
+        job && <DrawingInProgress boardId={id} name={name} job={job} />
       )}
     </div>
   );

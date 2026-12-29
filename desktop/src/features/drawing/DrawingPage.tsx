@@ -2,13 +2,17 @@ import type { ReactNode } from "react";
 import type { Job } from "@shared/board";
 import { Button } from "@/components/ui/button";
 import { DrawingProgress } from "./DrawingProgress";
+import { PuzzlePieces } from "./PuzzlePieces";
 
-type Props = { boardId: string; name: string; job: Job; onStop(): void };
+type Props = { boardId: string; name: string; job: Job };
 
 /** Fills the window when there is no board to show yet: a new project, or an inside that a redraw has removed. */
-export function DrawingInProgress({ boardId, name, job, onStop }: Props) {
+export function DrawingInProgress({ boardId, name, job }: Props) {
   return (
     <Centered>
+      <div className="flex justify-center pb-14">
+        <PuzzlePieces />
+      </div>
       <p className="font-medium">Drawing {name}</p>
       <DrawingProgress
         boardId={boardId}
@@ -16,9 +20,6 @@ export function DrawingInProgress({ boardId, name, job, onStop }: Props) {
         filesRead={job.filesRead}
         startedAt={job.startedAt}
       />
-      <Button size="sm" variant="ghost" onClick={onStop}>
-        Stop
-      </Button>
     </Centered>
   );
 }

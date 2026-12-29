@@ -48,8 +48,8 @@ export type Setup = {
   installed: boolean;
   /** Or has an API key, if it runs on that. */
   signedIn: boolean;
-  /** Only while Claude Code is being installed: how much of it has arrived, from 0 to 1. Null if that is not known. */
-  arrived?: number | null;
+  /** Whether Claude Code is being installed right now. */
+  installing?: boolean;
 };
 
 /** The Claude account that drawings and answers run on. */

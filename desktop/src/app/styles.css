@@ -28,6 +28,7 @@
   --signal: #ee7518;
   --good: #1a7f4e;
   --bad: #c21f3a;
+  --ink-piece: #1b1b1f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -54,6 +55,8 @@
     --signal: #ff9648;
     --good: #4cc38a;
     --bad: #ff6f85;
+    /* The black piece of the icon would not show on a dark window. */
+    --ink-piece: #f1e8d8;
   }
 }
 @theme inline {
@@ -118,15 +121,25 @@
   }
 }
 
-/* A short line sliding along a track, for work with no known end. */
+/* A piece of the icon comes in, clicks into place, stays a while and leaves again. */
 @theme {
-  --animate-slide: slide 1.8s ease-in-out infinite;
-  @keyframes slide {
-    from {
-      transform: translateX(-100%);
+  --animate-piece: piece 4.8s infinite backwards;
+  @keyframes piece {
+    0% {
+      opacity: 0;
+      transform: translate(var(--from)) rotate(var(--turn));
+      animation-timing-function: cubic-bezier(0.3, 1.35, 0.5, 1);
     }
-    to {
-      transform: translateX(300%);
+    16%,
+    72% {
+      opacity: 1;
+      transform: none;
+      animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+    }
+    84%,
+    100% {
+      opacity: 0;
+      transform: translate(var(--from)) rotate(var(--turn));
     }
   }
 }
