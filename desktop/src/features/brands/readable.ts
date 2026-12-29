@@ -1,7 +1,7 @@
 /** The cards logos are on, in light and dark. The same as `--card` in styles.css. */
 const CARDS = { light: "FFFFFF", dark: "1C1C1C" };
-/** A logo is a shape, not text, so it needs less contrast than words do. */
-const MIN_CONTRAST = 2;
+/** A logo is a shape, not text, so it needs less contrast than words do. Low enough for React's light blue on white. */
+const MIN_CONTRAST = 1.5;
 
 /** How bright a colour looks, from 0 to 1, as WCAG measures it. */
 function brightness(hex: string) {

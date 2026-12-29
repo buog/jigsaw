@@ -51,6 +51,9 @@ it("does not take plain words for products", () => {
 });
 it("uses a logo's own colour only where it can be seen", () => {
   expect(readable("D97757", "dark")).toBe("#D97757");
+  // React's light blue was drawn black on white.
+  expect(readable("61DAFB", "light")).toBe("#61DAFB");
+  expect(readable("61DAFB", "dark")).toBe("#61DAFB");
   expect(readable("181717", "dark")).toBe("var(--foreground)");
   expect(readable("181717", "light")).toBe("#181717");
   expect(readable("FFE01B", "light")).toBe("var(--foreground)");
