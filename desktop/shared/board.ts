@@ -58,6 +58,11 @@ export const BoardSpec = z.object({
       z.object({
         id,
         label: z.string().max(28),
+        what: z
+          .string()
+          .describe(
+            "What this group is about: what its parts do together and why they belong together, in one or two short sentences, 25 words at most. Never a list of its parts",
+          ),
       }),
     )
     .describe("Two to five places where parts live, such as 'Your laptop' or 'Server'"),
@@ -193,10 +198,13 @@ export type PartKind = (typeof KINDS)[number];
 
 /** A quote that was found in the code, and where. */
 export type Found = { file: string; quote: string; line: number };
+type G = BoardSpec["groups"][number];
 type P = BoardSpec["parts"][number];
 type W = BoardSpec["wires"][number];
 type F = BoardSpec["flows"][number];
 type S = F["steps"][number];
+/** `what` is missing on table maps, and on boards drawn when groups were only labels. */
+export type Group = Omit<G, "what"> & { what?: string };
 export type Row = Omit<z.infer<typeof Row>, "proof"> & { proof?: Found };
 export type Part = Omit<P, "proof" | "rows" | "how" | "about" | "basics"> & {
   basics?: (Fact & { proof: Found })[];
@@ -215,7 +223,8 @@ export type Part = Omit<P, "proof" | "rows" | "how" | "about" | "basics"> & {
 export type Wire = Omit<W, "proof"> & { proof: Found };
 export type Step = Omit<S, "proof"> & { proof: Found };
 export type Flow = Omit<F, "steps"> & { steps: Step[] };
-export type Board = Omit<BoardSpec, "parts" | "wires" | "flows"> & {
+export type Board = Omit<BoardSpec, "groups" | "parts" | "wires" | "flows"> & {
+  groups: Group[];
   parts: Part[];
   wires: Wire[];
   flows: Flow[];

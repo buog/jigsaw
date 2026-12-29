@@ -56,6 +56,22 @@ it("leaves everything for the whole board", () => {
   const deep = run({ type: "chooseFlow", flow: 0 }, { type: "select", part: "db" });
   expect(boardReducer(deep, { type: "showBoard" })).toEqual(INITIAL_STATE);
 });
+it("lights up a group until something else is looked at", () => {
+  const group: BoardAction = { type: "selectGroup", group: "back", parts: ["api", "jobs"] };
+  expect(run({ type: "select", part: "db" }, group)).toMatchObject({
+    group: "back",
+    selected: null,
+    highlighted: ["api", "jobs"],
+  });
+  for (const next of [
+    { type: "select", part: "api" },
+    { type: "highlight", parts: ["api"] },
+    { type: "compare", change: "abc", parts: ["api"] },
+    { type: "chooseFlow", flow: 0 },
+    { type: "clearSelection" },
+  ] satisfies BoardAction[])
+    expect(run(group, next).group, next.type).toBeNull();
+});
 it("keeps the open part while an answer points at others", () => {
   const pointed = run({ type: "select", part: "api" }, { type: "highlight", parts: ["db"] });
   expect(pointed).toMatchObject({ selected: "api", highlighted: ["db"] });

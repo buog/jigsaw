@@ -1,4 +1,15 @@
-import type { Board, BoardSpec, Flow, FlowSpec, Found, Part, Row, Step, Wire } from "../../shared/board";
+import type {
+  Board,
+  BoardSpec,
+  Flow,
+  FlowSpec,
+  Found,
+  Group,
+  Part,
+  Row,
+  Step,
+  Wire,
+} from "../../shared/board";
 import { readInside } from "../storage/repository";
 
 type Quote = { file: string; quote: string };
@@ -7,7 +18,10 @@ type Report = (where: string, problem: string) => void;
 const MIN_QUOTE_CHARS = 6;
 
 /** Keeps what the code backs up. `problems` says what was wrong with the rest. */
-export async function verify(root: string, spec: BoardSpec) {
+export async function verify<Spec extends Omit<BoardSpec, "groups"> & { groups: Group[] }>(
+  root: string,
+  spec: Spec,
+) {
   const problems: string[] = [];
   const report: Report = (where, problem) => void problems.push(`${where}: ${problem}`);
   const quotes = new QuoteFinder(root);
@@ -20,7 +34,11 @@ export async function verify(root: string, spec: BoardSpec) {
   return { board: { ...spec, groups, parts, wires, flows }, problems };
 }
 
-async function verifyParts(spec: BoardSpec, quotes: QuoteFinder, report: Report) {
+async function verifyParts(
+  spec: Pick<BoardSpec, "parts"> & { groups: Group[] },
+  quotes: QuoteFinder,
+  report: Report,
+) {
   const groups = new Set(spec.groups.map((g) => g.id));
   const parts = new Map<string, Part>();
   for (const part of spec.parts) {
@@ -86,7 +104,12 @@ export function verifyRows(
   );
 }
 
-async function verifyWires(spec: BoardSpec, parts: Part[], quotes: QuoteFinder, report: Report) {
+async function verifyWires(
+  spec: Pick<BoardSpec, "wires">,
+  parts: Part[],
+  quotes: QuoteFinder,
+  report: Report,
+) {
   const known = new Set(parts.map((p) => p.id));
   const wires = new Map<string, Wire>();
   for (const wire of spec.wires) {

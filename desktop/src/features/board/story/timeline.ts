@@ -22,8 +22,8 @@ export type Beat = {
   lines: StatusLine[];
 };
 
-/** The camera and the eyes find their place before reading starts. */
-const SETTLE = 0.6;
+/** Just enough for the camera to be on its way before something moves. */
+const SETTLE = 0.3;
 const WORDS_PER_SECOND = 4;
 const BETWEEN_MOVES = 0.5;
 const TRAVEL_SPEED = 320;
@@ -34,14 +34,18 @@ const readingTime = (text: string) => text.trim().split(/\s+/).length / WORDS_PE
 
 type Scene = { wires: Wire[]; paths: Record<string, WirePath> };
 
-/** Turns a story into times: each step waits until its words can be read, and only then do its moves run, one after another. */
+/**
+ * Turns a story into times. The moves of a step start right away, one after another, so that a click is answered at
+ * once. The step then stays until its words can be read too.
+ */
 export function buildTimeline(flow: Flow, { wires, paths }: Scene): Beat[] {
   const wireById = new Map(wires.map((w) => [w.id, w]));
   let clock = 0;
   return flow.steps.map((step) => {
     const start = clock;
-    const read = start + SETTLE + readingTime(`${step.title} ${step.text}`);
-    let at = read;
+    const first = start + SETTLE;
+    const read = first + readingTime(`${step.title} ${step.text}`);
+    let at = first;
     const moves = step.moves.flatMap((move): Move[] => {
       const wire = wireById.get(move.wire);
       const path = paths[move.wire];
@@ -67,10 +71,10 @@ export function buildTimeline(flow: Flow, { wires, paths }: Scene): Beat[] {
         part: line.part,
         text: line.text,
         tone: line.tone ?? "normal",
-        at: cause ? cause.end + 0.1 : read + i * 0.25,
+        at: cause ? cause.end + 0.1 : first + i * 0.25,
       };
     });
-    clock = Math.max(read, ...moves.map((m) => m.end), ...lines.map((l) => l.at)) + LINGER;
+    clock = Math.max(read, ...[...moves.map((m) => m.end), ...lines.map((l) => l.at)].map((t) => t + LINGER));
     return {
       start,
       end: clock,

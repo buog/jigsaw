@@ -3,11 +3,8 @@ import { previousDrawing } from "../helper/claude/prompts";
 import { board } from "./fixtures";
 
 it("hands over the last drawing as it was submitted", () => {
-  // Boards drawn when groups were still explained.
-  const groups = board.groups.map((group) => ({ ...group, about: "A place." }));
   const text = previousDrawing({
     ...board,
-    groups,
     parts: board.parts.map((part) => ({ ...part, tech: "main.ts" })),
   });
   const spec = JSON.parse(text.slice(text.indexOf('{"name"')));

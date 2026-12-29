@@ -10,6 +10,8 @@ export const opens = (boardId: string, part: Part, drawnInside: string[]) =>
 
 export const findPart = (board: Board, id: string | null) => board.parts.find((p) => p.id === id) ?? null;
 
+export const findGroup = (board: Board, id: string | null) => board.groups.find((g) => g.id === id) ?? null;
+
 export const partsIn = (board: Board, groupId: string) => board.parts.filter((p) => p.group === groupId);
 
 /** The parts to keep in view for a part: it and its neighbours. */

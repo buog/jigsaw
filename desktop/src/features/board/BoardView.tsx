@@ -131,6 +131,7 @@ export function BoardView(props: Props) {
             playing={state.playing}
             roomBelow={told ? PLAYER_ROOM : 0}
             selected={state.selected}
+            group={state.group}
             highlighted={state.highlighted}
             drawnInside={drawnInside}
             drawingInside={drawingInside}
@@ -141,6 +142,10 @@ export function BoardView(props: Props) {
               if (state.change && touched.includes(part)) return comparison.read(part);
               panel.onTab("details");
               controls.togglePart(part);
+            }}
+            onSelectGroup={(group) => {
+              panel.onTab("details");
+              controls.toggleGroup(group);
             }}
             onClickAway={() => controls.focused && controls.goBack()}
             onOpen={open}

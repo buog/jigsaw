@@ -17,27 +17,27 @@ Write rules for any repository, never for the one the problem was found in. Then
 
 ## What drawings have got wrong before
 
-| Mistake                                                          | Prompt        | Checked        |
-| ---------------------------------------------------------------- | ------------- | -------------- |
-| Texts too long to read in the panel or while a step plays        | yes           | yes            |
-| The same thing explained twice                                   | yes           | no             |
-| A summary that reads like a tagline or is copied from the README | yes           | yes            |
-| A group with the same name as a part in it                       | yes           | yes            |
-| Text written for a group, which is only a label                  | not asked for | cannot be sent |
-| Too many parts inside a part                                     | yes           | yes            |
-| Database rows that are not the exact names of its tables         | yes           | yes            |
-| A store, app or agent without its basics, such as its framework  | yes           | yes            |
-| More than a name in what a part is built with                    | yes           | yes            |
-| Plain files listed as something the repository is built with     | yes           | set by code    |
-| An agent that does not say how hard its model thinks             | yes           | asked once     |
-| Tables the subject uses that are not listed                      | yes           | asked once     |
-| Tables listed that the subject does not use                      | yes           | no             |
-| Code names where a newcomer needs plain words                    | yes           | no             |
-| The inside of a part named after the repository                  | yes           | set by code    |
-| A before and after without the changed lines that prove it       | yes           | yes            |
-| A part called new when only its settings were                    | yes           | mostly         |
-| Changes listed commit by commit, in the words of the commit      | yes           | mostly         |
-| Another board each time the same code is drawn                   | yes           | no             |
+| Mistake                                                             | Prompt | Checked     |
+| ------------------------------------------------------------------- | ------ | ----------- |
+| Texts too long to read in the panel or while a step plays           | yes    | yes         |
+| The same thing explained twice                                      | yes    | no          |
+| A summary that reads like a tagline or is copied from the README    | yes    | yes         |
+| A group with the same name as a part in it                          | yes    | yes         |
+| A group that does not say what it is about, or only lists its parts | yes    | yes         |
+| Too many parts inside a part                                        | yes    | yes         |
+| Database rows that are not the exact names of its tables            | yes    | yes         |
+| A store, app or agent without its basics, such as its framework     | yes    | yes         |
+| More than a name in what a part is built with                       | yes    | yes         |
+| Plain files listed as something the repository is built with        | yes    | set by code |
+| An agent that does not say how hard its model thinks                | yes    | asked once  |
+| Tables the subject uses that are not listed                         | yes    | asked once  |
+| Tables listed that the subject does not use                         | yes    | no          |
+| Code names where a newcomer needs plain words                       | yes    | no          |
+| The inside of a part named after the repository                     | yes    | set by code |
+| A before and after without the changed lines that prove it          | yes    | yes         |
+| A part called new when only its settings were                       | yes    | mostly      |
+| Changes listed commit by commit, in the words of the commit         | yes    | mostly      |
+| Another board each time the same code is drawn                      | yes    | no          |
 
 Add a row when a new kind of mistake is fixed.
 

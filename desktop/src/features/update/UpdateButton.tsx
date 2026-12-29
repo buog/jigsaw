@@ -7,22 +7,28 @@ import { useUpdate } from "./useUpdate";
 
 /** Only there when a newer Jigsaw is out. One click installs it and opens Jigsaw again. */
 export function UpdateButton() {
-  const { version, installing, install } = useUpdate();
+  const { version, installing, downloaded, install } = useUpdate();
   const { all } = useDrawings();
   const [confirming, setConfirming] = useState(false);
   if (!version) return null;
+  const hint = !installing
+    ? `Installs Jigsaw ${version} and opens it again`
+    : downloaded < 100
+      ? `Downloading Jigsaw ${version}`
+      : "Jigsaw opens again by itself. Your Mac may ask for your password first.";
   const drawing = all.some(({ state }) => state === "working");
   return (
     <>
       <Button
         size="xs"
-        className="mr-1 shrink-0"
-        title={`Installs Jigsaw ${version} and opens it again`}
-        disabled={installing}
-        onClick={() => (drawing ? setConfirming(true) : install())}
+        className="mr-1 shrink-0 tabular-nums"
+        title={hint}
+        // Not disabled, which would dim the percentage and hide the hint.
+        aria-disabled={installing}
+        onClick={() => !installing && (drawing ? setConfirming(true) : install())}
       >
         {installing && <LoaderCircle className="size-3.5 animate-spin" />}
-        {installing ? "Installing" : "Update Jigsaw"}
+        {!installing ? "Update Jigsaw" : downloaded < 100 ? `Downloading ${downloaded}%` : "Installing"}
       </Button>
       <ConfirmDialog
         open={confirming}

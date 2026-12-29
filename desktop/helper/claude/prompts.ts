@@ -12,7 +12,7 @@ What makes a good board:
 - Clicking a part shows "what", "how", its flows and its rows, all at once in a narrow panel, so keep every text short and never say the same thing twice. "what" is at most 25 words. "how" lists what happens in order: what it tries first, what it falls back to, what stops it and what the caller sees then, limits and retries. Say when a fallback does not apply. Real names and values from the code are welcome there when they make it concrete; explain them in plain words.
 - Two people who draw the same code should get the same board. Where there is a choice, take the one these rules name, and otherwise the plainest one, not the most original.
 - A part is one of these: a kind of person who uses it, a program that runs on its own, a store or queue, an outside service, or a main stage that the first flow passes through. Something that is none of these belongs inside another part. Name each one what the README and docs call it, if that is plain, or else after its job. The main database is "Database". AI models from other companies are one part, "AI models". People who use it are "Team member", "Customer" or "Developer", whichever fits. Do not make a separate part of a helper, a check or a variant of another part; mention it there.
-- Groups say where parts run or belong. They are only labels around the parts: nothing opens or explains them, so the label must be clear by itself. Someone should understand the system's shape from the groups alone. Use these, in this order, and leave out what does not exist: the people and the tools they work in; each program or machine that is set up on its own, called what the docs call it, with the main one called "<product> server" if it is a server; "Stored data" for databases, queues and files; "Outside services" for what others run and people do not work in. For a library or a small tool, use its main areas instead. Do not give a group the same name as a part in it.
+- Groups say where parts run or belong. Someone should understand the system's shape from the groups alone. Use these, in this order, and leave out what does not exist: the people and the tools they work in; each program or machine that is set up on its own, called what the docs call it, with the main one called "<product> server" if it is a server; "Stored data" for databases, queues and files; "Outside services" for what others run and people do not work in. For a library or a small tool, use its main areas instead. Do not give a group the same name as a part in it. Clicking a group shows its "what", above a list of its parts: say what these parts do together and why they belong together, such as where they run or who looks after them, in at most 25 plain words. Do not list the parts or repeat the label.
 - Rows show real contents found in the code: routes, queue names with their concurrency limits, commands, model names. Give each a short plain explanation with its proof, so someone who clicks the part learns the basics. Set rowsTitle to say what they are. Leave rows empty rather than padding them.
 - "basics" is a short list beside the text, one fact a line, for people who ask "what is it built with, and how is it set up?" Pick what someone who knows this kind of thing would ask first, most important first, usually 2 to 4 lines:
   - An AI agent: Framework (the agent framework or program it runs on, with its version), Model, Effort (how hard the model thinks), then what else decides how it behaves, such as Fallback model, Runs in or Time limit.
@@ -56,7 +56,7 @@ ${outer.wires
 /** A drawing to start from, so that drawing again changes only what has to change. */
 export const previousDrawing = (board: Board) => `
 
-THIS HAS BEEN DRAWN BEFORE. People know that drawing, shown below, so the new one must match it wherever the code still does. Read the code again and check it all. Keep the ids, names, groups, texts, flows and their order exactly as they are where they are right. Change only what the code no longer backs up, what is wrong or missing, and what breaks a rule above. Do not reword, rename, regroup or reorder what is right.
+THIS HAS BEEN DRAWN BEFORE. People know that drawing, shown below, so the new one must match it wherever the code still does. Read the code again and check it all. Keep the ids, names, groups, texts, flows and their order exactly as they are where they are right. Change only what the code no longer backs up, what is wrong or missing, and what breaks a rule above. Do not reword, rename, regroup or reorder what is right. A group without a "what" needs one.
 ${asSubmitted(board)}`;
 
 /** Bringing a drawing up to date after the code changed. Costs far less than reading everything again. */
@@ -67,7 +67,7 @@ export const updateRequest = (
   problems: string[],
 ) => `The code of ${repo} has changed since its board was drawn. Bring the board up to date.
 
-People know this board, so change only what the new code makes wrong or incomplete. Keep every other id, name, group, text, flow and quote, and their order, exactly as they are. Most changes are too small to show here: if nothing on the board has to change, call still_right and stop. Otherwise submit the whole board with submit_board. Add a part or a flow only for something a newcomer must know about, as the rules above say.
+People know this board, so change only what the new code makes wrong or incomplete. Keep every other id, name, group, text, flow and quote, and their order, exactly as they are. Most changes are too small to show here: if nothing on the board has to change, call still_right and stop. Otherwise submit the whole board with submit_board, with a "what" for any group that has none. Add a part or a flow only for something a newcomer must know about, as the rules above say.
 Start from the changes below. Read other files only where you need them to be sure.
 ${problems.length ? `\nThese no longer match the code:\n- ${problems.join("\n- ")}\n` : ""}
 CHANGED FILES
@@ -83,7 +83,15 @@ const MAX_FILES_NAMED = 200;
 /** As Claude submitted it, without what the app added. */
 const asSubmitted = ({ name, summary, groups, parts, wires, flows, questions }: Board) =>
   JSON.stringify(
-    { name, summary, groups: groups.map(({ id, label }) => ({ id, label })), parts, wires, flows, questions },
+    {
+      name,
+      summary,
+      groups: groups.map(({ id, label, what }) => ({ id, label, what })),
+      parts,
+      wires,
+      flows,
+      questions,
+    },
     (key, value) => (key === "tech" ? undefined : key === "proof" && value ? withoutLines(value) : value),
   );
 const withoutLines = (proof: Found | Found[]) => {
@@ -151,7 +159,7 @@ If the person wants something changed or fixed, you cannot edit files here. Writ
 export const describeBoard = (board: Board) => `THE BOARD
 ${board.summary}
 Groups:
-${board.groups.map((g) => `${g.id}: ${g.label}, holding ${board.parts.flatMap((p) => (p.group === g.id ? p.id : [])).join(", ")}`).join("\n")}
+${board.groups.map((g) => `${g.id}: ${g.label},${g.what ? ` ${g.what}` : ""} holding ${board.parts.flatMap((p) => (p.group === g.id ? p.id : [])).join(", ")}`).join("\n")}
 Parts:
 ${board.parts.map((p) => `${p.id}: ${p.name}, ${p.what}${p.columns ? ` Columns: ${p.columns.map((c) => c.name).join(", ")}` : ""}${p.proof[0] ? ` (${p.proof[0].file})` : ""}`).join("\n")}
 Wires:

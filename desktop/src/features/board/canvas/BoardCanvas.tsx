@@ -34,6 +34,8 @@ type Props = {
   /** Height covered by what floats at the bottom. */
   roomBelow: number;
   selected: string | null;
+  /** The group that is explained. */
+  group: string | null;
   highlighted: string[];
   /** Parts whose insides are already drawn. */
   drawnInside: string[];
@@ -44,6 +46,7 @@ type Props = {
   differences: Difference[];
   canOpen(part: Part): boolean;
   onSelect(partId: string): void;
+  onSelectGroup(groupId: string): void;
   onOpen(partId: string): void;
   /** Stops the drawing of the inside of a part. */
   onStop(partId: string): void;
@@ -129,7 +132,14 @@ export function BoardCanvas(props: Props) {
           ))
           .reverse()}
         {board.groups.map((g) => (
-          <GroupZone key={g.id} label={g.label} box={layout.groups[g.id]} />
+          <GroupZone
+            key={g.id}
+            label={g.label}
+            box={layout.groups[g.id]}
+            selected={g.id === props.group}
+            // Tables are sorted into groups by their names alone, so there is nothing to explain.
+            onSelect={board.map ? undefined : () => props.onSelectGroup(g.id)}
+          />
         ))}
         <WireLayer paths={paths} active={activeWires} faded={focus !== null} />
         {board.parts.map((part) =>

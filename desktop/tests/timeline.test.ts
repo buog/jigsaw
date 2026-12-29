@@ -16,12 +16,13 @@ it("runs beats one after another, with every move inside its beat", () => {
   expect(beatAt(timeline, timeline[0].end)).toBe(1);
   expect(beatAt(timeline, 1e9)).toBe(1);
 });
-it("leaves time to read a step before anything moves in it", () => {
+it("moves right away, and stays on a step until it can be read", () => {
   const wordy = { ...board.flows[0].steps[0], text: "word ".repeat(40) };
   const flow = { ...board.flows[0], steps: [wordy, board.flows[0].steps[1]] };
   const [long, short] = buildTimeline(flow, { wires: board.wires, paths });
-  expect(long.moves[0].start - long.start).toBeGreaterThan(10);
-  expect(short.moves[0].start - short.start).toBeLessThan(3);
+  for (const step of [long, short]) expect(step.moves[0].start - step.start).toBeLessThan(0.5);
+  expect(long.end - long.start).toBeGreaterThan(10);
+  expect(short.end - short.start).toBeLessThan(6);
 });
 it("shows a status line only after the move that caused it", () => {
   expect(timeline[0].lines[0].at).toBeGreaterThan(timeline[0].moves[0].end);

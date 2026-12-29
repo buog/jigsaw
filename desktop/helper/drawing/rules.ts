@@ -21,6 +21,7 @@ export async function brokenRules(root: string, spec: BoardSpec, inside: boolean
   return [
     ...tooLong(spec),
     ...sameNames(spec),
+    ...groupsThatListParts(spec),
     ...dashes(spec),
     ...tooManyRows(spec, inside),
     ...basicsMissing(spec),
@@ -30,7 +31,10 @@ export async function brokenRules(root: string, spec: BoardSpec, inside: boolean
   ];
 }
 
-const tooLong = ({ parts, flows }: BoardSpec) => [
+const tooLong = ({ groups, parts, flows }: BoardSpec) => [
+  ...groups
+    .filter(({ what }) => what.length > MAX_WHAT_CHARS)
+    .map(({ id }) => `group ${id}: "what" is longer than ${MAX_WHAT_CHARS} characters`),
   ...parts
     .filter((part) => part.what.length > MAX_WHAT_CHARS)
     .map((part) => `part ${part.id}: "what" is longer than ${MAX_WHAT_CHARS} characters`),
@@ -58,6 +62,17 @@ const sameNames = ({ groups, parts }: BoardSpec) =>
       parts.some((part) => part.group === id && part.name.toLowerCase() === label.toLowerCase()),
     )
     .map(({ id }) => `group ${id}: has the same name as a part in it; say where the part runs or belongs`);
+
+/** The panel lists the parts right below the text. */
+const groupsThatListParts = ({ groups, parts }: BoardSpec) =>
+  groups
+    .filter(({ id, what }) => {
+      const named = parts.filter(
+        ({ group, name }) => group === id && what.toLowerCase().includes(name.toLowerCase()),
+      );
+      return named.length > 2;
+    })
+    .map(({ id }) => `group ${id}: "what" lists its parts; say what they do together`);
 
 /** Quotes are copied from the code, so they may hold any character. */
 const dashes = (spec: BoardSpec | FlowSpec) =>

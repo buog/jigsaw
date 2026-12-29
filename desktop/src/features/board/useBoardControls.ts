@@ -3,7 +3,7 @@ import type { Board, Flow } from "@shared/board";
 import type { Crumb } from "../navigation/path";
 import { boardReducer, initialState } from "./board-state";
 import type { CanvasHandle } from "./canvas/BoardCanvas";
-import { findPart, partsAround } from "./model";
+import { findGroup, findPart, partsAround, partsIn } from "./model";
 import { fitsBoard, flowsThrough } from "./story/steps";
 
 /** What a person is looking at on a board, and everything they can do there. Each move also points the camera. */
@@ -17,6 +17,7 @@ export function useBoardControls(
     initialState(arrival && findPart(board, arrival) ? arrival : undefined),
   );
   const selected = findPart(board, state.selected);
+  const group = findGroup(board, state.group);
   const partFlows = useMemo(
     () => (state.selected ? flowsThrough(board, [state.selected]) : []),
     [board, state.selected],
@@ -84,6 +85,13 @@ export function useBoardControls(
     if (part === state.selected) goBack();
     else select(part);
   }
+  /** Clicking the name of a group again lets go of it. */
+  function toggleGroup(id: string) {
+    if (id === state.group) return goBack();
+    const parts = partsIn(board, id).map((part) => part.id);
+    dispatch({ type: "selectGroup", group: id, parts });
+    canvas.current?.lookAt(parts);
+  }
   function startFlow(flow: number) {
     dispatch({ type: "chooseFlow", flow });
     canvas.current?.goTo(0);
@@ -111,6 +119,7 @@ export function useBoardControls(
     state,
     path,
     selected,
+    group,
     partFlows,
     /** The flows of the whole board. */
     flows: board.flows,
@@ -123,6 +132,7 @@ export function useBoardControls(
     select,
     goBack,
     togglePart,
+    toggleGroup,
     startFlow,
     startPartFlow,
     togglePlay,

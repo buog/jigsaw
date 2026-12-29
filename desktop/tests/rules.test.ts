@@ -12,6 +12,7 @@ import { board } from "./fixtures";
 const proof = { file: "src/main.ts", quote: "start() \u2014 now" };
 const good: BoardSpec = {
   ...board,
+  groups: board.groups.map((g) => ({ ...g, what: g.what! })),
   parts: board.parts.map((p) => ({ ...p, basics: p.basics?.map((b) => ({ ...b, proof })), proof: [proof] })),
   flows: [
     {
@@ -52,6 +53,13 @@ it("refuses texts too long to read", async () => {
 });
 it("refuses a group named like a part in it", async () => {
   expect(await broken(withPart("db", { name: "data" }))).toContain("group data");
+});
+it("refuses a group whose text is long, or only lists its parts", async () => {
+  const about = (what: string) =>
+    broken({ ...good, groups: good.groups.map((g) => (g.id === "back" ? { ...g, what } : g)) });
+  expect(await about("a".repeat(171))).toContain("group back");
+  expect(await about("Holds the api, the jobs and the mail.")).toContain("lists its parts");
+  expect(await about("Runs on our server. The api takes orders and the rest carries them out.")).toBe("");
 });
 it("refuses em dashes in what people read", async () => {
   expect(await broken(withPart("api", { short: "Fast \u2014 and safe" }))).toContain("em dash");

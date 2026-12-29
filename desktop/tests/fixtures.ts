@@ -23,9 +23,9 @@ export const board: Board = {
   summary: "People buy things here.",
   questions: [],
   groups: [
-    { id: "front", label: "Front" },
-    { id: "back", label: "Back" },
-    { id: "data", label: "Data" },
+    { id: "front", label: "Front", what: "Where people shop." },
+    { id: "back", label: "Back", what: "Handles each order after it is placed." },
+    { id: "data", label: "Data", what: "Keeps what must not get lost." },
   ],
   parts: [
     part("buyer", "front", "person"),

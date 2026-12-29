@@ -13,6 +13,8 @@ export type BoardState = {
   step: number;
   playing: boolean;
   selected: string | null;
+  /** The group whose name was clicked. Its parts are highlighted. */
+  group: string | null;
   /** Parts that stay bright while the rest fade. */
   highlighted: string[];
   /** The change whose before and after is shown. */
@@ -20,6 +22,7 @@ export type BoardState = {
 };
 export type BoardAction =
   | { type: "select"; part: string }
+  | { type: "selectGroup"; group: string; parts: string[] }
   | { type: "highlight"; parts: string[] }
   /** Shows what a change did to these parts. */
   | { type: "compare"; change: string; parts: string[] }
@@ -45,6 +48,7 @@ export const INITIAL_STATE: BoardState = {
   step: 0,
   playing: false,
   selected: null,
+  group: null,
   highlighted: [],
   change: null,
 };
@@ -52,7 +56,7 @@ export const INITIAL_STATE: BoardState = {
 export const initialState = (part?: string): BoardState =>
   part ? boardReducer(INITIAL_STATE, { type: "select", part }) : INITIAL_STATE;
 
-const NOTHING_SELECTED = { selected: null, highlighted: [], change: null };
+const NOTHING_SELECTED = { selected: null, group: null, highlighted: [], change: null };
 /** Leaving a part forgets which of its flows was told, because the board counts its own. */
 const atRest = (state: BoardState): BoardState => ({
   ...state,
@@ -74,16 +78,25 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       return {
         ...(action.part === state.within ? state : leavePart(state)),
         selected: action.part,
+        group: null,
         highlighted: [action.part],
         change: null,
         playing: false,
       };
+    case "selectGroup":
+      return {
+        ...leavePart(state),
+        ...NOTHING_SELECTED,
+        group: action.group,
+        highlighted: action.parts,
+        playing: false,
+      };
     case "highlight":
-      return { ...leavePart(state), highlighted: action.parts, change: null, playing: false };
+      return { ...leavePart(state), group: null, highlighted: action.parts, change: null, playing: false };
     case "compare":
       return {
         ...atRest(state),
-        selected: null,
+        ...NOTHING_SELECTED,
         highlighted: action.parts,
         change: action.change,
       };
@@ -108,6 +121,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
       return {
         ...state,
         selected: action.part,
+        group: null,
         highlighted: [],
         change: null,
         within: action.part,

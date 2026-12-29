@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorMessage } from "@shared/errors";
 import { Modal } from "@/components/Modal";
@@ -10,6 +11,7 @@ const LOOK_AGAIN_MS = 6 * 60 * 60 * 1000;
 export function UpdateProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
+  const [downloaded, setDownloaded] = useState(0);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     // Being offline is no reason to bother anyone.
@@ -19,11 +21,18 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const listening = listen<number>("update-downloaded", ({ payload }) => setDownloaded(payload));
+    return () => void listening.then((stop) => stop());
+  }, []);
+
   const update = useMemo(
     () => ({
       version,
       installing,
+      downloaded,
       install() {
+        setDownloaded(0);
         setInstalling(true);
         invoke("install_update").catch((e) => {
           setProblem(errorMessage(e));
@@ -31,7 +40,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         });
       },
     }),
-    [version, installing],
+    [version, installing, downloaded],
   );
   return (
     <UpdateContext value={update}>
