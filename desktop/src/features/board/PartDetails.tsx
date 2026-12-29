@@ -1,12 +1,14 @@
 import { Search } from "lucide-react";
 import type { Board, Part } from "@shared/board";
 import { basicsOf } from "@shared/basics";
+import type { ChatSummary } from "@shared/chat";
 import { canLookInside } from "@shared/inside";
 import { Facts } from "@/components/Facts";
 import { PagedSection } from "@/components/PagedSection";
 import { Section } from "@/components/Section";
 import { SpinnerOrStop } from "@/components/SpinnerOrStop";
 import { Button } from "@/components/ui/button";
+import { ChatRow } from "../chat/ChatRow";
 import { CodeSnippet } from "../code/CodeSnippet";
 import { Connections } from "./Connections";
 import { connectionsOf } from "./model";
@@ -17,6 +19,7 @@ import { useTables } from "./useTables";
 
 /** The rest are a click away, on their map. */
 const MAX_TABLES = 10;
+const MAX_CHATS = 4;
 
 type Props = {
   boardId: string;
@@ -25,6 +28,9 @@ type Props = {
   /** Whether its inside is ready, or being drawn. */
   drawn: boolean;
   drawing: boolean;
+  /** What was asked and changed about it. */
+  chats: ChatSummary[];
+  onOpenChat(id: string): void;
   onSelect(partId: string): void;
   onOpen(partId: string): void;
   /** Stops the drawing of its inside. */
@@ -40,6 +46,8 @@ export function PartDetails({
   part,
   drawn,
   drawing,
+  chats,
+  onOpenChat,
   onSelect,
   onOpen,
   onStop,
@@ -100,6 +108,17 @@ export function PartDetails({
         </Section>
       )}
       {!!part.how?.length && <HowItWorks boardId={boardId} rules={part.how} />}
+      {chats.length > 0 && (
+        <PagedSection title="History" items={chats} pageSize={MAX_CHATS}>
+          {(some) => (
+            <div className="-mx-2">
+              {some.map((chat) => (
+                <ChatRow key={chat.id} chat={chat} onOpen={onOpenChat} />
+              ))}
+            </div>
+          )}
+        </PagedSection>
+      )}
       <Connections items={connectionsOf(board, part.id)} onSelect={onSelect} />
       {others.length > 0 && (
         <Section title={tables?.length ? "Also here" : (part.rowsTitle ?? "Contains")}>

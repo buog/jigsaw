@@ -1,9 +1,12 @@
+import { cn } from "cn";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 
 const KEY_STEP = 20;
 
 type Props = {
   label: string;
+  /** The edge of the panel that is dragged. */
+  side?: "left" | "right";
   width: number;
   onResize(width: number): void;
   /** Double-clicking the edge. */
@@ -12,8 +15,10 @@ type Props = {
   onDone?(): void;
 };
 
-/** The left edge of a panel on the right. Drag it, or focus it and use the arrow keys. */
-export function ResizeHandle({ label, width, onResize, onReset, onDone }: Props) {
+/** The inner edge of a panel. Drag it, or focus it and use the arrow keys. */
+export function ResizeHandle({ label, side = "left", width, onResize, onReset, onDone }: Props) {
+  /** Moving left makes a panel on the right wider, and one on the left narrower. */
+  const wider = side === "left" ? -1 : 1;
   const grabbed = useRef<{ x: number; width: number } | null>(null);
 
   function grab(e: PointerEvent<HTMLDivElement>) {
@@ -23,7 +28,7 @@ export function ResizeHandle({ label, width, onResize, onReset, onDone }: Props)
     grabbed.current = { x: e.clientX, width };
   }
   function drag(e: PointerEvent) {
-    if (grabbed.current) onResize(grabbed.current.width + grabbed.current.x - e.clientX);
+    if (grabbed.current) onResize(grabbed.current.width + wider * (e.clientX - grabbed.current.x));
   }
   function release() {
     if (!grabbed.current) return;
@@ -31,10 +36,10 @@ export function ResizeHandle({ label, width, onResize, onReset, onDone }: Props)
     onDone?.();
   }
   function nudge(e: KeyboardEvent) {
-    const direction = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
+    const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!direction) return;
     e.preventDefault();
-    onResize(width + direction * KEY_STEP);
+    onResize(width + wider * direction * KEY_STEP);
   }
 
   return (
@@ -49,7 +54,10 @@ export function ResizeHandle({ label, width, onResize, onReset, onDone }: Props)
       onLostPointerCapture={release}
       onDoubleClick={onReset}
       onKeyDown={nudge}
-      className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:transition-colors hover:after:bg-foreground/20 focus-visible:after:bg-ring active:after:bg-foreground/30"
+      className={cn(
+        side === "left" ? "-left-1 after:left-[3px]" : "-right-1 after:right-[3px]",
+        "absolute inset-y-0 z-30 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-0.5 after:transition-colors hover:after:bg-foreground/20 focus-visible:after:bg-ring active:after:bg-foreground/30",
+      )}
     />
   );
 }

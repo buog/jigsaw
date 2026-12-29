@@ -3,6 +3,8 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
+  /* What a title bar leaves free for the window's own buttons. */
+  --window-buttons: 76px;
   color-scheme: light dark;
   --radius: 0.5rem;
   --background: #fbfbfa;

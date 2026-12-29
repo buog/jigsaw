@@ -95,6 +95,7 @@ it("sorts past chats by day", () => {
   const chat = (id: string, day: number, hour: number) => ({
     id,
     title: id,
+    parts: [],
     at: new Date(2026, 5, day, hour).toISOString(),
   });
   const days = byDay([chat("a", 15, 0), chat("b", 14, 23), chat("c", 1, 8)], now);

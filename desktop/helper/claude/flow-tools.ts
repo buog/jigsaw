@@ -4,11 +4,10 @@ import { FlowSpec, type Board } from "../../shared/board";
 import type { AskEvent } from "../../shared/protocol";
 import { brokenFlow } from "../drawing/rules";
 import { verifyFlow } from "../drawing/verify";
+import { said } from "./follow";
 
 /** After this many tries, what the code does back up is shown. */
 const MAX_TRIES = 3;
-
-const said = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], isError });
 
 /** Lets Claude offer a flow with an answer, and show one on the board. `emit` tells the app. */
 export function flowTools(root: string, board: Board, emit: (event: AskEvent) => void) {

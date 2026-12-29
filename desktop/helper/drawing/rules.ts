@@ -1,6 +1,7 @@
 import type { BoardSpec, FlowSpec } from "../../shared/board";
 import { basic, isAgent, isStore, NAMES, withoutAsides } from "../../shared/basics";
 import { namesProducts, saysWhatKind } from "../../shared/databases";
+import type { Plan } from "../../shared/chat";
 import { findQuote, type FileDiff } from "../../shared/diff";
 import type { Difference } from "../../shared/explanation";
 import { readInside } from "../storage/repository";
@@ -206,6 +207,22 @@ const CODE_NAME =
   /`|\w_\w|\w\(\)|\w\/\w+\.\w|\b[a-z][\w-]*\.(tsx?|jsx?|py|go|rs|rb|java|sql|json|ya?ml|toml)\b/;
 
 const MAX_CHANGE_TITLE_CHARS = 60;
+const MAX_PLAN_CHARS = 260;
+/** What is wrong with a change Claude proposes: too long to agree to at a glance, or about parts that are not there. */
+export function brokenPlan({ parts }: Pick<BoardSpec, "parts">, plan: Plan): string[] {
+  const missing = plan.parts.filter((id) => !parts.some((p) => p.id === id));
+  const code = [plan.title, plan.what].find((text) => CODE_NAME.test(text));
+  return [
+    missing.length ? `there is no part ${missing.join(", ")}. Use the ids listed` : [],
+    plan.parts.length ? [] : "say which parts it is about",
+    plan.title.length > MAX_CHANGE_TITLE_CHARS
+      ? `the title is longer than ${MAX_CHANGE_TITLE_CHARS} characters`
+      : [],
+    plan.what.length > MAX_PLAN_CHARS ? `"what" is longer than ${MAX_PLAN_CHARS} characters` : [],
+    code ? `"${code}" names something from the code. Say it in plain words` : [],
+  ].flat();
+}
+
 type Sorted = { title: string; commits: number[] }[];
 
 /** What is wrong with how commits were sorted into changes: one missing or out of order, or an unclear title. */

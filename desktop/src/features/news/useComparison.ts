@@ -3,6 +3,8 @@ import { parseDiff, type FileDiff } from "@shared/diff";
 import { errorMessage } from "@shared/errors";
 import type { Difference } from "@shared/explanation";
 import { call } from "@/lib/helper";
+import { chatOfChange, chatsOf } from "../chat/chat-store";
+import { rootId } from "@shared/board-id";
 
 type Found = { change: string; differences?: Difference[]; problem?: string };
 const NONE: Difference[] = [];
@@ -20,11 +22,20 @@ export function useComparison(
   useEffect(() => {
     if (!change) return;
     let left = false;
+    const chat = chatOfChange(change);
     // The code is there at once. Claude needs a few seconds for the words.
-    call("changedCode", { board, sha: change })
+    (chat ? call("workCode", { board, chat }) : call("changedCode", { board, sha: change }))
       .then((patch) => !left && setCode({ change, files: parseDiff(patch) }))
       // The words then fail for the same reason, and say so.
       .catch(() => {});
+    if (chat) {
+      // Claude said it while it made the change.
+      // oxlint-disable-next-line react/set-state-in-effect -- the same as for a commit, only known already
+      setFound({ change, differences: chatsOf(rootId(board)).get().chats[chat]?.work?.differences ?? [] });
+      return () => {
+        left = true;
+      };
+    }
     call("explain", { board, sha: change })
       .then((differences) => {
         if (left) return;

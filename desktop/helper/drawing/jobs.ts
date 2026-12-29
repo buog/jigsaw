@@ -51,15 +51,15 @@ export function cancelJob(id: string) {
   runs.delete(id);
 }
 
-/** Starts drawing because a person asked. Does nothing if this board is already being drawn. */
-export function startJob(id: string) {
+/** Starts drawing because a person asked, and ends when that does. Does nothing if this board is already being drawn. */
+export function startJob(id: string): Promise<unknown> {
   const parent = parentOf(id);
   if (parent && !canGoDeeper(parent.board)) throw new Error("This is as deep as boards go.");
   const known = runs.get(id);
   // An update looks only at what changed, so it is no redraw.
   if (known?.job.state === "working" && (known.kind !== "update" || isInside(id))) {
     known.kind = "asked";
-    return;
+    return Promise.resolve();
   }
   const asked = working().filter(([, run]) => run.kind === "asked");
   if (asked.length >= MAX_AT_ONCE)
@@ -68,7 +68,7 @@ export function startJob(id: string) {
     throw new Error("This repository is already being read. Wait for it to finish.");
   for (const [other, run] of working())
     if (run.kind !== "asked" && (clash(id, other) || other.startsWith(`${id}~`))) cancelJob(other);
-  void start(id, "asked");
+  return start(id, "asked");
 }
 
 /** Draws a board that nobody asked for yet. Says whether that worked out. */

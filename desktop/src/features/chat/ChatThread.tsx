@@ -1,21 +1,34 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Turn } from "@shared/chat";
+import { insideId } from "@shared/board-id";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { Answer } from "./Answer";
 import { ShowFlow } from "./ShowFlow";
-import type { LiveTurn } from "./useChats";
+import { Steps } from "./Steps";
+import { MAKE_IT, type LiveTurn } from "./chat-store";
+import type { Chats } from "./useChats";
+import { WorkCard } from "./WorkCard";
 
 const NEAR_END = 40;
 
-type Props = { board: string; turns: LiveTurn[]; busy: boolean; onShow(turn: Turn): void };
+type Props = { chats: Chats; onShow(turn: Turn): void };
 
 /**
  * The newest text is always right above the box you type in, and older text moves up.
  * Scrolling up stops that, until you are back at the end or ask something.
  */
-export function ChatThread({ board, turns, busy, onShow }: Props) {
+export function ChatThread({ chats, onShow }: Props) {
+  const { store, project: board, openId } = chats;
+  const { turns, busy, waiting, work } = chats.chat;
+  // What waits for an answer is one change. Two of them on the same part are better made one after the other.
+  const others = chats.all.filter(
+    (chat) =>
+      chat.id !== openId &&
+      (chat.work === "making" || chat.work === "ready") &&
+      work?.parts.some((part) => chat.parts.includes(insideId(work.place.id, part))),
+  );
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -36,7 +49,7 @@ export function ChatThread({ board, turns, busy, onShow }: Props) {
     lastTop.current = box.scrollTop;
     setMoreBelow(away && !following.current);
   }
-  useLayoutEffect(toEnd, [turns.length]);
+  useLayoutEffect(toEnd, [turns.length, waiting.length]);
   useEffect(() => {
     // Also sees a wider panel, a taller box to type in, and code that opens in an answer.
     const sizes = new ResizeObserver(() => following.current && toEnd());
@@ -55,12 +68,40 @@ export function ChatThread({ board, turns, busy, onShow }: Props) {
       >
         <div ref={content} className="flex min-h-full flex-col justify-end gap-5 pb-2">
           {turns.map((turn, i) => (
-            <ChatTurn key={i} board={board} turn={turn}>
+            <ChatTurn
+              key={i}
+              board={board}
+              turn={turn}
+              live={busy && i === turns.length - 1}
+              // This comes from a button, or by itself for something small. Nobody typed it.
+              unasked={turn.question === MAKE_IT}
+              // Said once, until the subject changes.
+              about={turn.about === aboutBefore(turns, i) ? undefined : turn.about}
+            >
               {turn.place && (turn.flow || (!busy && i === turns.length - 1)) && (
                 <ShowFlow turn={turn} onShow={() => onShow(turn)} />
               )}
             </ChatTurn>
           ))}
+          {openId && work && !busy && (
+            <WorkCard
+              key={work.state}
+              project={board}
+              id={openId}
+              work={work}
+              others={others.map(({ title }) => title)}
+              store={store}
+            />
+          )}
+          {openId &&
+            waiting.map(({ question }, i) => (
+              <div key={i} className="ml-auto flex max-w-[85%] items-center gap-1">
+                <IconButton icon={X} label="Do not send" onClick={() => store.dropWaiting(openId, i)} />
+                <p className="rounded-lg border border-dashed px-3 py-1.5 whitespace-pre-wrap text-muted-foreground">
+                  {question}
+                </p>
+              </div>
+            ))}
         </div>
       </div>
       {moreBelow && (
@@ -78,19 +119,38 @@ export function ChatThread({ board, turns, busy, onShow }: Props) {
   );
 }
 
-type TurnProps = { board: string; turn: LiveTurn; children?: ReactNode };
+/** What the last typed message was about. A pressed button is about nothing by itself. */
+const aboutBefore = (turns: LiveTurn[], at: number) =>
+  turns.slice(0, at).findLast(({ question }) => question !== MAKE_IT)?.about;
 
-function ChatTurn({ board, turn, children }: TurnProps) {
+type TurnProps = {
+  board: string;
+  turn: LiveTurn;
+  live: boolean;
+  unasked: boolean;
+  about?: string;
+  children?: ReactNode;
+};
+
+function ChatTurn({ board, turn, live, unasked, about, children }: TurnProps) {
   return (
     <section className="space-y-2">
-      <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-secondary px-3 py-1.5 select-text">
-        {turn.about && <span className="text-muted-foreground">{turn.about}: </span>}
-        {turn.question}
-      </p>
-      <Answer board={board} text={turn.answer} />
-      {turn.activity && (
-        <p className="animate-pulse truncate text-[12px] text-muted-foreground">{turn.activity}</p>
+      {!unasked && (
+        <div className="ml-auto w-fit max-w-[85%] space-y-1">
+          {about && <p className="truncate text-right text-[12px] text-muted-foreground">{about}</p>}
+          <p className="ml-auto w-fit rounded-lg bg-muted px-3 py-1.5 whitespace-pre-wrap select-text">
+            {turn.question}
+          </p>
+        </div>
       )}
+      <Steps steps={turn.steps} doing={turn.doing} checklist={turn.checklist} live={live} />
+      {turn.plan && (
+        <div className="rounded-lg border px-3 py-2 select-text">
+          <p className="font-medium">{turn.plan.title}</p>
+          <p>{turn.plan.what}</p>
+        </div>
+      )}
+      {turn.answer && <Answer board={board} text={turn.answer} />}
       {children}
       {turn.error && <ErrorText>{turn.error}</ErrorText>}
     </section>

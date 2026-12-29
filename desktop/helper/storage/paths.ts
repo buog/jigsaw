@@ -10,6 +10,9 @@ export const SETTINGS_FILE = path.join(DATA, "settings.json");
 export const FOLDERS_DIR = path.join(DATA, "folders");
 /** The conversations about a project, one file each. */
 export const chatsDir = (id: string) => path.join(DATA, "chats", rootId(id));
+/** Copies of a project's code that Claude makes changes in, one for each chat. */
+export const copiesDir = (id: string) => path.join(DATA, "copies", rootId(id));
+export const copyDir = (id: string, chat: string) => path.join(copiesDir(id), chat);
 export const boardFile = (id: string) => path.join(BOARDS_DIR, `${id}.json`);
 /** Boards of a project at earlier commits, a folder for each commit. */
 export const versionsDir = (id: string) => path.join(DATA, "versions", rootId(id));

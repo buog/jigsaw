@@ -11,9 +11,9 @@ const NO_GIT = "This Mac does not have git yet. If macOS offers to install it, a
  * Runs git, if this Mac has it. Without it, Apple's stand-in would open a window offering to install it, and Jigsaw
  * looks at the code far too often for that.
  */
-export async function runGit(args: string[], options: ExecFileOptions = {}) {
+export async function runGit(args: string[], options: ExecFileOptions & { encoding?: BufferEncoding } = {}) {
   if (!(await hasGit())) throw new Error(NO_GIT);
-  return run("git", args, { ...options, encoding: "utf8" });
+  return run("git", args, { ...options, encoding: options.encoding ?? "utf8" });
 }
 
 /** For what a person asked for and cannot be done without git. Here the offer to install it is welcome. */

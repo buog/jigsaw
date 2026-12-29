@@ -3,7 +3,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { agentsWithoutEffort, brokenRules, brokenDifferences, brokenGroups } from "../helper/drawing/rules";
+import {
+  agentsWithoutEffort,
+  brokenRules,
+  brokenDifferences,
+  brokenGroups,
+  brokenPlan,
+} from "../helper/drawing/rules";
 import type { BoardSpec } from "../shared/board";
 import { parseDiff } from "../shared/diff";
 import type { Difference } from "../shared/explanation";
@@ -166,4 +172,17 @@ it("wants every commit in one change, in order, with a title in plain words", ()
     "longer than",
   );
   expect(brokenGroups(1, [{ title: "saveChat()", commits: [1] }], { titles: false })).toEqual([]);
+});
+
+it("wants a plan that can be agreed to at a glance", () => {
+  const plan = {
+    title: "Failed emails are tried again",
+    what: "They are sent up to 3 times.",
+    parts: ["mail"],
+  };
+  expect(brokenPlan(board, plan)).toEqual([]);
+  expect(brokenPlan(board, { ...plan, parts: ["post"] })[0]).toContain("no part post");
+  expect(brokenPlan(board, { ...plan, parts: [] })).toHaveLength(1);
+  expect(brokenPlan(board, { ...plan, what: "Changes send_mail() to loop." })[0]).toContain("plain words");
+  expect(brokenPlan(board, { ...plan, what: "word ".repeat(60) })[0]).toContain("longer");
 });

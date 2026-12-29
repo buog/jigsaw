@@ -26,7 +26,7 @@ export function useBoardControls(
   const flows = state.within ? partFlows : board.flows;
   /** Missing at rest. */
   const told = state.telling ? (state.shown ?? flows[state.flow]) : undefined;
-  const showAll = () => canvas.current?.showAll();
+  const showAll = useCallback(() => canvas.current?.showAll(), [canvas]);
 
   useEffect(() => {
     if (!arrival || !findPart(board, arrival)) return;
@@ -67,10 +67,10 @@ export function useBoardControls(
     dispatch({ type: "select", part });
     canvas.current?.lookAt(partsAround(board, part));
   }
-  function showBoard() {
+  const showBoard = useCallback(() => {
     dispatch({ type: "showBoard" });
     showAll();
-  }
+  }, [showAll]);
   /** Whether anything on the canvas stands out from the rest. */
   const focused = !!state.selected || state.highlighted.length > 0 || !!state.change || state.telling;
   /** One step back towards the whole board: from the part, what an answer pointed at, or the flow. */

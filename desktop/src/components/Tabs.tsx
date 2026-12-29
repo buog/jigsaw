@@ -7,9 +7,9 @@ type Props<T extends string> = {
   onSelect(id: T): void;
 };
 
-/** Names side by side, one of which is open. */
+/** Names side by side. The open one stands on a soft background. */
 export const Tabs = <T extends string>({ label, tabs, current, onSelect }: Props<T>) => (
-  <div role="tablist" aria-label={label} className="flex h-full shrink-0 gap-4">
+  <div role="tablist" aria-label={label} className="flex shrink-0 gap-0.5">
     {tabs.map(({ id, name }) => (
       <button
         key={id}
@@ -17,8 +17,8 @@ export const Tabs = <T extends string>({ label, tabs, current, onSelect }: Props
         role="tab"
         aria-selected={id === current}
         className={cn(
-          "border-b-2 border-transparent font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground",
-          id === current && "border-foreground text-foreground",
+          "h-7 rounded-md px-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          id === current && "bg-foreground/10 text-foreground",
         )}
         onClick={() => onSelect(id)}
       >

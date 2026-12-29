@@ -8,7 +8,7 @@ import {
   previousDrawing,
   updateRequest,
 } from "../claude/prompts";
-import { failureOf, filesReadIn, readOnlySession } from "../claude/session";
+import { failureOf, filesReadIn, sessionIn } from "../claude/session";
 import type { Changed } from "../storage/commits";
 import { loadSettings } from "../storage/settings";
 import { unlistedTables, type UnlistedTable } from "../storage/table-uses";
@@ -123,7 +123,7 @@ export async function draw({
     const messages = query({
       prompt: request + (previous && !updating ? previousDrawing(previous) : ""),
       options: {
-        ...(await readOnlySession({
+        ...(await sessionIn({
           root,
           model: drawWith,
           system: inside ? DRAW_INSIDE : DRAW_REPOSITORY,

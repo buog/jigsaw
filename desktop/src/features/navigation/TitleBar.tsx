@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "@/components/IconButton";
@@ -17,7 +18,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Sits over the content, beside the window's own buttons. Dragging it moves the window. */
+/** One bar across the whole window, beside the window's own buttons. Dragging it moves the window. */
 export function TitleBar({ navigation, crumbs, showsDrawing, children }: Props) {
   const { canGoBack, canGoForward, goBack, goForward } = navigation;
   const arrows = (
@@ -35,7 +36,10 @@ export function TitleBar({ navigation, crumbs, showsDrawing, children }: Props) 
   return (
     <header
       data-tauri-drag-region
-      className="absolute inset-x-0 top-0 z-20 flex h-11 items-center gap-0.5 bg-linear-to-b from-background from-70% to-transparent pr-2 pl-[76px]"
+      className={cn(
+        "fixed inset-x-0 top-0 z-20 flex h-11 items-center gap-0.5 pr-2 pl-(--window-buttons)",
+        crumbs && "border-b bg-card",
+      )}
     >
       {navigation.place.id && crumbs ? (
         <Breadcrumb boardId={navigation.place.id} crumbs={crumbs}>

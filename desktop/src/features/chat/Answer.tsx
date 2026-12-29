@@ -1,25 +1,76 @@
+import { cn } from "cn";
 import { useMemo } from "react";
 import { CodeRef } from "../code/CodeRef";
 import { CopyBlock } from "../code/CopyBlock";
-import { parseAnswer, type Inline } from "./parse-answer";
+import { parseAnswer, type Block, type Inline } from "./parse-answer";
 
 export function Answer({ board, text }: { board: string; text: string }) {
   const blocks = useMemo(() => parseAnswer(text), [text]);
   return (
-    <div className="space-y-2 select-text [overflow-wrap:anywhere]">
-      {blocks.map((block, i) =>
-        block.type === "fence" ? (
-          <CopyBlock key={i} text={block.text} />
-        ) : (
-          <div key={i} className="whitespace-pre-wrap">
-            {block.content.map((piece, k) => (
-              <InlineText key={k} board={board} piece={piece} />
-            ))}
-          </div>
-        ),
-      )}
+    <div className="space-y-2 leading-[1.55] select-text [overflow-wrap:anywhere]">
+      {blocks.map((block, i) => (
+        <AnswerBlock key={i} board={board} block={block} />
+      ))}
     </div>
   );
+}
+
+function AnswerBlock({ board, block }: { board: string; block: Block }) {
+  const text = (content: Inline[]) =>
+    content.map((piece, i) => <InlineText key={i} board={board} piece={piece} />);
+  switch (block.type) {
+    case "fence":
+      return <CopyBlock text={block.text} />;
+    case "heading":
+      return <h3 className="pt-1 font-semibold">{text(block.content)}</h3>;
+    case "paragraph":
+      return <div className="whitespace-pre-wrap">{text(block.content)}</div>;
+    case "list": {
+      const List = block.ordered ? "ol" : "ul";
+      return (
+        <List className={cn("space-y-1 pl-4.5", block.ordered ? "list-decimal" : "list-disc")}>
+          {block.items.map(({ depth, content }, i) => (
+            <li
+              key={i}
+              style={{ marginLeft: `${depth * 16}px` }}
+              className={cn("marker:text-muted-foreground", depth > 0 && "list-[circle]")}
+            >
+              {text(content)}
+            </li>
+          ))}
+        </List>
+      );
+    }
+    case "table": {
+      const [head, ...rows] = block.rows;
+      return (
+        <div className="overflow-x-auto rounded-md border [overflow-wrap:normal]">
+          <table className="w-full text-left text-[12px]">
+            <thead className="bg-muted">
+              <tr>
+                {head.map((cell, i) => (
+                  <th key={i} className="px-2 py-1.5 font-medium">
+                    {text(cell)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y border-t">
+              {rows.map((row, i) => (
+                <tr key={i} className="align-top">
+                  {row.map((cell, k) => (
+                    <td key={k} className="px-2 py-1.5">
+                      {text(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+  }
 }
 
 function InlineText({ board, piece }: { board: string; piece: Inline }) {

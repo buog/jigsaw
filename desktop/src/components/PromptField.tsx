@@ -15,9 +15,11 @@ type Props = {
   initialText?: string;
   onText?(text: string): void;
   busy?: boolean;
+  /** Something sent earlier is still being worked on. More can be sent meanwhile. */
+  working?: boolean;
   /** Return false to keep the text. */
   onSubmit(text: string): void | false;
-  /** Shows a stop button while busy. */
+  /** Shows a stop button while working, until something is typed. */
   onStop?(): void;
   inputRef?: Ref<HTMLTextAreaElement>;
 };
@@ -33,6 +35,7 @@ export function PromptField(props: Props) {
     initialText = "",
     onText,
     busy,
+    working,
     onSubmit,
     onStop,
     inputRef,
@@ -53,6 +56,8 @@ export function PromptField(props: Props) {
     e.preventDefault();
     submit();
   }
+  // Round, to follow the corners of the box that grows.
+  const shape = multiline ? "rounded-full" : undefined;
   const field = {
     value: text,
     onChange: setText,
@@ -60,8 +65,8 @@ export function PromptField(props: Props) {
     label,
     autoFocus,
     action:
-      busy && onStop ? (
-        <IconButton filled icon={Square} label="Stop" onClick={onStop} />
+      working && !ready && onStop ? (
+        <IconButton filled icon={Square} label="Stop" className={shape} onClick={onStop} />
       ) : (
         <IconButton
           type="submit"
@@ -69,6 +74,7 @@ export function PromptField(props: Props) {
           label={submitLabel}
           variant={ready ? "default" : "ghost"}
           disabled={!ready}
+          className={shape}
         />
       ),
   };

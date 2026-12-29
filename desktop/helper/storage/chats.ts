@@ -28,14 +28,14 @@ export async function saveChat(board: string, chat: Chat) {
 }
 
 /** Every chat of a project, newest first. */
-export async function listChats(board: string): Promise<ChatSummary[]> {
+export async function listChats(board: string, asItIs = (chat: Chat) => chat): Promise<ChatSummary[]> {
   if (!isBoardId(board)) return [];
   const names = await readdir(chatsDir(board)).catch(() => [] as string[]);
   const ids = names.filter((n) => n.endsWith(EXTENSION)).map((n) => n.slice(0, -EXTENSION.length));
   const chats = await Promise.all(ids.map((id) => loadChat(board, id)));
   return chats
     .filter((chat) => chat !== null)
-    .map(summaryOf)
+    .map((chat) => summaryOf(asItIs(chat)))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 

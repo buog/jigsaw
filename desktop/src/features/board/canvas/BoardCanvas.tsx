@@ -19,8 +19,8 @@ import { wirePath } from "./wire-path";
 
 export type { CanvasHandle } from "./useStageEngine";
 
-/** Room for the title bar. */
-const TOP = 52;
+/** Room above the board, as below it. */
+const TOP = 28;
 
 type Props = {
   ref: Ref<CanvasHandle>;
