@@ -37,7 +37,7 @@ const asRegExp = (glob: string) =>
   );
 const PRIVATE = PRIVATE_FILES.map(asRegExp);
 
-const mayHoldSecrets = (file: string) => PRIVATE.some((pattern) => pattern.test(file));
+export const mayHoldSecrets = (file: string) => PRIVATE.some((pattern) => pattern.test(file));
 const git = (root: string, ...args: string[]) => runGit(["-C", root, "-c", "core.fsmonitor=false", ...args]);
 
 /** Whether a file, given by its path inside `root`, must stay unread: it may hold secrets, or git ignores it. */

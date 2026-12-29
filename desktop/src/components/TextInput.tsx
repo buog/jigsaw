@@ -23,9 +23,9 @@ type Props = {
   );
 
 const FIELD =
-  "min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] leading-5 outline-none select-text placeholder:text-muted-foreground";
+  "bg-transparent px-3 text-[13px] leading-5 outline-none select-text placeholder:text-muted-foreground";
 
-/** The one text box of the app. Every place to type is made from it, so they all look and focus alike. */
+/** The one text box of the app. Every place to type is made from it. One that grows is rounder and softer. */
 export function TextInput(props: Props) {
   const {
     value,
@@ -46,17 +46,41 @@ export function TextInput(props: Props) {
     onChange: (e: { target: { value: string } }) => onChange(e.target.value),
   };
   return (
-    <div className="flex items-end rounded-lg border border-transparent bg-muted focus-within:border-ring focus-within:bg-background">
+    <div
+      className={cn(
+        "flex items-end border",
+        props.multiline
+          ? // Half the height of one line, so it starts as a pill and keeps its corners as it grows.
+            "rounded-[19px] bg-card shadow-xs transition-shadow focus-within:border-input focus-within:shadow-sm"
+          : "rounded-lg border-transparent bg-muted focus-within:border-ring focus-within:bg-background",
+      )}
+    >
       {Icon && (
         <Icon className="pointer-events-none my-auto -mr-1 ml-3 size-3.5 shrink-0 text-muted-foreground" />
       )}
       {props.multiline ? (
-        <textarea
-          ref={props.inputRef}
-          rows={1}
-          className={cn(FIELD, "field-sizing-content max-h-40 resize-none")}
-          {...field}
-        />
+        // The space above and below stays put while the text scrolls. As a label, it can be clicked too.
+        <label className="min-w-0 flex-1 cursor-text py-2">
+          <span className="relative block">
+            {/* The same text, unseen, gives the box its height. Older Macs cannot size a text box by its text. */}
+            <span
+              aria-hidden
+              className={cn(
+                FIELD,
+                "invisible block max-h-35 pr-2 pl-3.5 overflow-hidden wrap-break-word whitespace-pre-wrap",
+              )}
+            >
+              {/* Without something after it, a new line at the end would not count. */}
+              {value || placeholder}{" "}
+            </span>
+            <textarea
+              ref={props.inputRef}
+              rows={1}
+              className={cn(FIELD, "absolute inset-0 size-full resize-none pr-2 pl-3.5")}
+              {...field}
+            />
+          </span>
+        </label>
       ) : (
         <input
           ref={props.inputRef}
@@ -65,7 +89,7 @@ export function TextInput(props: Props) {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={FIELD}
+          className={cn(FIELD, "min-w-0 flex-1 py-2")}
           {...field}
         />
       )}

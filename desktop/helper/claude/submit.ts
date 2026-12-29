@@ -1,7 +1,7 @@
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import type { z } from "zod";
 import { loadSettings } from "../storage/settings";
-import { failureOf, readOnlySession } from "./session";
+import { failureOf, sessionIn } from "./session";
 
 const TIME_LIMIT_MS = 2 * 60_000;
 const MAX_TRIES = 3;
@@ -48,7 +48,7 @@ export async function askFor<Shape extends z.ZodRawShape, Result>(task: Task<Sha
     const messages = query({
       prompt: task.prompt,
       options: {
-        ...(await readOnlySession({ root, model: answerWith, system, tools: [submit], abort })),
+        ...(await sessionIn({ root, model: answerWith, system, tools: [submit], abort })),
         // All it needs is in the request.
         tools: [],
         effort: "low",

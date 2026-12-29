@@ -28,8 +28,39 @@ it("keeps HTML as text", () => {
 it("leaves the bracket of a sentence out of a file name, but keeps those of a folder", () => {
   const files = (text: string) =>
     parseAnswer(text).flatMap((block) =>
-      block.type === "fence" ? [] : block.content.flatMap((p) => (p.type === "reference" ? [p.file] : [])),
+      block.type !== "paragraph"
+        ? []
+        : block.content.flatMap((p) => (p.type === "reference" ? [p.file] : [])),
     );
   expect(files("It is read here (README.md:3, src/a.ts:5).")).toEqual(["README.md", "src/a.ts"]);
   expect(files("See app/(shop)/page.tsx:7.")).toEqual(["app/(shop)/page.tsx"]);
+});
+
+it("reads headings, lists and tables", () => {
+  const text = (words: string) => [{ type: "text", text: words }];
+  expect(
+    parseAnswer(
+      "## How\n1. One\n\n2. Two\n   - in it\n\nThen:\n- a\n  more\n\n| A | B |\n|---|---|\n| 1 | 2 |",
+    ),
+  ).toEqual([
+    { type: "heading", content: text("How") },
+    {
+      type: "list",
+      ordered: true,
+      items: [
+        { depth: 0, content: text("One") },
+        { depth: 0, content: text("Two") },
+        { depth: 1, content: text("in it") },
+      ],
+    },
+    { type: "paragraph", content: text("Then:") },
+    { type: "list", ordered: false, items: [{ depth: 0, content: [...text("a"), ...text(" more")] }] },
+    {
+      type: "table",
+      rows: [
+        [text("A"), text("B")],
+        [text("1"), text("2")],
+      ],
+    },
+  ]);
 });

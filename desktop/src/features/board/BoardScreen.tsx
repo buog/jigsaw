@@ -1,6 +1,6 @@
 import { TitleBar } from "../navigation/TitleBar";
 import { pathTo } from "../navigation/path";
-import type { OnScreen } from "../chat/useChats";
+import type { OnScreen } from "../chat/chat-store";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardView } from "./BoardView";
 import { DrawingFailed, DrawingInProgress } from "../drawing/DrawingPage";

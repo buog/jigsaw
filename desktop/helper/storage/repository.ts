@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { needGit, runGit } from "./git";
@@ -52,6 +52,19 @@ export async function resolveInside(root: string, file: string) {
   } catch {
     return null;
   }
+}
+
+/** Where a file that may not exist yet goes, or null if that is outside `root` or behind a link. */
+export async function resolveForWriting(root: string, file: string) {
+  const base = await realpath(root);
+  const full = path.resolve(base, file);
+  if (!full.startsWith(base + path.sep)) return null;
+  // The folders it is in may not exist either.
+  for (let at = full; at !== base; at = path.dirname(at)) {
+    const found = await lstat(at).catch(() => null);
+    if (found?.isSymbolicLink()) return null;
+  }
+  return full;
 }
 
 export async function readInside(root: string, file: string) {

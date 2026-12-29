@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { Board } from "@shared/board";
 import type { Change } from "@shared/changes";
 import { ListRow } from "@/components/ListRow";
@@ -21,22 +22,22 @@ type Props = {
   onClose(): void;
 };
 
-/** What was committed or merged, newest first. Each is a card, and one of them can be open. */
+/** What was committed or merged, newest first. One of them can be open. */
 export const ChangeList = ({ changes, isNew, boardId, site, board, comparison, onCompare, onClose }: Props) =>
   changes.length > 0 && (
     <div className="space-y-4">
       {todayAndEarlier(changes).map(({ title, items }) => (
         <Section key={title} title={title}>
-          <ul className="space-y-2">
+          <ul className="-mx-2.5 space-y-0.5">
             {items.map((change) => {
               const { sha, parts } = change;
               const open = comparison.change === sha;
               return (
-                <li key={sha} className="rounded-lg border hover:border-ring">
+                <li key={sha} className={cn("rounded-lg hover:bg-foreground/5", open && "bg-foreground/5")}>
                   {/* Two things to click, so neither can be inside the other. */}
-                  <div className="flex items-center pr-2.5">
+                  <div className="flex items-center pr-1.5">
                     <ListRow
-                      className="min-w-0 flex-1 rounded-lg px-3 py-2.5 hover:bg-transparent"
+                      className="min-w-0 flex-1 rounded-lg px-2.5 py-2 hover:bg-transparent"
                       aria-expanded={open}
                       // What the author called it.
                       title={change.commits?.join("\n")}
@@ -55,7 +56,7 @@ export const ChangeList = ({ changes, isNew, boardId, site, board, comparison, o
                     <ChangeLink board={boardId} change={change} online={!!site && !change.local} />
                   </div>
                   {open && (
-                    <div className="border-t px-1 pt-1">
+                    <div className="px-1">
                       <ChangeDetails board={board} touched={parts} comparison={comparison} />
                     </div>
                   )}

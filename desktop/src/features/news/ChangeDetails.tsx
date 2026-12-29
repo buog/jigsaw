@@ -15,7 +15,11 @@ export function ChangeDetails({ board, touched, comparison }: Props) {
   const others = board.parts.filter((part) => touched.includes(part.id) && !differing.includes(part));
   const row = (part: Part) => (
     <li key={part.id}>
-      <ListRow className="gap-2 py-1" title="See what changed" onClick={() => read(part.id)}>
+      <ListRow
+        className="gap-2 py-1 hover:bg-foreground/10"
+        title="See what changed"
+        onClick={() => read(part.id)}
+      >
         <PartIcon part={part} className="size-3.5" />
         <span className="min-w-0 truncate">{part.name}</span>
         {differences.some((one) => one.part === part.id && one.isNew) && <NewPartLabel />}

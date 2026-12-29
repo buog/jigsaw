@@ -1,10 +1,10 @@
 import { rm } from "node:fs/promises";
-import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
+import { isBoardId, isFolder, isInside, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
-import { answerInChat } from "./claude/chat";
+import { answerInChat, asItIs, isMaking, settle } from "./claude/chat";
 import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
-import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
+import { drawAhead, drawPartsOf, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
   cancelJob,
   dismissFailure,
@@ -28,6 +28,7 @@ import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
+import { copyOf, deleteCopies, patchOf } from "./storage/copies";
 import { openInEditor } from "./storage/editor";
 import { readInside, resolveInside } from "./storage/repository";
 import { loadSettings, saveSettings } from "./storage/settings";
@@ -43,6 +44,12 @@ type Handlers = { [C in Command]: (input: Input<C>, context: Context) => Promise
 /** Enough to tell keys apart. The key itself never goes to the window. */
 const keyEnding = async () => (await loadKey())?.slice(-4) ?? null;
 
+/** Draws a board. That of a project can be looked at right away, while its parts are drawn in the background. */
+function drawNow(id: string) {
+  const done = startJob(id);
+  if (!isInside(id)) void done.then(() => drawPartsOf(id)).catch(() => {});
+}
+
 const answering = new Map<number, AbortController>();
 
 export const handlers: Handlers = {
@@ -51,13 +58,13 @@ export const handlers: Handlers = {
   async open({ repo }) {
     const id = parseRepo(repo);
     if (!id) throw new Error("Enter a GitHub repository, such as vercel/swr or its link.");
-    if (!(await loadBoard(id))) startJob(id);
+    if (!(await loadBoard(id))) drawNow(id);
     return id;
   },
 
   async openFolder({ path }) {
     const id = await addFolder(path);
-    if (!(await loadBoard(id))) startJob(id);
+    if (!(await loadBoard(id))) drawNow(id);
     return id;
   },
 
@@ -66,9 +73,17 @@ export const handlers: Handlers = {
     const id = rootId(board);
     if (isBeingRead(id))
       throw new Error("Claude is still drawing this project. Remove it once that is done.");
+    if (isMaking(id))
+      throw new Error("Claude is still changing this project. Stop that first, then remove it.");
     forgetAhead(id);
     forgetJobs(id);
-    await Promise.all([deleteBoards(id), deleteChats(id), forgetVersions(id), forgetExplained(id)]);
+    await Promise.all([
+      deleteBoards(id),
+      deleteChats(id),
+      deleteCopies(id),
+      forgetVersions(id),
+      forgetExplained(id),
+    ]);
     // Only ever the copy this app downloaded, never a person's own folder.
     if (isFolder(id)) await forgetFolder(id);
     else
@@ -81,10 +96,10 @@ export const handlers: Handlers = {
     if (!isBoardId(board)) throw new Error("There is no such board.");
     const known = await loadBoard(board);
     // A table map is always up to date, and nothing for Claude to draw.
-    if (again && !known?.map) startJob(board);
+    if (again && !known?.map) drawNow(board);
     else if (known) dismissFailure(board);
     // After a failure, show why and let the person decide whether to try again.
-    else if (getJob(board)?.state !== "failed") startJob(board);
+    else if (getJob(board)?.state !== "failed") drawNow(board);
     return null;
   },
 
@@ -163,15 +178,22 @@ export const handlers: Handlers = {
     return null;
   },
 
-  chats: ({ board }) => listChats(board),
+  chats: ({ board }) => listChats(board, (chat) => asItIs(rootId(board), chat)),
 
   async chat({ board, chat }) {
     const found = await loadChat(board, chat);
     if (!found) throw new Error("This chat no longer exists.");
-    return found;
+    return asItIs(rootId(board), found);
   },
 
-  async ask({ board: boardId, chat: chatId, question, part }, { id, emit }) {
+  async workCode({ board, chat }) {
+    const copy = (await loadChat(board, chat)) && (await copyOf(rootId(board), chat));
+    if (!copy) throw new Error("This change is no longer here.");
+    return patchOf(copy);
+  },
+  settle: ({ board, chat, keep }) => settle(board, chat, keep),
+
+  async ask({ board: boardId, chat: chatId, question, part, make }, { id, emit }) {
     const board = await loadBoard(boardId);
     if (!board) throw new Error("This board no longer exists.");
     const abort = new AbortController();
@@ -183,6 +205,7 @@ export const handlers: Handlers = {
         chatId,
         question: question.slice(0, MAX_QUESTION_CHARS),
         part: board.parts.find((p) => p.id === part),
+        make,
         abort,
         emit,
       });

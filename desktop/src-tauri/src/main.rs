@@ -7,6 +7,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
 
 /// The program that reads repositories and talks to Claude. It speaks one JSON object per line.
 #[derive(Default)]
@@ -61,14 +62,22 @@ async fn choose_folder(window: WebviewWindow) -> Option<String> {
     Some(folder.to_string_lossy().into_owned())
 }
 
+/// Shows a message of the Mac, for when Claude is done and the person is in another app.
+#[tauri::command]
+fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Helper::default())
         .invoke_handler(tauri::generate_handler![
             send,
             choose_folder,
+            notify,
             update::new_version,
             update::install_update
         ])

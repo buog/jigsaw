@@ -1,7 +1,7 @@
 import type { Board, Flow, Job } from "./board";
 import type { News } from "./changes";
 import type { Difference } from "./explanation";
-import type { Chat, ChatSummary, Turn } from "./chat";
+import type { Chat, ChatSummary, Checklist, Plan, Turn, Work } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
@@ -46,7 +46,11 @@ export type Commands = {
   chats: { input: { board: string }; output: ChatSummary[] };
   chat: { input: { board: string; chat: string }; output: Chat };
   /** Asks in a chat, about a part or the whole board. A chat that does not exist yet is started. */
-  ask: { input: { board: string; chat: string; question: string; part?: string }; output: Turn };
+  ask: { input: Question; output: Turn };
+  /** The code a chat changed, as git prints it. */
+  workCode: { input: { board: string; chat: string }; output: string };
+  /** Puts the change of a chat into the person's folder, or takes it out again. */
+  settle: { input: { board: string; chat: string; keep: boolean }; output: Settled };
   stop: { input: { request: number }; output: null };
   settings: { input: Record<string, never>; output: Settings };
   /** Changes some settings and returns them all. */
@@ -97,11 +101,30 @@ export type BoardStatus = {
   outer?: OuterBoard[];
 };
 
+export type Question = {
+  board: string;
+  chat: string;
+  question: string;
+  part?: string;
+  /** Has the planned change made. "again" starts over from the code as it is now. */
+  make?: true | "again";
+};
+/** The files in which the person changed the same lines since. Nothing was done then. */
+export type Settled = { work: Work; clash?: string[] };
+
 /** What streams back while Claude answers. */
 export type AskEvent =
   | { type: "session"; id: string }
-  | { type: "progress"; text: string }
+  /** Something Claude did, and the file it changed. */
+  | { type: "progress"; text: string; file?: string }
+  /** The steps of the change, each time one is done. */
+  | { type: "checklist"; checklist: Checklist }
   | { type: "highlight"; parts: string[] }
+  /** What the chat is called from now on. */
+  | { type: "title"; title: string }
+  | { type: "plan"; plan: Plan }
+  /** Where the change of the chat stands. */
+  | { type: "work"; work: Work }
   /** Asks whether to show this. Without a flow, one has to be made first. */
   | { type: "offer"; title: string; flow?: Flow }
   /** Plays this now. */

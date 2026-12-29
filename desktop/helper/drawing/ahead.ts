@@ -1,7 +1,8 @@
 import type { Board } from "../../shared/board";
-import { insideId, rootId } from "../../shared/board-id";
+import { insideId, parentOf, rootId } from "../../shared/board-id";
 import { canLookInside } from "../../shared/inside";
 import { drawnInside, loadBoard } from "../storage/boards";
+import { loadSettings } from "../storage/settings";
 import { cancelJob, drawnAhead, getJob, startAhead } from "./jobs";
 
 /** Few enough to leave the computer, and a person's Claude plan, room for what they ask for. */
@@ -14,18 +15,41 @@ let failures = 0;
 let onScreen = "";
 /** Boards that failed or that a person stopped. They are drawn only when asked for. */
 const leftAlone = new Set<string>();
+/** Projects drawn since the app was opened. Their parts are all drawn, wherever the person goes meanwhile. */
+const justDrawn = new Set<string>();
 
-/** Draws the insides of the board on screen, so that looking inside need not wait. Going elsewhere changes what is next. */
+/**
+ * Draws the insides of the board on screen, so that looking inside need not wait, and then those of the other parts of
+ * its project. Only the first level is finished this way. Anything deeper is drawn while someone is there.
+ */
 export async function drawAhead(id: string) {
   onScreen = id;
-  const [board, drawn] = await Promise.all([loadBoard(id), drawnInside(id)]);
+  const [here, project] = await Promise.all([undrawnInside(id), undrawnInside(rootId(id))]);
   // Meanwhile the person may have gone elsewhere, or turned this off.
   if (onScreen !== id) return;
-  waiting = (board ? mostSeen(board) : [])
-    .filter((part) => canLookInside(id, part) && !drawn.includes(part.id))
-    .map((part) => insideId(id, part.id));
+  const others = waiting.filter((other) => justDrawn.has(parentOf(other)!.board));
+  waiting = [...new Set([...here, ...project, ...others])];
   failures = 0;
   next();
+}
+
+/** Goes on with the parts of a project once its own board is there, even if the person is looking at something else. */
+export async function drawPartsOf(root: string) {
+  if (!(await loadSettings()).drawAhead) return;
+  const parts = await undrawnInside(root);
+  if (!parts.length) return;
+  justDrawn.add(root);
+  waiting = [...new Set([...waiting, ...parts])];
+  failures = 0;
+  next();
+}
+
+/** The insides of a board that are worth drawing and not there yet. */
+async function undrawnInside(id: string) {
+  const [board, drawn] = await Promise.all([loadBoard(id), drawnInside(id)]);
+  return (board ? mostSeen(board) : [])
+    .filter((part) => canLookInside(id, part) && !drawn.includes(part.id))
+    .map((part) => insideId(id, part.id));
 }
 
 /** Picks up what an update kept from being drawn. */
@@ -36,6 +60,7 @@ export function carryOnAhead(root: string) {
 export function stopAhead() {
   onScreen = "";
   waiting = [];
+  justDrawn.clear();
   drawnAhead().forEach(cancelJob);
 }
 
@@ -45,6 +70,7 @@ export function leaveAlone(id: string) {
   waiting = waiting.filter((other) => other !== id);
 }
 export function forgetAhead(id: string) {
+  justDrawn.delete(rootId(id));
   waiting = waiting.filter((other) => rootId(other) !== rootId(id));
 }
 

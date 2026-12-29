@@ -15,7 +15,7 @@ type Props = Omit<ComponentProps<typeof Button>, "children" | "aria-label" | "si
  * Chevrons move between places, a magnifier looks inside a part, a double chevron tucks a panel away.
  * Extra props reach the button, so it can be a menu trigger.
  */
-export function IconButton({ icon: Icon, label, shortcut, filled, ...props }: Props) {
+export function IconButton({ icon: Icon, label, shortcut, filled, className, ...props }: Props) {
   return (
     <Button
       type="button"
@@ -24,8 +24,10 @@ export function IconButton({ icon: Icon, label, shortcut, filled, ...props }: Pr
       aria-label={label}
       title={shortcut ? `${label} (${shortcut})` : label}
       {...props}
+      // Seen on every surface, light and dark.
+      className={cn("hover:bg-foreground/10 dark:hover:bg-foreground/10", className)}
     >
-      <Icon className={cn("size-3.5", filled && "fill-current")} />
+      <Icon className={cn("size-4", filled && "fill-current")} />
     </Button>
   );
 }

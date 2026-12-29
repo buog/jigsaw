@@ -112,3 +112,43 @@ it("stops a drawing, keeps nothing of it, and does not start it again by itself"
   expect(parts().slice(1)).not.toContain("api");
   expect(await boards.loadBoard(inside("api"))).toBeNull();
 });
+it("draws the other parts of the project too while the person is inside one", async () => {
+  await boards.saveBoard(inside("web"), board);
+  await ahead.drawAhead(inside("web"));
+  for (let i = 0; i < 9; i++) {
+    await until(() => expect(started.length).toBeGreaterThan(i));
+    started[i].finish();
+  }
+  await until(() => expect(ahead.isDrawingAhead()).toBe(false));
+  // What is on screen comes first. They run two at a time, so further on the order can differ a little.
+  expect(parts().slice(0, 4)).toEqual([...new Set(parts().slice(0, 4))]);
+  expect((await boards.drawnInside(inside("web"))).toSorted()).toEqual(["api", "db", "jobs", "mail", "web"]);
+  expect((await boards.drawnInside(id)).toSorted()).toEqual(["api", "db", "jobs", "mail", "web"]);
+});
+it("goes on with a new project by itself, also when the person goes to another one", async () => {
+  const other = "acme--blog";
+  await boards.saveBoard(other, { ...board, parts: board.parts.filter((p) => p.id === "web") });
+  const { handlers } = await import("../helper/handlers");
+  await handlers.draw({ board: id, again: true }, { id: 1, emit: () => {} });
+  await until(() => expect(started).toHaveLength(1));
+  expect(parts()).toEqual([undefined]);
+  started[0].finish();
+  // Nobody has opened the board yet.
+  await until(() => expect(started).toHaveLength(3));
+  await ahead.drawAhead(other);
+  for (let i = 1; i < 7; i++) {
+    await until(() => expect(started.length).toBeGreaterThan(i));
+    started[i].finish();
+  }
+  await until(() => expect(ahead.isDrawingAhead()).toBe(false));
+  expect((await boards.drawnInside(id)).toSorted()).toEqual(["api", "db", "jobs", "mail", "web"]);
+  expect(await boards.drawnInside(other)).toEqual(["web"]);
+  await boards.deleteBoards(other);
+});
+it("draws no parts of a new project when that is turned off", async () => {
+  const { saveSettings } = await import("../helper/storage/settings");
+  await saveSettings({ drawAhead: false });
+  await ahead.drawPartsOf(id);
+  expect(ahead.isDrawingAhead()).toBe(false);
+  await saveSettings({ drawAhead: true });
+});

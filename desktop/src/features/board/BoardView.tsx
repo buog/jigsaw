@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/IconButton";
+import { RightPanelIcon } from "@/components/PanelIcon";
 import { cn } from "cn";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +9,7 @@ import type { OuterBoard } from "@shared/protocol";
 import { ActionMenu } from "@/components/ActionMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useShortcuts } from "@/lib/useShortcuts";
-import type { OnScreen } from "../chat/useChats";
+import type { OnScreen } from "../chat/chat-store";
 import { useDrawAhead } from "../drawing/useDrawAhead";
 import { useDrawings } from "../drawing/useDrawings";
 import { placeInside } from "../navigation/history";
@@ -52,7 +54,7 @@ export function BoardView(props: Props) {
   useDrawAhead(id);
   const controls = useBoardControls(board, canvas, arrival);
   const { state, selected, told } = controls;
-  const { highlight, showFlow } = controls;
+  const { highlight, showFlow, compare, showBoard } = controls;
   const comparison = useComparison(id, state.change, controls.compare);
   // One change at a time while it is open, and otherwise all that is new.
   const touched = [
@@ -63,9 +65,9 @@ export function BoardView(props: Props) {
     ...comparison.differences.map(({ part }) => part),
   ];
   useEffect(() => {
-    onScreen({ id, board, part: selected, highlight, showFlow });
+    onScreen({ id, board, part: selected, highlight, compare, showFlow, showBoard });
     return () => onScreen(null);
-  }, [id, board, selected, highlight, showFlow, onScreen]);
+  }, [id, board, selected, highlight, compare, showFlow, showBoard, onScreen]);
 
   function open(partId: string) {
     const part = findPart(board, partId);
@@ -96,6 +98,7 @@ export function BoardView(props: Props) {
   /** Goes to the whole project, where what is new is listed. */
   function showNews() {
     panel.onTab("changes");
+    panel.onHide(false);
     news.markTold();
     if (outside.length) navigation.goToLevel(1);
     else controls.showBoard();
@@ -170,6 +173,11 @@ export function BoardView(props: Props) {
               { label: "Settings", onSelect: settings.open },
             ]}
           />
+          <IconButton
+            icon={RightPanelIcon}
+            label={panel.hidden ? "Show panel" : "Hide panel"}
+            onClick={() => panel.onHide(!panel.hidden)}
+          />
         </TitleBar>
         {told && (
           <FlowPlayer
@@ -182,21 +190,23 @@ export function BoardView(props: Props) {
           />
         )}
       </main>
-      <SidePanel
-        boardId={id}
-        board={board}
-        outer={outer}
-        drawnInside={drawnInside}
-        drawingInside={drawingInside}
-        controls={controls}
-        panel={panel}
-        news={news}
-        comparison={comparison}
-        onOpen={open}
-        onStop={stop}
-        onOpenTable={openTable}
-        onOpenAllTables={openAllTables}
-      />
+      {!panel.hidden && (
+        <SidePanel
+          boardId={id}
+          board={board}
+          outer={outer}
+          drawnInside={drawnInside}
+          drawingInside={drawingInside}
+          controls={controls}
+          panel={panel}
+          news={news}
+          comparison={comparison}
+          onOpen={open}
+          onStop={stop}
+          onOpenTable={openTable}
+          onOpenAllTables={openAllTables}
+        />
+      )}
       {readPart && (
         <ChangedPartDialog
           board={id}
