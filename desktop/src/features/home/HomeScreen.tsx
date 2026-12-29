@@ -28,6 +28,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
         <IconButton icon={Settings} label="Settings" shortcut="⌘," onClick={settings.open} />
       </TitleBar>
       <main className="mx-auto flex h-full w-[380px] max-w-[calc(100%-32px)] flex-col justify-center gap-4 pb-16">
+        <h1 className="mb-2 text-center text-[22px] font-semibold tracking-tight">Build something amazing</h1>
         {ready ? <AddProject /> : setup && <SetUpClaude setup={setup} onDone={check} />}
         {error && <ErrorText className="px-1">{error}</ErrorText>}
         <PagedSection title="Projects" items={projects} pageSize={PROJECTS_PER_PAGE}>

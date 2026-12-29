@@ -1,8 +1,12 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { Part } from "@shared/board";
 import { brandOf, findBrands } from "@/features/brands/find-brands";
 import { toTags } from "@/features/brands/tags";
 import { readable } from "@/features/brands/readable";
+import { BrandLogo } from "@/features/brands/BrandLogo";
+import { LOGOS, type Brand } from "@/features/brands/logos";
 import { board } from "./fixtures";
 
 const part = (kind: Part["kind"], name: string, basics: Record<string, string> = {}): Part => ({
@@ -34,13 +38,15 @@ it("keeps the plain icon for the repository's own code, and where there is a cho
 it("finds every product in a list", () => {
   expect(named("Google, Okta, Microsoft or OpenID Connect")).toEqual(["google", "okta", "microsoft"]);
   expect(named("Pi 1.12.0, Claude Opus 5.6")).toEqual(["claude"]);
-  expect(named("Folder on disk, or an S3 bucket")).toEqual(["aws"]);
+  expect(named("Folder on disk, or an S3 bucket")).toEqual(["s3"]);
+  expect(named("AWS Lambda, Amazon SQS and AWS Fargate")).toEqual(["lambda", "sqs", "aws"]);
   expect(named("Go 1.25, React 19 and Bun")).toEqual(["go", "react", "bun"]);
 });
 it("does not take plain words for products", () => {
   expect(named("Go to checkout")).toEqual([]);
   expect(named("Express delivery, Linear layout")).toEqual([]);
   expect(named("Clerk at the desk")).toEqual([]);
+  expect(named("API Gateway, Lambda calculus")).toEqual([]);
   expect(named("Reactor, Postgresify")).toEqual([]);
 });
 it("uses a logo's own colour only where it can be seen", () => {
@@ -65,4 +71,13 @@ it("keeps what reads as a sentence in one tag", () => {
     "Every minute, and when needed",
   ])
     expect(tags(text)).toEqual([text]);
+});
+it("draws one-colour logos in their colour, and others with names of their own", () => {
+  const html = (brand: Brand) => renderToStaticMarkup(createElement(BrandLogo, { brand }));
+  expect(html("react")).toContain("--on-light");
+  expect(html("python")).toMatch(/viewBox="0 0 \d+ \d+"/);
+  for (const [brand, logo] of Object.entries(LOGOS)) {
+    expect(html(brand as Brand), brand).not.toMatch(/ID-|undefined/);
+    if ("box" in logo) expect(logo.svg, brand).not.toMatch(/script|https?:|\son\w+=/);
+  }
 });
