@@ -126,14 +126,6 @@ h1 {
   margin-top: 12px;
   font-size: 14px;
 }
-.try {
-  display: inline-block;
-  margin-top: 20px;
-  font-weight: 600;
-}
-.try:hover {
-  text-decoration-thickness: 3px;
-}
 .seam {
   display: block;
   width: 100%;
@@ -305,8 +297,7 @@ footer p {
     font-size: 20px;
   }
   .window,
-  .live,
-  .try {
+  .live {
     display: none;
   }
   .still,
