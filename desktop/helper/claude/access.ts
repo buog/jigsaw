@@ -13,11 +13,9 @@ export async function claudeEnvironment() {
 /** Drops variables of a Claude Code session this app may have been started from. */
 export function cleanEnvironment() {
   const inherited = /^CLAUDE(CODE$|_CODE_|_AGENT_)/;
-  const kept = Object.entries(process.env).filter(
-    ([key]) => !inherited.test(key) || key === "CLAUDE_CODE_OAUTH_TOKEN",
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !inherited.test(key) || key === "CLAUDE_CODE_OAUTH_TOKEN"),
   );
-  // The one in the app is only replaced together with the app.
-  return { ...Object.fromEntries(kept), DISABLE_AUTOUPDATER: "1" };
 }
 
 /** Leaves out any other login, and any other address the key could be sent to. */

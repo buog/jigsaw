@@ -7,7 +7,7 @@ import { PartIcon } from "../PartIcon";
 type Props = { part: Part; difference: Difference; onSelect(): void };
 
 /**
- * Lies over the card of a part and grows down, so the name of the group above stays readable.
+ * Takes the place of the card of a part. Never smaller, so wires still reach it, and it grows down, so the name of the group above stays readable.
  * The room below a card is enough for two lines each.
  */
 export const BeforeAndNow = ({ part, difference, onSelect }: Props) => (
@@ -16,7 +16,7 @@ export const BeforeAndNow = ({ part, difference, onSelect }: Props) => (
     data-part={part.id}
     onClick={onSelect}
     className={cn(
-      "absolute -top-1 left-0 z-10 w-full rounded-lg border bg-card px-3 py-1.5 text-left outline-none hover:border-foreground focus-visible:border-foreground",
+      "absolute top-0 left-0 z-10 min-h-full w-full rounded-lg border bg-card px-3 py-1.5 text-left outline-none hover:border-foreground focus-visible:border-foreground",
       difference.isNew ? "border-good ring-3 ring-good/20" : "border-muted-foreground",
     )}
   >

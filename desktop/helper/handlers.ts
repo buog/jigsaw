@@ -3,7 +3,7 @@ import { isBoardId, isFolder, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
 import { answerInChat } from "./claude/chat";
-import { checkSetup, signIn, stopSetup } from "./claude/setup";
+import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
 import { drawAhead, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
   cancelJob,
@@ -31,6 +31,7 @@ import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
 import { openInEditor } from "./storage/editor";
 import { readInside, resolveInside } from "./storage/repository";
 import { loadSettings, saveSettings } from "./storage/settings";
+import { startHistory } from "./drawing/update";
 import { isCommit } from "./storage/commits";
 import { forgetExplained, forgetVersions } from "./storage/versions";
 
@@ -124,6 +125,12 @@ export const handlers: Handlers = {
     return null;
   },
 
+  async startGit({ board }) {
+    if (!isBoardId(board) || !isFolder(board)) throw new Error("There is no such folder.");
+    await startHistory(rootId(board));
+    return null;
+  },
+
   async progress({ board }) {
     // The board is saved before its job ends, so look at the job first.
     const job = getJob(board);
@@ -188,6 +195,10 @@ export const handlers: Handlers = {
   saveSettings: (change) => saveSettings(change),
   account: async () => findAccount(),
   setup: () => checkSetup(),
+  async installClaude() {
+    await installClaude();
+    return null;
+  },
   async signIn() {
     await signIn();
     return null;

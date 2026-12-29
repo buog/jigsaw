@@ -11,7 +11,7 @@ import type { Navigation } from "../navigation/useNavigation";
 /** The board you are on. What it keeps here, the chat and the open tab, stays while you move between boards. */
 export function ProjectScreen({ id, navigation }: { id: string; navigation: Navigation }) {
   const [onScreen, setOnScreen] = useState<OnScreen | null>(null);
-  const [tab, setTab] = useState<PanelTab>("changes");
+  const [tab, setTab] = useState<PanelTab | null>(null);
   const chat = useChats(rootId(id), onScreen);
   const drawings = useDrawings();
   /** What to play once its board is on screen. */
@@ -40,7 +40,8 @@ export function ProjectScreen({ id, navigation }: { id: string; navigation: Navi
       onScreen={setOnScreen}
       news={news}
       resume={onScreen?.id === id ? onScreen.part?.id : undefined}
-      panel={{ chat, show, tab, onTab: setTab }}
+      // Without git, what the project is says more than why its changes are missing.
+      panel={{ chat, show, tab: tab ?? (news.noGit ? "details" : "changes"), onTab: setTab }}
     />
   );
 }

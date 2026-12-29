@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { runGit } from "./git";
 import { isPrivate } from "./private-files";
 
 const run = promisify(execFile);
@@ -14,7 +15,7 @@ const MAX_CHANGE_CHARS = 400_000;
 const MAX_FILES_SHOWN = 200;
 
 const git = (root: string, ...args: string[]) =>
-  run("git", ["-C", root, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", ...args], {
+  runGit(["-C", root, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", ...args], {
     // Never in the way of git commands that the person runs.
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
     timeout: TIME_LIMIT_MS,
@@ -25,7 +26,7 @@ const git = (root: string, ...args: string[]) =>
 export async function latestCommit(repo: string): Promise<string | null> {
   const options = { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: TIME_LIMIT_MS };
   const { stdout } = await run("gh", ["api", `repos/${repo}/commits/HEAD`, "--jq", ".sha"], options)
-    .catch(() => run("git", ["ls-remote", `https://github.com/${repo}.git`, "HEAD"], options))
+    .catch(() => runGit(["ls-remote", `https://github.com/${repo}.git`, "HEAD"], options))
     .catch(() => ({ stdout: "" }));
   return /^[0-9a-f]{40}/.exec(stdout)?.[0] ?? null;
 }

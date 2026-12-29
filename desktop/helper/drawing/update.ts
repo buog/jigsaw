@@ -15,6 +15,7 @@ import { codeRoot, commitOf } from "../storage/folders";
 import { isHalfway } from "../storage/local-git";
 import { repoDir, updateRepoDir } from "../storage/paths";
 import { loadSettings } from "../storage/settings";
+import { startGit } from "../storage/start-git";
 import { keepVersion, versionAt } from "../storage/versions";
 import { clone } from "../storage/repository";
 import { carryOnAhead } from "./ahead";
@@ -84,6 +85,23 @@ async function outdated(onScreen: string, sha: string) {
   return (await boardsInside(rootId(onScreen)))
     .filter(({ id, board }) => near(id) && board.sha !== sha && !failed(id, sha))
     .map(({ id }) => id);
+}
+
+/** Starts git in the person's folder. Boards that still fit the code belong to its first commit, so Claude need not look. */
+export async function startHistory(root: string) {
+  for (const id of drawnAhead()) if (rootId(id) === root) cancelJob(id);
+  if (isBusy(root)) throw new Error("Claude is still drawing this project. Try again once that is done.");
+  const dir = await codeRoot(root);
+  await startGit(dir);
+  const sha = await commitOf(dir);
+  const outer = await loadBoard(root);
+  for (const { id, board } of [
+    ...(outer ? [{ id: root, board: outer }] : []),
+    ...(await boardsInside(root)),
+  ]) {
+    const fits = await stillFits(dir, board);
+    if (fits) await saveBoard(id, { ...fits, sha });
+  }
 }
 
 /** Works from a new copy of the code, like a redraw, but looks only at what changed. */

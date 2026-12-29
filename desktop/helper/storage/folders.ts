@@ -1,13 +1,10 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { folderId, isFolder, rootId } from "../../shared/board-id";
+import { runGit } from "./git";
 import { FOLDERS_DIR, folderFile, repoDir } from "./paths";
-
-const run = promisify(execFile);
 
 /** Remembers a folder on this computer as a project, and returns its id. The same folder always gets the same id. */
 export async function addFolder(chosen: string) {
@@ -41,7 +38,7 @@ export async function codeRoot(id: string) {
 
 /** The commit a folder is on, or nothing if it is not a git repository. */
 export const commitOf = (root: string) =>
-  run("git", ["-C", root, "rev-parse", "HEAD"]).then(
+  runGit(["-C", root, "rev-parse", "HEAD"]).then(
     ({ stdout }) => stdout.trim(),
     () => "",
   );

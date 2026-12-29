@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { needGit, runGit } from "./git";
 import { REPOS_DIR } from "./paths";
 
 const run = promisify(execFile);
@@ -13,6 +14,7 @@ const MAX_FILE_CHARS = 2_000_000;
  * Symlinks become plain files, so a repository cannot point outside itself.
  */
 export async function clone(repo: string, dir: string) {
+  await needGit();
   await mkdir(REPOS_DIR, { recursive: true });
   await rm(dir, { recursive: true, force: true });
 
@@ -22,13 +24,13 @@ export async function clone(repo: string, dir: string) {
   try {
     await run("gh", ["repo", "clone", repo, dir, "--", ...flags], options).catch((e) => {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-      return run("git", ["clone", ...flags, `https://github.com/${repo}.git`, dir], options);
+      return runGit(["clone", ...flags, `https://github.com/${repo}.git`, dir], options);
     });
   } catch (e) {
     throw explainCloneError(repo, e);
   }
 
-  const { stdout } = await run("git", ["-C", dir, "rev-parse", "HEAD"]);
+  const { stdout } = await runGit(["-C", dir, "rev-parse", "HEAD"]);
   return stdout.trim();
 }
 

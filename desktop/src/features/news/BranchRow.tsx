@@ -2,6 +2,7 @@ import { GitBranch } from "lucide-react";
 import type { News } from "@shared/changes";
 import { ErrorText } from "@/components/ErrorText";
 import { Button } from "@/components/ui/button";
+import { UpdatingIcon } from "./UpdatingIcon";
 import type { ProjectNews } from "./useNews";
 
 const BUTTONS: Partial<Record<News["status"], string>> = { pull: "Pull", behind: "Update" };
@@ -21,10 +22,12 @@ export function BranchRow({ news: { now, updating, catchUp } }: { news: ProjectN
           <Button size="xs" variant="secondary" disabled={catchUp.busy} onClick={catchUp.run}>
             {catchUp.busy ? "Getting it" : button}
           </Button>
+        ) : updating ? (
+          <UpdatingIcon />
         ) : (
-          <span className="shrink-0 text-[12px] text-muted-foreground">
-            {updating ? "Updating" : now.status === "latest" && "Up to date"}
-          </span>
+          now.status === "latest" && (
+            <span className="shrink-0 text-[12px] text-muted-foreground">Up to date</span>
+          )
         )}
       </div>
       {catchUp.problem && <ErrorText className="mt-1 text-[12px]">{catchUp.problem}</ErrorText>}

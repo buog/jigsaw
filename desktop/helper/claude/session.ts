@@ -6,12 +6,14 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { isPrivate, PRIVATE_FILES } from "../storage/private-files";
+import { hiddenFromSearch, isPrivate, PRIVATE_FILES } from "../storage/private-files";
 import { resolveInside } from "../storage/repository";
 import { claudeEnvironment } from "./access";
 
 const READ_TOOLS = ["Read", "Grep", "Glob"];
 const SERVER = "board";
+/** They are all passed when Claude Code starts, and there is a limit to that. */
+const MOST_HIDDEN = 1000;
 type Tools = NonNullable<Parameters<typeof createSdkMcpServer>[0]["tools"]>;
 
 type Session = { root: string; model: string; system: string; tools: Tools; abort: AbortController };
@@ -21,6 +23,9 @@ type Session = { root: string; model: string; system: string; tools: Tools; abor
  * The repository is a stranger's code, so its settings, hooks, MCP servers and CLAUDE.md are not loaded.
  */
 export async function readOnlySession({ root, model, system, tools, abort }: Session): Promise<Options> {
+  const hidden = await hiddenFromSearch(root);
+  // With too many to name, better not to search inside files at all.
+  const readTools = hidden.length > MOST_HIDDEN ? READ_TOOLS.filter((tool) => tool !== "Grep") : READ_TOOLS;
   return {
     cwd: root,
     env: await claudeEnvironment(),
@@ -31,23 +36,34 @@ export async function readOnlySession({ root, model, system, tools, abort }: Ses
     settingSources: [],
     strictMcpConfig: true,
     skills: [],
-    tools: READ_TOOLS,
-    allowedTools: [...READ_TOOLS, `mcp__${SERVER}__*`],
+    tools: readTools,
+    allowedTools: [...readTools, `mcp__${SERVER}__*`],
     // Searches leave these out. Opening one directly is refused below.
-    disallowedTools: PRIVATE_FILES.map((pattern) => `Read(${pattern})`),
+    disallowedTools: [...PRIVATE_FILES, ...hidden.slice(0, MOST_HIDDEN).map(asPattern)].map(
+      (p) => `Read(${p})`,
+    ),
     permissionMode: "dontAsk",
     mcpServers: { [SERVER]: createSdkMcpServer({ name: SERVER, tools }) },
     hooks: { PreToolUse: [{ hooks: [onlyInside(root)] }] },
   };
 }
 
-/** The Claude Code that comes with the app. It is the one the SDK was made for. */
+/** A pattern for one path. Characters that mean something in a pattern or a list may be any character. */
+export const asPattern = (file: string) => `/${file.replace(/[^\p{L}\p{M}\p{N}/._-]/gu, "?")}`;
+
+/** Uses the Claude Code already installed on this computer. */
 export function findClaude() {
-  const claude = process.env.BOARD_CLAUDE;
-  if (!claude || !existsSync(claude))
-    throw new Error("A part of Jigsaw is missing. Download it again from the website.");
-  return claude;
+  const found = lookForClaude();
+  if (!found) throw new Error("Claude Code is not installed. The start screen helps you set it up.");
+  return found;
 }
+export const isInstalled = () => !!lookForClaude();
+
+const lookForClaude = () =>
+  (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .map((dir) => path.join(dir, "claude"))
+    .find(existsSync);
 
 /** Refuses any tool but ours, and any path outside the repository. */
 const onlyInside =

@@ -51,7 +51,7 @@ const answers: Answers = {
   settings: async () => defaults(),
   account: async () => null,
   apiKey: async () => null,
-  setup: async () => ({ signedIn: true }),
+  setup: async () => ({ installed: true, signedIn: true }),
   file: async ({ path }) => (await load(`files/${path}.txt`)).text(),
 };
 

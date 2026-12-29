@@ -3,12 +3,16 @@ import { delimiter } from "node:path";
 import { createInterface } from "node:readline";
 import { errorMessage } from "../shared/errors";
 import type { Command, Reply, Request } from "../shared/protocol";
+import { isInstalled } from "./claude/session";
+import { shellPath } from "./claude/shell-path";
 import { handlers, stopEverything } from "./handlers";
 
 // Apps opened from Finder get a bare PATH, without gh or claude.
 process.env.PATH = [`${homedir()}/.local/bin`, "/opt/homebrew/bin", "/usr/local/bin", process.env.PATH].join(
   delimiter,
 );
+// Asking the terminal takes a moment, so only when Claude Code is not in the usual places.
+if (!isInstalled()) process.env.PATH = [process.env.PATH, await shellPath()].filter(Boolean).join(delimiter);
 
 const send = (reply: Reply) => process.stdout.write(`${JSON.stringify(reply)}\n`);
 

@@ -16,8 +16,9 @@ type Seen = { key: string; since: string; told: string };
 export function useNews(project: string, board: string) {
   const follow = useSettings().settings?.followCode;
   /** Not there while it is being looked up. */
-  const [found, setFound] = useState<{ board: string; news: News | null }>();
-  const news = found?.news ?? null;
+  const [found, setFound] = useState<{ board: string; news: News | "no git" | null }>();
+  const noGit = found?.news === "no git";
+  const news = found && found.news !== "no git" ? found.news : null;
   const [seen, setSeen] = useState<Seen | null>(null);
 
   const ask = useCallback(async () => {
@@ -26,7 +27,7 @@ export function useNews(project: string, board: string) {
     const next = await call("news", { board, follow }).catch(() => null);
     const answer = { board, news: next };
     setFound((now) => (JSON.stringify(now) === JSON.stringify(answer) ? now : answer));
-    if (!next) return;
+    if (!next || next === "no git") return;
     const key = `seen-changes ${project} ${next.branch}`;
     // Seen for the first time, so nothing on it is new.
     const since = localStorage.getItem(key) ?? newestOf(next);
@@ -53,6 +54,7 @@ export function useNews(project: string, board: string) {
   }, [ask, soon]);
 
   const catchUp = useTask(() => call("catchUp", { board }).then(ask));
+  const startGit = useTask(() => call("startGit", { board }).then(ask));
 
   const newest = news && newestOf(news);
   const markTold = useCallback(() => {
@@ -68,8 +70,11 @@ export function useNews(project: string, board: string) {
   // Those that touched the board on screen. The answer may still be about the one before it.
   const here = isInside(board) ? (found?.board === board && news?.inside) || [] : changes;
   return {
-    /** False for a project without git. */
-    exists: !found || !!news,
+    /** False if nothing can be told, not even why. */
+    exists: !found || !!found.news,
+    /** Whether this is a folder that does not use git, so it has no history. */
+    noGit,
+    startGit,
     now: news,
     updating,
     /** The changes that touched the board on screen, in two lists: those since the last visit, and those before. */

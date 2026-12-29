@@ -1,67 +1,79 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Setup } from "@shared/settings";
 import { ErrorText } from "@/components/ErrorText";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/helper";
-import { KeyField } from "../settings/KeyField";
-import { useApiKey } from "../settings/useApiKey";
 import { useSettings } from "../settings/useSettings";
+import { InstallProgress } from "./InstallProgress";
 import { useTask } from "./useTask";
 
-/** Both ways look the same, as neither is the better one. */
-const WAY = "h-9 text-[13px] font-normal shadow-none";
+type SetUpClaudeProps = { setup: Setup; onDone(): Promise<void> };
 
-/** For someone new: connects Claude with a plan or an API key, and shows what comes next. It makes way once done. */
-export function SetUpClaude({ onDone }: { onDone(): Promise<void> }) {
+/**
+ * For someone new: signs in to Claude, while Claude Code is downloaded if this Mac does not have it. It makes way once
+ * done. An API key goes in Settings.
+ */
+export function SetUpClaude({ setup, onDone }: SetUpClaudeProps) {
   const { change } = useSettings();
-  const key = useApiKey();
-  const [askingKey, setAskingKey] = useState(false);
-
-  const login = useTask(async () => {
-    setAskingKey(false);
+  const install = useTask(() => call("installClaude", {}).then(onDone));
+  const signIn = useTask(async () => {
     await change({ runOn: "login" });
-    // Someone who uses Claude Code may be signed in already.
+    // Someone who used Claude Code before may still be signed in.
     if (!(await call("setup", {})).signedIn) await call("signIn", {});
     await onDone();
   });
-  const withKey = useTask(() => change({ runOn: "key" }).then(onDone));
-  const problem = login.problem || key.problem || withKey.problem;
+  /** Someone clicked before Claude Code was there. */
+  const [early, setEarly] = useState(false);
+  const waiting = early && !setup.installed;
 
+  // Nothing works without Claude Code, so it is not asked about. One may be going on from before a reload.
+  const started = useRef(false);
+  const missing = !setup.installed && setup.arrived === undefined;
+  useEffect(() => {
+    if (!missing || started.current) return;
+    started.current = true;
+    install.run();
+  }, [missing, install]);
+
+  const continued = useRef(false);
+  useEffect(() => {
+    if (!early || !setup.installed || continued.current) return;
+    continued.current = true;
+    signIn.run();
+  }, [early, setup.installed, signIn]);
+
+  // Someone who gave an API key in Settings only waits for Claude Code.
+  const hasKey = setup.signedIn && !setup.installed;
   return (
-    <ol className="space-y-4">
-      <li aria-current="step">
-        <span className="font-medium">Connect Claude</span>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {/* Stays usable while waiting, in case the browser was closed. */}
-          <Button variant="outline" className={WAY} disabled={withKey.busy} onClick={login.run}>
-            {login.busy ? "Open browser again" : "Sign in with Claude"}
-          </Button>
-          <Button
-            variant="outline"
-            className={WAY}
-            disabled={withKey.busy}
-            aria-expanded={askingKey}
-            // A key that was saved before need not be given again.
-            onClick={() => (key.ending ? withKey.run() : setAskingKey(true))}
-          >
-            Use an API key
+    <div className="space-y-4">
+      {signIn.busy ? (
+        <div className="flex h-9 items-center justify-between">
+          <span role="status">Sign in to Claude in your browser</span>
+          {/* In case the browser was closed. */}
+          <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={signIn.run}>
+            Open again
           </Button>
         </div>
-        {askingKey && !key.ending && (
-          <div className="mt-2">
-            <KeyField
-              saving={key.saving}
-              onSave={(text) => void key.save(text).then((saved) => saved && withKey.run())}
-            />
-          </div>
-        )}
-        {login.busy && !askingKey && (
-          <p role="status" className="mt-2 text-[12px] text-muted-foreground">
-            Continue in your browser
-          </p>
-        )}
-        {problem && <ErrorText className="mt-2 text-[12px]">{problem}</ErrorText>}
-      </li>
-      <li className="text-muted-foreground">Open a project</li>
-    </ol>
+      ) : (
+        !hasKey && (
+          <Button
+            variant="outline"
+            className="h-9 w-full text-[13px] font-normal shadow-none"
+            disabled={waiting}
+            onClick={() => (setup.installed ? signIn.run() : setEarly(true))}
+          >
+            {waiting ? "Your browser opens in a moment" : "Sign in with Claude"}
+          </Button>
+        )
+      )}
+      {signIn.problem && <ErrorText className="text-[12px]">{signIn.problem}</ErrorText>}
+      {!setup.installed && (
+        <InstallProgress
+          arrived={setup.arrived ?? null}
+          problem={install.problem}
+          onStartOver={install.run}
+        />
+      )}
+    </div>
   );
 }

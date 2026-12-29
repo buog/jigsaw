@@ -9,11 +9,12 @@ import { call } from "@/lib/helper";
 import { useDrawings } from "../drawing/useDrawings";
 import { projectPlace } from "../navigation/history";
 
-/** Open a GitHub repository or a folder on this Mac. If it is new, Claude draws it first. */
+/** Open a folder on this Mac, or a repository from GitHub. If it is new, Claude draws it first. */
 export function AddProject({ onOpened }: { onOpened?(): void }) {
   const drawings = useDrawings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fromGitHub, setFromGitHub] = useState(false);
 
   /** `find` gives the project's id, or null if the person changed their mind. */
   async function openProject(find: () => Promise<string | null>) {
@@ -37,17 +38,6 @@ export function AddProject({ onOpened }: { onOpened?(): void }) {
 
   return (
     <div className="space-y-2">
-      <PromptField
-        autoFocus
-        placeholder="GitHub repository"
-        label="GitHub repository, as owner/name or a link"
-        submitLabel="Open"
-        busy={busy}
-        onSubmit={(repo): false => {
-          void openProject(() => call("open", { repo }));
-          return false;
-        }}
-      />
       <Button
         variant="outline"
         className="h-9 w-full text-[13px] font-normal shadow-none"
@@ -57,6 +47,27 @@ export function AddProject({ onOpened }: { onOpened?(): void }) {
         <FolderOpen className="size-3.5" />
         Choose a folder
       </Button>
+      {fromGitHub ? (
+        <PromptField
+          autoFocus
+          placeholder="owner/name or a link"
+          label="GitHub repository, as owner/name or a link"
+          submitLabel="Open"
+          busy={busy}
+          onSubmit={(repo): false => {
+            void openProject(() => call("open", { repo }));
+            return false;
+          }}
+        />
+      ) : (
+        <Button
+          variant="ghost"
+          className="h-9 w-full text-[13px] font-normal text-muted-foreground"
+          onClick={() => setFromGitHub(true)}
+        >
+          Open from GitHub
+        </Button>
+      )}
       {error ? (
         <ErrorText className="px-1">{error}</ErrorText>
       ) : (

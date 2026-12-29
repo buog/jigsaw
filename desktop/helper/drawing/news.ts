@@ -12,21 +12,24 @@ import { changesOn } from "./quoted";
 import { followCode, newestCommit, tryAgain } from "./update";
 
 /** Where the code of a project stands. If `follow` is true, its board is brought up to date with it. */
-export async function newsOf(onScreen: string, follow: boolean): Promise<News | null> {
+export async function newsOf(onScreen: string, follow: boolean): Promise<News | "no git" | null> {
   const root = rootId(onScreen);
   const newest = await newestCommit(root);
   if (follow && newest) await followCode(onScreen, newest);
   const [board, dir] = await Promise.all([loadBoard(root), codeRoot(root).catch(() => null)]);
-  const branch = dir && (await branchOf(dir));
-  // Without git there is nothing to tell.
-  if (!board || !branch) return null;
+  if (!board || !dir) return null;
+  const branch = await branchOf(dir);
+  if (!branch) return isFolder(root) ? "no git" : null;
   const { sha } = board;
   // The person's own folder may have moved on since the board was drawn.
   const changes = await changesOf(root, board, dir);
   if (follow) startSorting(root, board, dir, changes);
   const site = (await siteOf(root)) ?? undefined;
   const inside = onScreen === root ? undefined : await changesInside(onScreen, dir, changes);
-  const about = { branch, site, sha, changes, inside, updating: isUpdating(root), sorting: isSorting(root) };
+  // Other boards of the project may still be catching up, but nobody is looking at those.
+  const shown = onScreen === root ? board : await loadBoard(onScreen);
+  const updating = isUpdating(root) && shown?.sha !== newest;
+  const about = { branch, site, sha, changes, inside, updating, sorting: isSorting(root) };
   if (newest && newest !== sha) return { ...about, status: "behind" };
   const pullable = isFolder(root) ? await canPull(dir) : newest ? false : null;
   return { ...about, status: pullable === null ? "unknown" : pullable ? "pull" : "latest" };

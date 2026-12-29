@@ -53,7 +53,7 @@ export function SidePanel(props: Props) {
   const { drawnInside, drawingInside, onStop } = props;
   const { selected: part } = controls;
   const { chat, onTab } = props.panel;
-  /** A table map has neither flows nor changes, and a folder without git has no changes. */
+  /** A table map has neither flows nor changes. */
   const has = { changes: props.news.exists && !board.map, flows: board.flows.length > 0 };
   const { tab: wanted } = props.panel;
   const tab = (wanted === "changes" || wanted === "flows") && !has[wanted] ? "details" : wanted;

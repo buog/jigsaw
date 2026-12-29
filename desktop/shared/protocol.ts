@@ -21,9 +21,11 @@ export type Commands = {
   ahead: { input: { board: string; on: boolean }; output: null };
   /**
    * The branch, what was merged lately and whether there is newer code. If `follow` is true, also starts bringing the
-   * board up to date. Null without git.
+   * board up to date. Null if it cannot be told.
    */
-  news: { input: { board: string; follow: boolean }; output: News | null };
+  news: { input: { board: string; follow: boolean }; output: News | "no git" | null };
+  /** Makes the person's folder a git repository, with a first commit. */
+  startGit: { input: { board: string }; output: null };
   /** What a change made different on this board, in words. Asks Claude the first time. */
   explain: { input: { board: string; sha: string }; output: Difference[] };
   /** The code of a change, without private files and those that cannot matter to a board. */
@@ -52,6 +54,7 @@ export type Commands = {
   /** The Claude account in use. Null if Claude Code cannot say. */
   account: { input: Record<string, never>; output: Account | null };
   setup: { input: Record<string, never>; output: Setup };
+  installClaude: { input: Record<string, never>; output: null };
   /** Opens the browser, and ends when the person has signed in there. */
   signIn: { input: Record<string, never>; output: null };
   /** The last characters of the API key, or null without one. */

@@ -56,22 +56,25 @@ export function PartCard({
 }: Props) {
   return (
     <div className="group/card absolute" style={style}>
-      <button
-        type="button"
-        aria-pressed={selected}
-        data-part={part.id}
-        // The second click of a double click looks inside, so it must not undo the first.
-        onClick={(e) => e.detail < 2 && onSelect()}
-        className={cn(
-          "flex size-full items-center gap-3 rounded-lg border bg-card px-3.5 text-left outline-none",
-          "transition-[border-color,box-shadow] duration-200 hover:border-ring focus-visible:border-foreground",
-          active && "border-muted-foreground",
-          selected && "border-foreground shadow-md",
-        )}
-      >
-        <CardLabel part={part} faded={faded} />
-      </button>
-      {difference && <BeforeAndNow part={part} difference={difference} onSelect={onSelect} />}
+      {difference ? (
+        <BeforeAndNow part={part} difference={difference} onSelect={onSelect} />
+      ) : (
+        <button
+          type="button"
+          aria-pressed={selected}
+          data-part={part.id}
+          // The second click of a double click looks inside, so it must not undo the first.
+          onClick={(e) => e.detail < 2 && onSelect()}
+          className={cn(
+            "flex size-full items-center gap-3 rounded-lg border bg-card px-3.5 text-left outline-none",
+            "transition-[border-color,box-shadow] duration-200 hover:border-ring focus-visible:border-foreground",
+            active && "border-muted-foreground",
+            selected && "border-foreground shadow-md",
+          )}
+        >
+          <CardLabel part={part} faded={faded} />
+        </button>
+      )}
       {changed && !difference && (
         <span className="pointer-events-none absolute -top-2 left-3 rounded-sm border bg-card px-1.5 text-[10px] leading-4 text-muted-foreground">
           Changed

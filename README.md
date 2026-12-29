@@ -14,7 +14,7 @@ Jigsaw is a Mac app. Point it at a GitHub repository or a folder, and Claude rea
 - **Check it.** Drawn parts link to the lines of code they came from.
 - **Ask.** Ask a question, or describe a fix and get a prompt for your coding agent. If the answer is about something that moves, Claude offers to play it on the board. Your chats are kept on your Mac.
 
-It only reads your code. It never changes a repository.
+It only reads your code, and never changes it.
 
 ## Play a flow
 
@@ -28,10 +28,10 @@ These pictures show Jigsaw, drawn by Jigsaw.
 
 ## Get started
 
-You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs [Claude Code](https://claude.com/claude-code), which comes with the app. On first launch you choose between the two.
+You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). On first launch you sign in with your Claude plan, and the app gets Claude Code if you do not have it yet. To use an API key, add it in Settings.
 
 1. [Download Jigsaw](https://getjigsaw.vercel.app/Jigsaw.dmg) and drag it to Applications.
-2. Open it and add a repository, such as `owner/name`, or choose a folder.
+2. Open it and choose a folder, or open a repository from GitHub, such as `owner/name`.
 
 To open private repositories, you also need the [GitHub CLI](https://cli.github.com).
 
@@ -54,9 +54,9 @@ open "desktop/src-tauri/target/release/bundle/macos/Jigsaw.app"
 
 ## What it uses
 
-Jigsaw comes with its own copy of Claude Code, just as Anthropic published it. If you already use Claude Code on your Mac, Jigsaw uses the account you are signed in to there. To pay per use instead, choose "API key" in Settings (⌘,) and paste an Anthropic API key. It is kept in your Mac's Keychain.
+Jigsaw runs the Claude Code on your Mac, with the account you are signed in to there. To pay per use instead, choose "API key" in Settings (⌘,) and paste an Anthropic API key. It is kept in your Mac's Keychain.
 
-**Boards follow your code.** A folder's board shows the branch you have checked out. After a checkout, a commit or a pull, Jigsaw lists what changed since you last looked, marks those parts, and has Claude update the board from those changes. Coming back to a branch brings its board back without Claude, and so do changes to only docs, tests or images. If GitHub has newer commits, a Pull button appears. Claude puts commits that belong together into one change and says what is different in plain words. Each change links to its pull request or commits on GitHub. Open a change to see, on the parts it affected, how they worked before and how they work now. Each comes with the changed lines that prove it. Claude writes that the first time you open it, and Jigsaw checks that the lines are really in the commit. Boards of repositories from GitHub follow the main branch there. To stop all this, turn off "Keep up to date" in Settings.
+**Boards follow your code.** A folder's board shows the branch you have checked out. After a checkout, a commit or a pull, Jigsaw lists what changed since you last looked, marks those parts, and has Claude update the board from those changes. Coming back to a branch brings its board back without Claude, and so do changes to only docs, tests or images. If GitHub has newer commits, a Pull button appears. Claude puts commits that belong together into one change and says what is different in plain words. Each change links to its pull request or commits on GitHub. Open a change to see, on the parts it affected, how they worked before and how they work now. Each comes with the changed lines that prove it. Claude writes that the first time you open it, and Jigsaw checks that the lines are really in the commit. Boards of repositories from GitHub follow the main branch there. To stop all this, turn off "Keep up to date" in Settings. A folder without git has no history to follow. Its Changes tab offers to start git there, which saves a first commit on your Mac.
 
 **Every drawing uses your Claude usage.** A repository takes a few minutes. While you look at a board, the insides of its parts are drawn in the background, two at a time, and that counts too. Turn off "Draw ahead" in Settings to stop that.
 

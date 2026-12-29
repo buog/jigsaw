@@ -29,7 +29,7 @@ export type News = {
   changes: Change[];
   /** When the inside of a part is on screen: the changes that touched it, with the parts in there. */
   inside?: Change[];
-  /** Whether the board is being brought up to date. */
+  /** Whether the board on screen is being brought up to date. */
   updating: boolean;
   /** Whether new commits are being sorted into changes. */
   sorting?: boolean;

@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
+import { runGit } from "./git";
 
-const run = promisify(execFile);
 const TIME_LIMIT_MS = 15_000;
 const PULL_TIME_LIMIT_MS = 120_000;
 const ASK_GITHUB_EVERY_MS = 60_000;
@@ -16,8 +14,8 @@ const env = () => ({
   GIT_OPTIONAL_LOCKS: "0",
 });
 const git = (root: string, args: string[], timeout = TIME_LIMIT_MS) =>
-  run("git", ["-C", root, "-c", "core.fsmonitor=false", ...args], { env: env(), timeout }).then(
-    ({ stdout }) => stdout.trim(),
+  runGit(["-C", root, "-c", "core.fsmonitor=false", ...args], { env: env(), timeout }).then(({ stdout }) =>
+    stdout.trim(),
   );
 const ask = (root: string, ...args: string[]) => git(root, args).catch(() => "");
 

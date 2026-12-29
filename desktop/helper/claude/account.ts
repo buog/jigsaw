@@ -5,7 +5,7 @@ import { findClaude } from "./session";
 
 const TIME_LIMIT_MS = 15_000;
 
-/** Asks Claude Code who is signed in. Null if it cannot say. */
+/** Asks Claude Code who is signed in. Null if it cannot say, as older versions cannot. */
 export function findAccount(): Promise<Account | null> {
   const options = { env: cleanEnvironment(), timeout: TIME_LIMIT_MS };
   return new Promise((resolve) =>

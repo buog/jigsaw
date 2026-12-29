@@ -1,11 +1,9 @@
-import { execFile } from "node:child_process";
 import path from "node:path";
-import { promisify } from "node:util";
 import type { Table } from "../../shared/tables";
+import { runGit } from "./git";
 import { readInside } from "./repository";
 import { shortName, tablesIn, viewsIn } from "./sql-tables";
 
-const run = promisify(execFile);
 const MAX_LIST_BYTES = 10_000_000;
 /** One look at a board asks several times. Changes in a person's own folder still show soon after. */
 const KEEP_MS = 5000;
@@ -57,7 +55,7 @@ const sqlFiles = async (root: string) =>
 
 /** What git knows or could add, so nothing ignored. Without git, nothing. */
 export const listFiles = (root: string): Promise<string[]> =>
-  run("git", ["-C", root, "-c", "core.fsmonitor=false", "ls-files", "-coz", "--exclude-standard"], {
+  runGit(["-C", root, "-c", "core.fsmonitor=false", "ls-files", "-coz", "--exclude-standard"], {
     maxBuffer: MAX_LIST_BYTES,
   }).then(
     ({ stdout }) => [...new Set(stdout.split("\0"))].filter(Boolean),

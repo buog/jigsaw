@@ -6,7 +6,8 @@ import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import type { Board } from "@shared/board";
 import { parseDiff } from "@shared/diff";
 import { changePage, githubPage } from "@shared/github";
-import { groupByDay } from "@/lib/day";
+import type { News } from "@shared/changes";
+import { todayAndEarlier } from "@/lib/day";
 import { board as saved } from "./fixtures";
 
 const { draw, groupCommits } = vi.hoisted(() => ({ draw: vi.fn(), groupCommits: vi.fn() }));
@@ -69,10 +70,11 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   for (const dir of all) await rm(dir, { recursive: true, force: true });
 });
+const newsOf = async (board: string, follow: boolean) => (await news.newsOf(board, follow)) as News;
 async function look(follow = true) {
   await news.newsOf(id, follow);
   await vi.waitFor(() => expect(jobs.isBusy(id)).toBe(false), 5000);
-  return (await news.newsOf(id, false))!;
+  return await newsOf(id, false);
 }
 
 it("tells the branch, its changes and that it is the latest", async () => {
@@ -149,10 +151,23 @@ it("lists inside a part only what touched it", async () => {
   });
   await writeFile(path.join(folder, "src/main.ts"), "start()\nmore()\n");
   git(folder, "commit", "-qam", "Elsewhere");
-  const now = (await news.newsOf(inside, false))!;
+  const now = await newsOf(inside, false);
   expect(now.changes.map((c) => c.title)).toEqual(["Elsewhere", "Second"]);
   expect(now.inside?.find((c) => c.title === "Second")?.parts).toEqual(["api"]);
   expect(now.inside?.find((c) => c.title === "Elsewhere")?.parts).not.toContain("api");
+});
+it("says it is updating only while the board on screen is old", async () => {
+  const inside = `${id}~api`;
+  await boards.saveBoard(inside, { ...drawn("first()", "2026-01-01T00:00:00Z"), sha: "old" });
+  let finish: (made: Board) => void = () => {};
+  draw.mockImplementation(() => new Promise<Board>((resolve) => (finish = resolve)));
+  await news.newsOf(inside, true);
+  await vi.waitFor(() => expect(draw).toHaveBeenCalled());
+  expect((await newsOf(inside, false)).updating).toBe(true);
+  expect((await newsOf(id, false)).updating).toBe(false);
+  finish({ ...drawn("first()", "2026-02-02T00:00:00Z"), sha: git(folder, "rev-parse", "HEAD") });
+  await vi.waitFor(() => expect(jobs.isBusy(id)).toBe(false));
+  expect((await newsOf(inside, false)).updating).toBe(false);
 });
 it("reads what one commit changed, without secrets", async () => {
   const { changedIn } = await import("../helper/storage/commits");
@@ -208,19 +223,18 @@ it("shows only what is different in a file that moved, and nothing from one that
   });
   expect(patch).not.toContain("hidden");
 });
-it("puts changes under their day", () => {
+it("puts changes under Today or Earlier", () => {
   const now = new Date(2026, 11, 27, 12);
   const at = (day: number) => ({ at: new Date(2026, 11, day, 9).toISOString() });
-  const groups = groupByDay([at(27), at(27), at(26), at(24)], now);
-  expect(groups.map((g) => [g.day, g.items.length])).toEqual([
+  const groups = todayAndEarlier([at(27), at(27), at(26), at(24)], now);
+  expect(groups.map((g) => [g.title, g.items.length])).toEqual([
     ["Today", 2],
-    ["Yesterday", 1],
-    ["Dec 24", 1],
+    ["Earlier", 2],
   ]);
 });
 it("links a change to GitHub only once it was pushed there", async () => {
   await commit("Mine", "first()\ntwo()\nmine()\n");
-  const { changes, site } = (await news.newsOf(id, false))!;
+  const { changes, site } = await newsOf(id, false);
   expect(changes.map(({ title, local }) => [title, local])).toEqual([
     ["Mine", true],
     ["Second", undefined],
@@ -252,8 +266,8 @@ it("finds the page of a repository on GitHub, without any password in the addres
 });
 it("shows commits that belong together as one change, and asks about each only once", async () => {
   const titles = async (follow = true) =>
-    (await news.newsOf(id, follow))!.changes.map(({ title, shas = [] }) => [title, shas.length]);
-  const settled = () => vi.waitFor(async () => expect((await news.newsOf(id, false))!.sorting).toBe(false));
+    (await newsOf(id, follow)).changes.map(({ title, shas = [] }) => [title, shas.length]);
+  const settled = () => vi.waitFor(async () => expect((await newsOf(id, false)).sorting).toBe(false));
   const together = (title: string, count: number) =>
     groupCommits.mockImplementationOnce(async (_root, _summary, commits: { sha: string }[]) => [
       { title, shas: commits.slice(0, count).map(({ sha }) => sha) },
@@ -278,7 +292,7 @@ it("shows commits that belong together as one change, and asks about each only o
     ["Older", 0],
   ]);
   expect(groupCommits).toHaveBeenCalledTimes(2);
-  const [change] = (await news.newsOf(id, false))!.changes;
+  const [change] = (await newsOf(id, false)).changes;
   expect([change.before, change.sha]).toEqual([
     git(folder, "rev-parse", "HEAD~2"),
     git(folder, "rev-parse", "HEAD"),

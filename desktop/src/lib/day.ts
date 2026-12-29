@@ -9,14 +9,11 @@ export function dayOf(at: string, now = new Date()) {
   return day.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/** Things under the day they happened, in the order they came. */
-export function groupByDay<T extends { at: string }>(items: T[], now = new Date()) {
-  const groups: { day: string; items: T[] }[] = [];
-  for (const item of items) {
-    const day = dayOf(item.at, now);
-    const known = groups.find((group) => group.day === day);
-    if (known) known.items.push(item);
-    else groups.push({ day, items: [item] });
-  }
-  return groups;
+/** Things from today, and all before that. Leaves out what is empty. */
+export function todayAndEarlier<T extends { at: string }>(items: T[], now = new Date()) {
+  const isToday = ({ at }: T) => dayOf(at, now) === "Today";
+  return [
+    { title: "Today", items: items.filter(isToday) },
+    { title: "Earlier", items: items.filter((item) => !isToday(item)) },
+  ].filter((group) => group.items.length);
 }
