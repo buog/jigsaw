@@ -1,5 +1,6 @@
 import type { Shape } from "@shared/arrangement";
 import type { Board, Flow, Step } from "@shared/board";
+import type { FlowPair, Version } from "@shared/explanation";
 
 type Move = Step["moves"][number];
 
@@ -41,14 +42,32 @@ export function flowsThrough(board: Board, members: string[]): Flow[] {
       const moves = step.moves.filter(passes);
       if (!moves.length) return [];
       const focus = [...new Set([...members, ...moves.flatMap(endsOf)])];
-      const lines = step.lines
-        .filter((line) => focus.includes(line.part))
-        // A line waits for a number of moves, and some of those may be gone.
-        .map((line) => ({ ...line, after: step.moves.slice(0, line.after).filter(passes).length }));
-      return [{ ...step, focus, moves, lines }];
+      // They wait for a number of moves, and some of those may be gone.
+      const kept = <T extends { part: string; after: number }>(things: T[]) =>
+        things
+          .filter(({ part }) => focus.includes(part))
+          .map((one) => ({ ...one, after: step.moves.slice(0, one.after).filter(passes).length }));
+      return [{ ...step, focus, moves, lines: kept(step.lines), fills: kept(step.fills ?? []) }];
     });
     return steps.length ? [{ ...flow, steps }] : [];
   });
+}
+
+/** What a step shows on the board. Its text may be put differently where nothing else is. */
+const shows = (step?: Step) =>
+  step &&
+  JSON.stringify([
+    step.moves.map(({ wire, back, label }) => [wire, !!back, label]),
+    step.lines.map(({ part, text }) => [part, text]),
+    step.fills?.map(({ part, to }) => [part, to]) ?? [],
+  ]);
+/** The step to start from, so that nobody first watches what is the same before and now. */
+export function firstDifferent(pair: FlowPair, version: Version) {
+  const { steps } = pair[version];
+  const other = pair[version === "now" ? "before" : "now"].steps;
+  const first = steps.findIndex((step, i) => shows(step) !== shows(other[i]));
+  // The other one goes on where this one stops.
+  return first < 0 ? steps.length - 1 : first;
 }
 
 /** Whether a board still has every part and wire of a flow. */
@@ -56,6 +75,8 @@ export function fitsBoard(board: Board, flow: Flow) {
   const parts = new Set(board.parts.map((p) => p.id));
   const wires = new Set(board.wires.map((w) => w.id));
   return flow.steps.every(
-    ({ focus, moves }) => focus.every((id) => parts.has(id)) && moves.every(({ wire }) => wires.has(wire)),
+    ({ focus, moves, fills = [] }) =>
+      [...focus, ...fills.map(({ part }) => part)].every((id) => parts.has(id)) &&
+      moves.every(({ wire }) => wires.has(wire)),
   );
 }

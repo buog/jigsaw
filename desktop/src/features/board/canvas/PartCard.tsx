@@ -8,6 +8,7 @@ import { SpinnerOrStop } from "@/components/SpinnerOrStop";
 import type { StatusLine } from "../story/timeline";
 import { BeforeAndNow } from "./BeforeAndNow";
 import { CardLabel } from "./CardLabel";
+import type { Filled } from "./LevelBoxes";
 
 const TONES: Record<Tone, string> = { normal: "", good: "text-good", bad: "text-bad" };
 
@@ -27,6 +28,8 @@ type Props = {
   changed: boolean;
   /** What the change being looked at did to it. */
   difference?: Difference;
+  /** How full it is in the flow being told. */
+  level?: Filled;
   status: StatusLine[];
   onSelect(): void;
   onOpen(): void;
@@ -49,6 +52,7 @@ export function PartCard({
   drawingInside,
   changed,
   difference,
+  level,
   status,
   onSelect,
   onOpen,
@@ -72,7 +76,7 @@ export function PartCard({
             selected && "border-foreground shadow-md",
           )}
         >
-          <CardLabel part={part} faded={faded} />
+          <CardLabel part={part} faded={faded} level={level} />
         </button>
       )}
       {changed && !difference && (
@@ -99,7 +103,7 @@ export function PartCard({
 
 function StatusNote({ lines }: { lines: StatusLine[] }) {
   return (
-    <div className="absolute top-full left-3.5 z-10 -mt-1.5 max-w-full rounded-md border bg-card px-2 py-0.5 font-mono text-[11px] leading-[18px] shadow-sm">
+    <div className="absolute top-full left-3.5 z-10 -mt-1.5 max-w-full rounded-md border bg-card px-2 py-0.5 text-[12px] font-medium leading-[18px] shadow-sm">
       {lines.map((line) => (
         <div key={line.text} className={cn("truncate", TONES[line.tone])}>
           {line.text}

@@ -12,6 +12,40 @@ const Proof = z.object({
 const Tone = z.enum(["normal", "good", "bad"]);
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/);
 
+/** The most boxes a card has room for. */
+export const MAX_BOXES = 10;
+/** How full a part is after something happened, shown as little boxes on its card. */
+const Fill = z.object({
+  part: z.string(),
+  what: z
+    .string()
+    .max(20)
+    .describe(
+      "What the boxes are, in one to three plain words: 'waiting jobs', 'running', 'tries'. The number is shown behind it. The same for this part in the whole flow",
+    ),
+  to: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_BOXES)
+    .describe("How many boxes are full from then on, until another step changes it. It starts at 0"),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_BOXES)
+    .optional()
+    .describe("Only a limit that a quote shows, such as 5 tries or 2 at once. Shown as empty boxes"),
+  after: z
+    .number()
+    .int()
+    .min(0)
+    .describe(
+      "The move of this step that brings or takes them, counted from 1. 0 for how it is at the start",
+    ),
+  tone: Tone.optional(),
+});
+
 /** One thing a part contains, such as a route or a table. */
 export const Row = z.object({
   label: z.string().max(40),
@@ -37,6 +71,7 @@ export const KINDS = [
   "person",
   "app",
   "cli",
+  "agent",
   "service",
   "worker",
   "store",
@@ -71,7 +106,11 @@ export const BoardSpec = z.object({
       z.object({
         id,
         group: z.string(),
-        kind: z.enum(KINDS),
+        kind: z
+          .enum(KINDS)
+          .describe(
+            "What kind of thing it is. People read this beside its icon. app: has a screen people open. cli: used from a terminal. agent: an AI that decides by itself what to do next, whatever sets it off. service: something outside its program, such as another program or machine, contacts it directly and waits for the answer. worker: does work in the background, and is no AI. store: keeps data. queue: holds work that waits. model: an AI model. external: a product someone else makes and runs. module: code that only its own program uses, even if it is important. An agent that others make and people work in is external",
+          ),
         name: z.string().max(21).describe("What it is, in plain words. Never a function, file or table name"),
         short: z
           .string()
@@ -159,6 +198,17 @@ export const BoardSpec = z.object({
                       .max(34)
                       .describe("What travels, in plain words. A real route is fine, a function name is not"),
                     tone: Tone.optional(),
+                    count: z
+                      .number()
+                      .int()
+                      .min(1)
+                      .max(5)
+                      .optional()
+                      .describe("Set to 2 to 5 when several travel one after another, such as a batch"),
+                    together: z
+                      .boolean()
+                      .optional()
+                      .describe("True when it starts at the same time as the move before it"),
                   }),
                 )
                 .max(6),
@@ -177,6 +227,13 @@ export const BoardSpec = z.object({
                 )
                 .max(5)
                 .describe("Short status lines that appear inside a part"),
+              fills: z
+                .array(Fill)
+                .max(4)
+                .optional()
+                .describe(
+                  "Parts where several things wait, run at once or run out. Only if how much is there explains something",
+                ),
               proof: Proof,
             }),
           )

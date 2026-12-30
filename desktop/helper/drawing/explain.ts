@@ -1,9 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { z } from "zod";
 import type { Board } from "../../shared/board";
 import { rootId } from "../../shared/board-id";
 import type { Change } from "../../shared/changes";
-import { Explanation, type Difference } from "../../shared/explanation";
+import { ChangeExplanation, type Difference, type Explained } from "../../shared/explanation";
 import { parseDiff } from "../../shared/diff";
 import { quotedFiles } from "../../shared/quoted-files";
 import { EXPLAIN_CHANGE, explainRequest } from "../claude/prompts";
@@ -13,12 +14,12 @@ import { changedIn, cut, filesAddedIn, MAX_PATCH_CHARS } from "../storage/commit
 import { codeRoot } from "../storage/folders";
 import { explainedFile } from "../storage/paths";
 import { changesOf } from "./changes";
-import { brokenDifferences } from "./rules";
+import { brokenDifferences, brokenWatch, mayBeWatched } from "./rules";
 
-const working = new Map<string, Promise<Difference[]>>();
+const working = new Map<string, Promise<Explained>>();
 
 /** What a change made different on a board, part by part. Worked out by Claude once, and then kept. */
-export function explain(boardId: string, sha: string): Promise<Difference[]> {
+export function explain(boardId: string, sha: string): Promise<Explained> {
   const key = `${boardId} ${sha}`;
   const started = working.get(key) ?? work(boardId, sha).finally(() => working.delete(key));
   working.set(key, started);
@@ -32,18 +33,18 @@ export async function changedCode(boardId: string, sha: string): Promise<string>
 }
 
 /** Counts up when what is kept no longer has all that is asked for. */
-const VERSION = 2;
-type Kept = { version: number; differences: Difference[] };
+const VERSION = 4;
+type Kept = { version: number } & Explained;
 
-async function work(boardId: string, sha: string) {
+async function work(boardId: string, sha: string): Promise<Explained> {
   const [board, change] = await find(boardId, sha);
-  const file = explainedFile(boardId, change.shas ? `${sha}-${change.shas.length}` : sha);
+  const file = explainedFile(boardId, nameOf(change));
   const kept = await readFile(file, "utf8")
     .then((text) => JSON.parse(text) as Kept)
     .catch(() => null);
   // The board may have been drawn again since, with other parts.
   const fits = kept?.version === VERSION && kept.differences.every(({ part }) => has(board, part));
-  if (fits) return kept.differences;
+  if (fits) return { differences: kept.differences, watch: kept.watch };
 
   const { root, patch } = await readChange(boardId, board, change);
   const made = await filesAddedIn(root, change.before!, sha);
@@ -51,20 +52,22 @@ async function work(boardId: string, sha: string) {
   const newParts = board.parts
     .filter((p) => !["person", "model"].includes(p.kind) && p.proof.every(({ file: f }) => made.has(f)))
     .map(({ id }) => id);
-  const differences = patch ? await askClaude({ root, board, change, patch, newParts }) : [];
+  const explained = patch ? await askClaude({ root, board, change, patch, newParts }) : { differences: [] };
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify({ version: VERSION, differences } satisfies Kept));
-  return differences;
+  await writeFile(file, JSON.stringify({ version: VERSION, ...explained } satisfies Kept));
+  return explained;
 }
+/** A change of several commits can still grow. */
+export const nameOf = ({ sha, shas }: Change) => (shas ? `${sha}-${shas.length}` : sha);
 const has = (board: Board, part: string) => board.parts.some(({ id }) => id === part);
 
-async function find(boardId: string, sha: string): Promise<[Board, Change]> {
+export async function find(boardId: string, sha: string): Promise<[Board, Change]> {
   const [board, change] = await Promise.all([loadBoard(boardId), findChange(boardId, sha)]);
   if (!board || !change) throw new Error("This change is no longer listed.");
   return [board, change];
 }
 
-async function readChange(boardId: string, board: Board, { before, sha }: Change) {
+export async function readChange(boardId: string, board: Board, { before, sha }: Change) {
   const root = await codeRoot(boardId);
   const changed = before && (await changedIn(root, before, sha, quotedFiles(board)));
   if (!changed) throw new Error("The code of this change is not here yet. Try again in a moment.");
@@ -78,6 +81,7 @@ async function findChange(boardId: string, sha: string): Promise<Change | undefi
   return changes.find((change) => change.sha === sha);
 }
 
+type Answer = z.infer<typeof ChangeExplanation>;
 type Subject = {
   root: string;
   board: Board;
@@ -87,16 +91,30 @@ type Subject = {
   newParts: string[];
 };
 
-function askClaude({ root, board, change, patch, newParts }: Subject): Promise<Difference[]> {
+function askClaude({ root, board, change, patch, newParts }: Subject): Promise<Explained> {
   const check = (some: Difference[]) => brokenDifferences(board, { files: parseDiff(patch), newParts }, some);
+  /** Whether Claude was asked to think again about what can be watched. It may have a reason to say no. */
+  let asked = false;
+  function askToWatch({ differences, watch }: Answer) {
+    if (asked || watch || board.map || !mayBeWatched(board, differences)) return [];
+    asked = true;
+    return [
+      "watch: parts that work differently now are connected to each other. Does something travel between them in another way than before? If so, say what happens. If not, submit the same again",
+    ];
+  }
   return askFor({
     root,
     system: EXPLAIN_CHANGE,
     prompt: explainRequest(board, change.title, cut(patch, MAX_PATCH_CHARS), newParts),
-    tool: { name: "submit_differences", about: "Submit what is different.", shape: Explanation.shape },
-    check: ({ differences }) => check(differences),
+    tool: { name: "submit_differences", about: "Submit what is different.", shape: ChangeExplanation.shape },
+    check: (answer) => [...check(answer.differences), ...brokenWatch(answer.watch), ...askToWatch(answer)],
     // After the last try, what is right is still worth showing.
-    accept: ({ differences }) => differences.filter((one) => !check([one]).length),
+    accept(answer) {
+      const differences = answer.differences.filter((one) => !check([one]).length);
+      // A map of tables has no flows.
+      const canWatch = differences.length && !board.map && !brokenWatch(answer.watch).length;
+      return { differences, watch: canWatch ? (answer.watch ?? undefined) : undefined };
+    },
     failure: "Claude could not say what is different. Try again.",
   });
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, type RefObject } from "react";
 import type { Board, Flow } from "@shared/board";
+import type { FlowPair, Version } from "@shared/explanation";
 import type { Crumb } from "../navigation/path";
 import { boardReducer, initialState } from "./board-state";
 import type { CanvasHandle } from "./canvas/BoardCanvas";
 import { findGroup, findPart, partsAround, partsIn } from "./model";
-import { fitsBoard, flowsThrough } from "./story/steps";
+import { firstDifferent, fitsBoard, flowsThrough } from "./story/steps";
 
 /** What a person is looking at on a board, and everything they can do there. Each move also points the camera. */
 export function useBoardControls(
@@ -25,7 +26,8 @@ export function useBoardControls(
   /** The flows to choose from now. */
   const flows = state.within ? partFlows : board.flows;
   /** Missing at rest. */
-  const told = state.telling ? (state.shown ?? flows[state.flow]) : undefined;
+  const { compared } = state;
+  const told = state.telling ? (compared?.[compared.version] ?? state.shown ?? flows[state.flow]) : undefined;
   const showAll = useCallback(() => canvas.current?.showAll(), [canvas]);
 
   useEffect(() => {
@@ -48,6 +50,21 @@ export function useBoardControls(
     },
     [canvas],
   );
+  /** Plays what an open change made different, as it was. */
+  const comparePair = useCallback(
+    (change: string, pair: FlowPair) => {
+      dispatch({ type: "comparePair", change, pair });
+      canvas.current?.goTo(firstDifferent(pair, "before"));
+      showAll();
+    },
+    [canvas, showAll],
+  );
+  function showVersion(version: Version) {
+    if (!compared) return;
+    dispatch({ type: "showVersion", version });
+    canvas.current?.goTo(firstDifferent(compared, version));
+    showAll();
+  }
   /** Plays a flow that came with an answer. False if the board has changed too much for it. */
   const showFlow = useCallback(
     (flow: Flow) => {
@@ -75,10 +92,16 @@ export function useBoardControls(
   const focused = !!state.selected || state.highlighted.length > 0 || !!state.change || state.telling;
   /** One step back towards the whole board: from the part, what an answer pointed at, or the flow. */
   function goBack() {
+    if (compared) return stopTelling();
     dispatch({
       type: state.selected || state.highlighted.length || state.change ? "clearSelection" : "stopTelling",
     });
     showAll();
+  }
+  /** Ends the flow. If it showed a change, that change is on the board again. */
+  function stopTelling() {
+    dispatch({ type: "stopTelling" });
+    if (compared?.parts.length) canvas.current?.lookAt(compared.parts);
   }
   /** Selecting a part again lets go of it. */
   function togglePart(part: string) {
@@ -127,6 +150,8 @@ export function useBoardControls(
     focused,
     highlight,
     compare,
+    comparePair,
+    showVersion,
     showFlow,
     lookAtSelected,
     select,
@@ -137,7 +162,7 @@ export function useBoardControls(
     startPartFlow,
     togglePlay,
     goToStep,
-    stopTelling: () => dispatch({ type: "stopTelling" }),
+    stopTelling,
     showBoard,
     onStep: (step: number) => dispatch({ type: "stepped", step }),
     onEnd: () => dispatch({ type: "ended" }),

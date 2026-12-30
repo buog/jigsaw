@@ -146,9 +146,14 @@ async function verifyFlows(
       const isKnownWire = (id: string) => wireById.has(id) || (report(where, `unknown wire ${id}`), false);
       const moves = step.moves.filter((m) => isKnownWire(m.wire));
       const lines = step.lines.filter((l) => isKnownPart(l.part));
+      const fills = step.fills?.filter((f) => isKnownPart(f.part));
       const ends = moves.flatMap((m) => [wireById.get(m.wire)!.from, wireById.get(m.wire)!.to]);
-      const focus = [...new Set([...step.focus.filter(isKnownPart), ...ends, ...lines.map((l) => l.part)])];
-      if (focus.length) steps.push({ ...step, moves, lines, focus, proof });
+      // What was in there from the start needs no attention.
+      const filled = fills?.flatMap(({ part, after }) => (after ? part : [])) ?? [];
+      const focus = [
+        ...new Set([...step.focus.filter(isKnownPart), ...ends, ...lines.map((l) => l.part), ...filled]),
+      ];
+      if (focus.length) steps.push({ ...step, moves, lines, ...(fills && { fills }), focus, proof });
     }
     if (steps.length > 1) flows.push({ ...flow, steps });
     else report(`flow ${flow.id}`, "fewer than two steps are backed by code");
@@ -156,21 +161,26 @@ async function verifyFlows(
   return flows;
 }
 
-/** Checks one flow against a board that is already drawn. */
-export async function verifyFlow(root: string, board: Board, flow: FlowSpec) {
+/** Checks one flow against a board that is already drawn. `read` gets files from elsewhere than the folder. */
+export async function verifyFlow(root: string, board: Board, flow: FlowSpec, read?: ReadFile) {
   const problems: string[] = [];
   const report: Report = (where, problem) => void problems.push(`${where}: ${problem}`);
   const { parts, wires } = board;
-  const [found] = await verifyFlows({ flows: [flow] }, parts, wires, new QuoteFinder(root), report);
+  const [found] = await verifyFlows({ flows: [flow] }, parts, wires, new QuoteFinder(root, read), report);
   return { flow: found as Flow | undefined, problems };
 }
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 
+type ReadFile = (file: string) => Promise<string | null>;
+
 /** Looks quotes up in the repository. Spacing may differ; the words may not. */
 export class QuoteFinder {
   private readonly files = new Map<string, Promise<string[] | null>>();
-  constructor(private readonly root: string) {}
+  constructor(
+    root: string,
+    private readonly read: ReadFile = (file) => readInside(root, file),
+  ) {}
 
   async find({ file: path, quote }: Quote, where: string, report: Report): Promise<Found | null> {
     const file = path.replace(/^\.?\//, "");
@@ -190,7 +200,7 @@ export class QuoteFinder {
   private linesOf(file: string) {
     const known = this.files.get(file);
     if (known) return known;
-    const lines = readInside(this.root, file).then((text) => text?.split("\n").map(squash) ?? null);
+    const lines = this.read(file).then((text) => text?.split("\n").map(squash) ?? null);
     this.files.set(file, lines);
     return lines;
   }

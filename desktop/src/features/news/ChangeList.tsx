@@ -9,9 +9,9 @@ import { ChangeDetails } from "./ChangeDetails";
 import type { Comparison } from "./useComparison";
 
 type Props = {
-  changes: Change[];
-  /** Whether it came since the person last looked. */
-  isNew(change: Change): boolean;
+  /** Those that came since the person last looked. */
+  fresh: Change[];
+  earlier: Change[];
   boardId: string;
   /** The page of the project on GitHub, if it has one. */
   site?: string;
@@ -22,11 +22,14 @@ type Props = {
   onClose(): void;
 };
 
-/** What was committed or merged, newest first. One of them can be open. */
-export const ChangeList = ({ changes, isNew, boardId, site, board, comparison, onCompare, onClose }: Props) =>
-  changes.length > 0 && (
+/** What was committed or merged, newest first, with what is new on top. One of them can be open. */
+export function ChangeList(props: Props) {
+  const { fresh, earlier, boardId, site, board, comparison, onCompare, onClose } = props;
+  const groups = [...(fresh.length ? [{ title: "New", items: fresh }] : []), ...todayAndEarlier(earlier)];
+  if (!groups.length) return null;
+  return (
     <div className="space-y-4">
-      {todayAndEarlier(changes).map(({ title, items }) => (
+      {groups.map(({ title, items }) => (
         <Section key={title} title={title}>
           <ul className="-mx-2.5 space-y-0.5">
             {items.map((change) => {
@@ -43,14 +46,6 @@ export const ChangeList = ({ changes, isNew, boardId, site, board, comparison, o
                       title={change.commits?.join("\n")}
                       onClick={() => (open ? onClose() : onCompare(sha, parts))}
                     >
-                      {isNew(change) && (
-                        <span
-                          role="img"
-                          aria-label="New"
-                          title="New since last time"
-                          className="size-1.5 shrink-0 rounded-full bg-primary"
-                        />
-                      )}
                       <span className="min-w-0 flex-1 wrap-break-word">{change.title}</span>
                     </ListRow>
                     <ChangeLink board={boardId} change={change} online={!!site && !change.local} />
@@ -68,3 +63,4 @@ export const ChangeList = ({ changes, isNew, boardId, site, board, comparison, o
       ))}
     </div>
   );
+}

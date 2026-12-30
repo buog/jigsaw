@@ -12,7 +12,7 @@ import { failureOf, filesReadIn, sessionIn } from "../claude/session";
 import type { Changed } from "../storage/commits";
 import { loadSettings } from "../storage/settings";
 import { unlistedTables, type UnlistedTable } from "../storage/table-uses";
-import { agentsWithoutEffort, brokenRules } from "./rules";
+import { agentsWithoutEffort, brokenRules, neverBusy } from "./rules";
 import { verify } from "./verify";
 
 const TIME_LIMIT_MS = 20 * 60_000;
@@ -80,8 +80,10 @@ export async function draw({
       ]);
       const tables = unlisted.filter(({ table }) => notAsked(`table ${table}`));
       const agents = agentsWithoutEffort(spec as BoardSpec).filter(({ id }) => notAsked(`effort of ${id}`));
+      const quiet = neverBusy(spec as BoardSpec);
       const broken = [
         ...rules,
+        ...(quiet.length && notAsked("busy") ? [askBusy(quiet.map(({ id }) => id))] : []),
         ...(tables.length ? [askAbout(tables)] : []),
         ...agents.map(({ id }) => askEffort(id)),
       ];
@@ -161,6 +163,9 @@ export async function draw({
 
 const askEffort = (id: string) =>
   `part ${id}: does the code set how hard its model thinks, such as an effort or thinking level? If so, add it to its basics as Effort. If not, leave it out`;
+
+const askBusy = (ids: string[]) =>
+  `flows: every flow shows one thing at a time. Look in the code behind ${ids.join(", ")} for a queue or a table of jobs, a limit on how many run at once, or a number of tries. If there is one, change the flow it belongs to so that it is seen under load: several come in with "count", some wait while others run, and "fills" shows how many. If there is none, submit the same again`;
 
 const askAbout = (tables: UnlistedTable[]) =>
   `tables: code in or beside the files you quote also uses ${tables.map(({ table, file }) => `${table} (${file})`).join(", ")}. Read it. List every one of these that this part itself uses on its database, the most used first, and add the work done with them if the board leaves it out. Skip those that belong to something else`;

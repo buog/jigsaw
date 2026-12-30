@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { partsIn } from "@/features/board/model";
-import { flowsThrough } from "@/features/board/story/steps";
+import { firstDifferent, flowsThrough } from "@/features/board/story/steps";
+import type { Step } from "@shared/board";
 import { board } from "./fixtures";
 
 const idsIn = (group: string) => partsIn(board, group).map((p) => p.id);
@@ -38,4 +39,25 @@ describe("flowsThrough", () => {
   it("has nothing for parts no flow reaches", () => {
     expect(flowsThrough({ ...board, flows: [] }, idsIn("data"))).toEqual([]);
   });
+});
+it("starts a change at the first step that shows something else", () => {
+  const [flow] = board.flows;
+  const step = (text: string, label: string) => ({
+    ...flow.steps[0],
+    text,
+    moves: [{ wire: "order", label }],
+  });
+  const pair = (before: Step[], now: Step[]) => ({
+    before: { ...flow, steps: before },
+    now: { ...flow, steps: now },
+  });
+  const [a, b, c] = [step("One", "a"), step("Two", "b"), step("Three", "c")];
+  expect(firstDifferent(pair([a, b], [a, c, b]), "before")).toBe(1);
+  expect(firstDifferent(pair([a, b], [a, c, b]), "now")).toBe(1);
+  expect(firstDifferent(pair([a], [c]), "now")).toBe(0);
+  // Other words for the same thing are no difference.
+  expect(firstDifferent(pair([a, b], [step("Uno", "a"), c]), "now")).toBe(1);
+  // One goes on where the other stops.
+  expect(firstDifferent(pair([a, b], [a, b, c]), "before")).toBe(1);
+  expect(firstDifferent(pair([a, b], [a, b, c]), "now")).toBe(2);
 });

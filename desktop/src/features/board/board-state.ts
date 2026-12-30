@@ -1,4 +1,6 @@
 import type { Flow } from "@shared/board";
+import type { FlowPair, Version } from "@shared/explanation";
+import { firstDifferent } from "./story/steps";
 
 /** What a person is looking at on a board. */
 export type BoardState = {
@@ -8,6 +10,9 @@ export type BoardState = {
   flow: number;
   /** A flow from the chat, told in place of one of the board. */
   shown: Flow | null;
+  /** Set while the same thing is told as it was before the open change and as it is since. */
+  compared:
+    (FlowPair & { version: Version; /** What stands out again afterwards. */ parts: string[] }) | null;
   /** Whether it is being told, playing or paused. Otherwise the board is at rest. */
   telling: boolean;
   step: number;
@@ -32,6 +37,9 @@ export type BoardAction =
   | { type: "chooseFlow"; flow: number }
   /** Tells a flow that came with an answer. */
   | { type: "showFlow"; flow: Flow }
+  /** Tells what the open change made different, first as it was. Does nothing if another is open by now. */
+  | { type: "comparePair"; change: string; pair: FlowPair }
+  | { type: "showVersion"; version: Version }
   | { type: "choosePartFlow"; flow: number; part: string }
   /** Moves within the flow. It keeps playing, or stays paused. */
   | { type: "goTo"; step: number }
@@ -44,6 +52,7 @@ export const INITIAL_STATE: BoardState = {
   within: null,
   flow: 0,
   shown: null,
+  compared: null,
   telling: false,
   step: 0,
   playing: false,
@@ -63,14 +72,16 @@ const atRest = (state: BoardState): BoardState => ({
   within: null,
   flow: state.within ? 0 : state.flow,
   shown: null,
+  compared: null,
   telling: false,
   playing: false,
   step: 0,
 });
-/** Ends the flows of a part. */
-const leavePart = (state: BoardState) => (state.within ? atRest(state) : state);
-/** What moving through a flow lets go of. The part it belongs to stays selected. */
-const deselect = (state: BoardState) => (state.within ? { highlighted: [], change: null } : NOTHING_SELECTED);
+/** Ends the flows of a part or a change. */
+const leavePart = (state: BoardState) => (state.within || state.compared ? atRest(state) : state);
+/** What moving through a flow lets go of. The part or change it belongs to stays open. */
+const deselect = (state: BoardState) =>
+  state.compared ? { highlighted: [] } : state.within ? { highlighted: [], change: null } : NOTHING_SELECTED;
 
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
@@ -109,9 +120,35 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         within: null,
         flow: action.flow,
         shown: null,
+        compared: null,
         telling: true,
         playing: true,
         step: 0,
+      };
+    case "comparePair":
+      if (state.change !== action.change) return state;
+      return {
+        ...atRest(state),
+        ...NOTHING_SELECTED,
+        change: action.change,
+        compared: {
+          ...action.pair,
+          version: "before",
+          parts: state.compared?.parts ?? state.highlighted,
+        },
+        telling: true,
+        playing: true,
+        step: firstDifferent(action.pair, "before"),
+      };
+    case "showVersion":
+      if (!state.compared) return state;
+      return {
+        ...state,
+        ...deselect(state),
+        compared: { ...state.compared, version: action.version },
+        telling: true,
+        playing: true,
+        step: firstDifferent(state.compared, action.version),
       };
     case "showFlow":
       return { ...atRest(state), ...NOTHING_SELECTED, shown: action.flow, telling: true, playing: true };
@@ -127,6 +164,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         within: action.part,
         flow: action.flow,
         shown: null,
+        compared: null,
         telling: true,
         playing: true,
         step: 0,
@@ -140,6 +178,7 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
     case "ended":
       return { ...state, playing: false };
     case "stopTelling":
+      if (state.compared) return { ...atRest(state), highlighted: state.compared.parts };
       return state.within
         ? boardReducer(leavePart(state), { type: "select", part: state.within })
         : atRest(state);

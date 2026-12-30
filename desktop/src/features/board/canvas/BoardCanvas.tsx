@@ -107,6 +107,11 @@ export function BoardCanvas(props: Props) {
     const linked = board.wires.filter((w) => selected && (w.from === selected || w.to === selected));
     return new Set([...ids, ...linked.map((w) => w.id)]);
   }, [highlighted, selected, beat, board]);
+  /** How full a part is by now. Not while the canvas is about something else. */
+  const levelOf = (part: string) => {
+    const i = highlighted.length || !beat ? -1 : beat.levels.findIndex((level) => level.part === part);
+    return i < 0 ? undefined : { ...beat!.levels[i], full: snapshot.levels[i] ?? 0 };
+  };
   const status = highlighted.length || !beat ? [] : snapshot.lines.flatMap((i) => beat.lines[i] ?? []);
 
   return (
@@ -165,6 +170,7 @@ export function BoardCanvas(props: Props) {
               drawingInside={drawingInside.includes(part.id)}
               changed={props.changed.includes(part.id)}
               difference={props.differences.find((one) => one.part === part.id)}
+              level={levelOf(part.id)}
               status={status.filter((line) => line.part === part.id)}
               onSelect={() => onSelect(part.id)}
               onOpen={() => onOpen(part.id)}

@@ -13,9 +13,9 @@ type Task<Shape extends z.ZodRawShape, Result> = {
   /** What Claude calls to hand it in. */
   tool: { name: string; about: string; shape: Shape };
   /** What is wrong with it. */
-  check(answer: z.infer<z.ZodObject<Shape>>): string[];
+  check(answer: z.infer<z.ZodObject<Shape>>): string[] | Promise<string[]>;
   /** Makes the most of an answer. After the last try some of it may still be wrong. Null if it is no use. */
-  accept(answer: z.infer<z.ZodObject<Shape>>): Result | null;
+  accept(answer: z.infer<z.ZodObject<Shape>>): Result | null | Promise<Result | null>;
   /** What to say if nothing usable came back. */
   failure: string;
 };
@@ -32,13 +32,13 @@ export async function askFor<Shape extends z.ZodRawShape, Result>(task: Task<Sha
     task.tool.shape,
     async (input) => {
       const answer = input as z.infer<z.ZodObject<Shape>>;
-      const problems = task.check(answer);
+      const problems = await task.check(answer);
       if (problems.length && ++tries < MAX_TRIES)
         return {
           content: [{ type: "text", text: `Not accepted yet:\n- ${problems.join("\n- ")}` }],
           isError: true,
         };
-      found = task.accept(answer);
+      found = await task.accept(answer);
       return { content: [{ type: "text", text: "Accepted. You are finished." }] };
     },
   );

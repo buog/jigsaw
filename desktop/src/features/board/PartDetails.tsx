@@ -14,6 +14,7 @@ import { Connections } from "./Connections";
 import { connectionsOf } from "./model";
 import { ContentRow } from "./ContentRow";
 import { HowItWorks } from "./HowItWorks";
+import { PartKindLabel } from "./PartIcon";
 import { AllTablesRow, TableRow } from "./tables";
 import { useTables } from "./useTables";
 
@@ -39,7 +40,7 @@ type Props = {
   onOpenAllTables(): void;
 };
 
-/** A look at a part: what it does, its basics, the tables of a database, how it works, what it talks to, and its code. */
+/** A look at a part: what kind of thing it is, what it does, its basics, the tables of a database, how it works, what it talks to, and its code. */
 export function PartDetails({
   boardId,
   board,
@@ -62,7 +63,10 @@ export function PartDetails({
   const others = found ? part.rows.filter((row) => !found.rows.includes(row.label)) : [];
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-      <p className="select-text">{part.what}</p>
+      <div className="space-y-2">
+        <PartKindLabel part={part} />
+        <p className="select-text">{part.what}</p>
+      </div>
       {basics.length > 0 && (
         <Section title="Basics">
           <Facts facts={basics} />

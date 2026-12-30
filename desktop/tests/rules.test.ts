@@ -2,13 +2,15 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   agentsWithoutEffort,
   brokenRules,
   brokenDifferences,
   brokenGroups,
+  brokenLevels,
   brokenPlan,
+  neverBusy,
 } from "../helper/drawing/rules";
 import type { BoardSpec } from "../shared/board";
 import { parseDiff } from "../shared/diff";
@@ -111,13 +113,22 @@ it("wants only names for what a part is built with", async () => {
   // How a setting changes is worth saying.
   expect(await broken(withPart("api", set({ Effort: "Medium, low for small jobs" })))).toBe("");
 });
+it("does not take an AI agent for a server or a worker", async () => {
+  const basics = set({ Framework: "Pi", Model: "Claude Opus" });
+  const says = (kind: "agent" | "service" | "worker", name: string) =>
+    broken(withPart("api", { name, kind, ...basics }));
+  expect(await says("service", "Main agent")).toContain('its kind is "agent", not "service"');
+  expect(await says("worker", "Coding agent")).toContain('its kind is "agent", not "worker"');
+  expect(await says("agent", "Coding agent")).toBe("");
+  expect(await says("worker", "Watches the agent")).toBe("");
+});
 it("wants the framework and model of an agent, and asks for its effort", async () => {
-  const agent = (basics: Record<string, string>, name = "Coding agent") =>
-    withPart("api", { name, ...set(basics) });
+  const agent = (basics: Record<string, string>) =>
+    withPart("api", { name: "Coding agent", kind: "agent", ...set(basics) });
   expect(await broken(agent({ Framework: "Pi" }))).toContain("part api: add Model");
   expect(await broken(agent({ Model: "Claude Opus" }))).toContain("part api: add Framework");
   expect(await broken(agent({ Framework: "Pi", Model: "Claude Opus" }))).toBe("");
-  expect(await broken(agent({}, "Briefs the agent"))).toBe("");
+  expect(await broken(withPart("api", { name: "Briefs the agent" }))).toBe("");
   const asked = (basics: Record<string, string>) => agentsWithoutEffort(agent(basics)).map(({ id }) => id);
   expect(asked({ Framework: "Pi", Model: "Claude Opus" })).toEqual(["api"]);
   expect(asked({ Framework: "Pi", Model: "Claude Opus", Effort: "medium" })).toEqual([]);
@@ -185,4 +196,52 @@ it("wants a plan that can be agreed to at a glance", () => {
   expect(brokenPlan(board, { ...plan, parts: [] })).toHaveLength(1);
   expect(brokenPlan(board, { ...plan, what: "Changes send_mail() to loop." })[0]).toContain("plain words");
   expect(brokenPlan(board, { ...plan, what: "word ".repeat(60) })[0]).toContain("longer");
+});
+describe("boxes that fill up in a flow", () => {
+  const [order, save] = board.flows[0].steps;
+  type Fill = NonNullable<typeof order.fills>[number];
+  const fill: Fill = { part: "api", what: "waiting", to: 2, after: 1 };
+  const says = (...fills: Partial<Fill>[]) =>
+    brokenLevels(
+      { id: "buy", steps: fills.map((one) => ({ ...order, fills: [{ ...fill, ...one }] })) },
+      board,
+    ).join();
+
+  it("takes boxes that a move brings", () => {
+    expect(says({}, { to: 0 })).toBe("");
+    expect(says({ after: 0 }, { to: 1 })).toBe("");
+  });
+  it("wants a move that has to do with the part, one name, and a change", () => {
+    expect(says({ part: "db" })).toContain("neither reaches nor leaves it");
+    expect(says({ after: 4 })).toContain("the step has 1");
+    expect(says({}, { to: 1, what: "orders" })).toContain("use one name");
+    expect(says({}, {})).toContain("already at 2");
+    expect(says({ what: "order_rows" })).toContain("plain words");
+  });
+  it("takes only a limit that a quote shows", () => {
+    const withLimit = (quote: string) =>
+      brokenLevels(
+        { id: "buy", steps: [{ ...order, proof: { file: "a.ts", quote }, fills: [{ ...fill, limit: 5 }] }] },
+        board,
+      );
+    expect(withLimit("const MAX_TRIES = 5;")).toEqual([]);
+    expect(withLimit("const WAIT = 15;").join()).toContain("shows that number");
+    expect(says({ limit: 1 })).toContain("over their limit");
+  });
+  it("turns down boxes where the amount explains nothing", () => {
+    expect(says({ to: 3, after: 0 }, { to: 4 })).toContain("say nothing");
+    expect(says({ to: 1 }, { to: 0 })).toContain("say nothing");
+    expect(says({ to: 3, tone: "bad" })).toBe("");
+  });
+  it("asks about places where things may wait only when no flow shows more than one thing at a time", () => {
+    const ids = (move: object, fills?: Fill[]) => {
+      const step = { ...save, moves: [{ wire: "save", label: "row", ...move }], fills };
+      const flows = [{ ...board.flows[0], steps: [order, step] }];
+      return neverBusy({ ...board, flows } as BoardSpec).map(({ id }) => id);
+    };
+    expect(ids({})).toEqual(["db"]);
+    expect(ids({ count: 3 })).toEqual([]);
+    expect(ids({}, [fill])).toEqual([]);
+    expect(neverBusy(board as BoardSpec)).toEqual([]);
+  });
 });

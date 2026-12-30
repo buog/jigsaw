@@ -1,6 +1,6 @@
 import type { Board, Flow, Job } from "./board";
 import type { News } from "./changes";
-import type { Difference } from "./explanation";
+import type { Explained, FlowPair } from "./explanation";
 import type { Chat, ChatSummary, Checklist, Plan, Turn, Work } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
@@ -27,7 +27,9 @@ export type Commands = {
   /** Makes the person's folder a git repository, with a first commit. */
   startGit: { input: { board: string }; output: null };
   /** What a change made different on this board, in words. Asks Claude the first time. */
-  explain: { input: { board: string; sha: string }; output: Difference[] };
+  explain: { input: { board: string; sha: string }; output: Explained };
+  /** How something went before a change and how it goes since, to watch on the board. Made by Claude the first time. */
+  flowPair: { input: { board: string; sha: string }; output: FlowPair };
   /** The code of a change, without private files and those that cannot matter to a board. */
   changedCode: { input: { board: string; sha: string }; output: string };
   /** Pulls newer code into the person's folder if there is any, and brings the board up to date. */

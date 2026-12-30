@@ -25,6 +25,9 @@ type Props = {
 const FIELD =
   "bg-transparent px-3 text-[13px] leading-5 outline-none select-text placeholder:text-muted-foreground";
 
+/** A hint stays on one line, so the box does not change its height at the first letter. */
+const ONE_LINE_HINT = "placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap";
+
 /** The one text box of the app. Every place to type is made from it. One that grows is rounder and softer. */
 export function TextInput(props: Props) {
   const {
@@ -71,12 +74,12 @@ export function TextInput(props: Props) {
               )}
             >
               {/* Without something after it, a new line at the end would not count. */}
-              {value || placeholder}{" "}
+              {value}{" "}
             </span>
             <textarea
               ref={props.inputRef}
               rows={1}
-              className={cn(FIELD, "absolute inset-0 size-full resize-none pr-2 pl-3.5")}
+              className={cn(FIELD, ONE_LINE_HINT, "absolute inset-0 size-full resize-none pr-2 pl-3.5")}
               {...field}
             />
           </span>

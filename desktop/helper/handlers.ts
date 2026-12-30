@@ -15,6 +15,7 @@ import {
   startJob,
 } from "./drawing/jobs";
 import { changedCode, explain } from "./drawing/explain";
+import { flowPairOf } from "./drawing/flow-pair";
 import { catchUp, newsOf, openChange } from "./drawing/news";
 import {
   deleteBoards,
@@ -120,6 +121,11 @@ export const handlers: Handlers = {
   async explain({ board, sha }) {
     if (!isBoardId(board) || !isCommit(sha)) throw new Error("There is no such change.");
     return explain(board, sha);
+  },
+
+  async flowPair({ board, sha }) {
+    if (!isBoardId(board) || !isCommit(sha)) throw new Error("There is no such change.");
+    return flowPairOf(board, sha);
   },
 
   async changedCode({ board, sha }) {

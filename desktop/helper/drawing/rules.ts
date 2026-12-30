@@ -1,9 +1,10 @@
+import { partsThatFill } from "../../shared/amounts";
 import type { BoardSpec, FlowSpec } from "../../shared/board";
 import { basic, isAgent, isStore, NAMES, withoutAsides } from "../../shared/basics";
 import { namesProducts, saysWhatKind } from "../../shared/databases";
 import type { Plan } from "../../shared/chat";
 import { findQuote, type FileDiff } from "../../shared/diff";
-import type { Difference } from "../../shared/explanation";
+import type { Difference, FlowPairSpec } from "../../shared/explanation";
 import { readInside } from "../storage/repository";
 import { rowsThatAreNoTables } from "../storage/tables";
 
@@ -25,7 +26,9 @@ export async function brokenRules(root: string, spec: BoardSpec, inside: boolean
     ...groupsThatListParts(spec),
     ...dashes(spec),
     ...tooManyRows(spec, inside),
+    ...agentsOfAnotherKind(spec),
     ...basicsMissing(spec),
+    ...spec.flows.flatMap((flow) => brokenLevels(flow, spec)),
     ...(await summaryLikeATagline(root, spec)),
     ...(inside ? tooManyParts(spec) : []),
     ...(await wrongTables(root, spec)),
@@ -48,9 +51,70 @@ const stepsTooLong = ({ id, steps }: FlowSpec) =>
       : [],
   );
 
+type Drawn = Pick<BoardSpec, "wires"> & { parts: Pick<BoardSpec["parts"][number], "id" | "proof">[] };
+
+/** Boxes that fill up must come from somewhere, and a limit must be one the code sets. */
+export function brokenLevels(
+  { id, steps }: Pick<FlowSpec, "id" | "steps">,
+  { parts, wires }: Drawn,
+): string[] {
+  const matters = partsThatFill({ steps });
+  const names = new Map<string, string>();
+  const full = new Map<string, number>();
+  const pointless = [...new Set(steps.flatMap(({ fills = [] }) => fills.map(({ part }) => part)))]
+    .filter((part) => !matters.has(part))
+    .map(
+      (part) =>
+        `flow ${id}: the boxes of ${part} say nothing, since there is no limit and several never wait there and get worked off. Leave out its "fills"`,
+    );
+  const wrong = steps.flatMap(({ moves, fills = [], proof }, i) =>
+    fills.flatMap(({ part, what, to, limit, after }) => {
+      const where = `flow ${id} step ${i + 1}: the boxes of ${part}`;
+      const known = names.get(part) ?? what;
+      const last = full.get(part) ?? 0;
+      names.set(part, known);
+      full.set(part, to);
+      const move = moves[after - 1];
+      const wire = wires.find((w) => w.id === move?.wire);
+      const quotes = [proof, ...(parts.find((p) => p.id === part)?.proof ?? [])].map(({ quote }) => quote);
+      const provesLimit = quotes.some((quote) => new RegExp(`(?<![\\d.])${limit}(?![\\d.])`).test(quote));
+      return [
+        what === known ? [] : `${where} are "${known}" before and "${what}" here; use one name for them`,
+        CODE_NAME.test(what) ? `${where} are called "${what}"; use plain words` : [],
+        after > moves.length ? `${where} wait for move ${after}, but the step has ${moves.length}` : [],
+        wire && wire.from !== part && wire.to !== part
+          ? `${where} change with move ${after}, which neither reaches nor leaves it`
+          : [],
+        after > 0 && to === last ? `${where} are already at ${to}; leave this out or change it` : [],
+        limit && to > limit ? `${where} go over their limit of ${limit}` : [],
+        limit && !provesLimit
+          ? `${where} have a limit of ${limit}, but neither the quote of the step nor one of the part shows that number. Quote the line that sets it, or leave the limit out`
+          : [],
+      ].flat();
+    }),
+  );
+  return [...pointless, ...wrong];
+}
+
+/** Where things may wait, though no flow shows more than one thing at a time. Many queues are a table in a database. */
+export function neverBusy({ parts, wires, flows }: BoardSpec) {
+  const steps = flows.flatMap((flow) => flow.steps);
+  const moves = steps.flatMap((step) => step.moves);
+  if (
+    steps.some(({ fills }) => fills?.length) ||
+    moves.some(({ count = 1, together }) => count > 1 || together)
+  )
+    return [];
+  const reached = new Set(
+    moves.flatMap(({ wire, back }) => (back ? [] : (wires.find((w) => w.id === wire)?.to ?? []))),
+  );
+  return parts.filter(({ id, kind }) => reached.has(id) && ["queue", "worker", "store"].includes(kind));
+}
+
 /** The same, for a flow made to go with an answer. */
-export const brokenFlow = (flow: FlowSpec) => [
+export const brokenFlow = (flow: FlowSpec, board: Drawn) => [
   ...stepsTooLong(flow),
+  ...brokenLevels(flow, board),
   ...dashes(flow),
   ...flow.steps.flatMap(({ moves }, i) =>
     moves.length ? [] : `flow ${flow.id} step ${i + 1}: nothing moves in it, so there is nothing to see`,
@@ -86,6 +150,15 @@ const tooManyRows = ({ parts }: BoardSpec, inside: boolean) =>
   parts
     .filter(({ kind, rows }) => rows.length > MAX_ROWS && !(inside && kind === "store"))
     .map((part) => `part ${part.id}: lists more than ${MAX_ROWS} rows; keep the ones that matter most`);
+
+/** An agent that works in the background or answers requests is still an agent first. */
+const agentsOfAnotherKind = ({ parts }: BoardSpec) =>
+  parts
+    .filter((part) => isAgent(part) && part.kind !== "agent")
+    .map(
+      ({ id, kind }) =>
+        `part ${id}: is an AI agent, so its kind is "agent", not "${kind}". If it is no AI, give it another name`,
+    );
 
 /** The app lists these for each part, since people ask them first. */
 function basicsMissing({ parts }: BoardSpec) {
@@ -205,6 +278,57 @@ export function brokenDifferences(
 /** Such as save_board, saveBoard(), `board` or src/board.ts, but not Node.js. */
 const CODE_NAME =
   /`|\w_\w|\w\(\)|\w\/\w+\.\w|\b[a-z][\w-]*\.(tsx?|jsx?|py|go|rs|rb|java|sql|json|ya?ml|toml)\b/;
+
+/** What is wrong with the name of what can be watched. */
+export const brokenWatch = (title: string | null): string[] =>
+  title && (CODE_NAME.test(title) || title.includes("\u2014"))
+    ? [`watch: "${title}" must be plain words, without code names or em dashes`]
+    : [];
+
+/** Whether something may travel differently: two parts that work in another way now are connected. */
+export const mayBeWatched = ({ wires }: Pick<BoardSpec, "wires">, differences: Difference[]) => {
+  const changed = new Set(differences.flatMap(({ part, before }) => (before ? part : [])));
+  return wires.some(({ from, to }) => changed.has(from) && changed.has(to));
+};
+
+/** What is wrong with two flows that show a change: too hard to follow, or no different where the code is. */
+export function brokenFlowPair(files: FileDiff[], { before, now }: FlowPairSpec, board: Drawn): string[] {
+  const proven = [...before, ...now].some(({ proof }) =>
+    files.some((f) => f.file === proof.file.replace(/^\.?\//, "") && findQuote(f, proof.quote)),
+  );
+  const seen = (steps: FlowPairSpec["now"]) =>
+    JSON.stringify(
+      steps.map(({ moves, lines, fills = [] }) => [
+        moves.map(({ wire, back }) => [wire, !!back]),
+        lines,
+        fills.map(({ part, to }) => [part, to]),
+      ]),
+    );
+  return [
+    ...(["before", "now"] as const).flatMap((id) => {
+      const flow = { id, title: "", steps: { before, now }[id] };
+      return [
+        ...stepsTooLong(flow),
+        ...dashes(flow),
+        ...brokenLevels(flow, board),
+        ...flow.steps.flatMap(({ title, text, moves, lines }, i) => [
+          ...(moves.length || lines.length
+            ? []
+            : [`flow ${id} step ${i + 1}: nothing moves and no line appears, so there is nothing to see`]),
+          ...(CODE_NAME.test(`${title} ${text}`)
+            ? [`flow ${id} step ${i + 1}: names something from the code. Say it in plain words`]
+            : []),
+        ]),
+      ];
+    }),
+    ...(proven
+      ? []
+      : ["no step quotes a line that the change added or removed. Prove the step that differs with one"]),
+    ...(seen(before) === seen(now)
+      ? ["both flows look the same on the board. Make the difference visible in what moves or in the lines"]
+      : []),
+  ];
+}
 
 const MAX_CHANGE_TITLE_CHARS = 60;
 const MAX_PLAN_CHARS = 260;

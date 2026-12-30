@@ -51,7 +51,7 @@ export function flowTools(root: string, board: Board, emit: (event: AskEvent) =>
     async (spec) => {
       tries++;
       const { flow, problems } = await verifyFlow(root, board, spec);
-      const wrong = [...problems, ...brokenFlow(spec)];
+      const wrong = [...problems, ...brokenFlow(spec, board)];
       if (!flow || (wrong.length && tries < MAX_TRIES))
         return said(`Not shown yet. Fix this and send the whole flow again:\n${wrong.join("\n")}`, true);
       emit({ type: "flow", flow });

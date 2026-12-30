@@ -54,6 +54,14 @@ export const isCommit = (sha: string) => /^[0-9a-f]{40,64}$/.test(sha);
 /** What is different in a folder from how it was at a commit. Null if that commit is gone. */
 export const changedSince = (root: string, before: string) => difference(root, [before]);
 
+/** A file as it was at a commit. Null if it was not there, or is private. */
+export async function fileAt(root: string, sha: string, file: string): Promise<string | null> {
+  const climbs = file.startsWith("/") || file.split("/").includes("..");
+  if (!isCommit(sha) || climbs || (await isPrivate(root, file))) return null;
+  // From the folder itself, which may be only a part of the repository.
+  return git(root, "show", `${sha}:./${file}`).catch(() => null);
+}
+
 /** What one commit changed. What it did to the files in `first` comes first, since the end may be cut off. */
 export const changedIn = (root: string, before: string, sha: string, first: Set<string>) =>
   difference(root, [before, sha], { first, most: MAX_CHANGE_CHARS, followMoves: true });

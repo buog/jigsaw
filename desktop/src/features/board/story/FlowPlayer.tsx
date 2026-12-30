@@ -1,8 +1,10 @@
 import { cn } from "cn";
 import { Pause, Play, X } from "lucide-react";
 import type { Flow } from "@shared/board";
+import type { Version } from "@shared/explanation";
 import { IconButton } from "@/components/IconButton";
 import { Pager } from "@/components/Pager";
+import { Tabs } from "@/components/Tabs";
 
 /** How much of the board's bottom edge the player covers. */
 export const PLAYER_ROOM = 132;
@@ -11,13 +13,22 @@ type Props = {
   flow: Flow;
   step: number;
   playing: boolean;
+  /** Set for a flow that is told as it was before a change and as it is now. */
+  version?: Version;
+  onVersion(version: Version): void;
   onTogglePlay(): void;
   onStep(step: number): void;
   onClose(): void;
 };
 
+const VERSIONS: { id: Version; name: string }[] = [
+  { id: "before", name: "Before" },
+  { id: "now", name: "Now" },
+];
+
 /** Floats at the bottom of the board while a flow is told: the step on screen, and the controls. */
-export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onClose }: Props) {
+export function FlowPlayer(props: Props) {
+  const { flow, step, playing, version, onVersion, onTogglePlay, onStep, onClose } = props;
   const current = flow.steps[step];
   return (
     <section
@@ -65,6 +76,9 @@ export function FlowPlayer({ flow, step, playing, onTogglePlay, onStep, onClose 
             </li>
           ))}
         </ol>
+        {version && (
+          <Tabs label="Before or after the change" tabs={VERSIONS} current={version} onSelect={onVersion} />
+        )}
         <Pager
           arrowKeys
           unit="step"
