@@ -6,9 +6,14 @@ type WithBasics = { basics?: Fact[] };
 
 export const isStore = ({ kind }: Pick<Part, "kind">) => kind === "store" || kind === "queue";
 
-/** An AI agent, going by its name. "Coding agent" is one, "Briefs the agent" only works with one. */
+/** An AI agent. Older boards tell only by the name: "Coding agent" is one, "Briefs the agent" only works with one. */
 export const isAgent = ({ kind, name }: Named) =>
-  !["person", "external", "module"].includes(kind) && /(?<!\b(?:the|an?|its) )\bagents?$/i.test(name.trim());
+  kind === "agent" ||
+  (!["person", "external", "module"].includes(kind) &&
+    /(?<!\b(?:the|an?|its) )\bagents?$/i.test(name.trim()));
+
+/** What kind of thing to show a part as. */
+export const kindOf = (part: Named) => (isAgent(part) ? "agent" : part.kind);
 
 export const basic = ({ basics }: WithBasics, ...labels: string[]) =>
   basics?.find(({ label }) => labels.includes(label))?.value;

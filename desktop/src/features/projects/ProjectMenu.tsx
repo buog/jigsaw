@@ -91,6 +91,7 @@ export function ProjectMenu({ boardId, name }: Props) {
             : "Its boards, its chats and the downloaded copy of its code are deleted. Nothing changes on GitHub."
         }
         action="Remove"
+        deletes
         onOpenChange={setRemoving}
         onConfirm={() => void remove()}
       />

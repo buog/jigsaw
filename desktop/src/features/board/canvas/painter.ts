@@ -3,17 +3,19 @@ import { clamp, easeInOut, progress, type Point } from "@/lib/geometry";
 import type { Move } from "../story/timeline";
 import { pointAlong, type WirePath } from "./wire-path";
 
-const LABEL_FONT = "500 11px ui-monospace, Menlo, monospace";
-const LABEL_HEIGHT = 21;
-const LABEL_PADDING = 7;
+const LABEL_FONT = "500 12px -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
+const LABEL_HEIGHT = 23;
+const LABEL_PADDING = 8;
 const LABEL_OFFSET = 32;
 const EDGE = 6;
+/** As wide as a box on a card. */
+const BOX = 11;
 const TAIL_PIECES = 14;
 const MAX_TAIL = 110;
 /** A packet lingers this much of its travel time after arriving. */
 const LINGER = 0.25;
 
-export type Theme = Record<Tone, string> & { label: string; labelText: string };
+export type Theme = Record<Tone, string> & { label: string; labelBorder: string; labelText: string };
 export type Paint = {
   context: CanvasRenderingContext2D;
   theme: Theme;
@@ -29,8 +31,9 @@ export function readTheme(element: Element): Theme {
     normal: color("--signal"),
     good: color("--good"),
     bad: color("--bad"),
-    label: color("--foreground"),
-    labelText: color("--background"),
+    label: color("--popover"),
+    labelBorder: color("--input"),
+    labelText: color("--foreground"),
   };
 }
 
@@ -45,6 +48,13 @@ function dot(context: CanvasRenderingContext2D, [x, y]: Point, radius: number) {
   context.fill();
 }
 
+/** Looks like the boxes on a card, since it becomes one. */
+function box(context: CanvasRenderingContext2D, [x, y]: Point, size: number) {
+  context.beginPath();
+  context.roundRect(x - size / 2, y - size / 2, size, size, size * 0.32);
+  context.fill();
+}
+
 /** A small dot showing which way a wire flows. `k` runs from 0 to 1. */
 export function paintPulse(paint: Paint, path: WirePath, k: number, opacity = 1) {
   const { context, theme, scale } = paint;
@@ -54,9 +64,15 @@ export function paintPulse(paint: Paint, path: WirePath, k: number, opacity = 1)
   context.globalAlpha = 1;
 }
 
-/** A packet with a tail, and what it carries written above it. */
+/** Everything that travels in one move. The first one says what it is. */
 export function paintMove(paint: Paint, path: WirePath, move: Move, time: number) {
-  const k = (time - move.start) / (move.end - move.start);
+  const travel = move.end - move.leaves[move.leaves.length - 1];
+  for (const [i, leaves] of move.leaves.entries())
+    paintPacket(paint, path, move, (time - leaves) / travel, !i);
+}
+
+/** A packet with a tail, and what it carries written above it. `k` runs from 0 to 1. */
+function paintPacket(paint: Paint, path: WirePath, move: Move, k: number, labelled: boolean) {
   if (k <= 0 || k >= 1 + LINGER) return;
   const { context, theme, scale } = paint;
   const opacity = 1 - progress(k, 1, 1 + LINGER);
@@ -78,8 +94,9 @@ export function paintMove(paint: Paint, path: WirePath, move: Move, time: number
 
   context.globalAlpha = opacity;
   const position = at(head);
-  dot(context, position, 4);
-  paintLabel(paint, position, move.label);
+  if (move.boxed) box(context, position, Math.max(8, BOX * scale));
+  else dot(context, position, 4);
+  if (labelled) paintLabel(paint, position, move.label);
   context.globalAlpha = 1;
 }
 
@@ -92,8 +109,11 @@ function paintLabel({ context, theme, width }: Paint, [x, y]: Point, text: strin
   const top = above < EDGE ? y + 12 : above;
   context.fillStyle = theme.label;
   context.beginPath();
-  context.roundRect(left, top, w, LABEL_HEIGHT, 5);
+  context.roundRect(left, top, w, LABEL_HEIGHT, 6);
   context.fill();
+  context.strokeStyle = theme.labelBorder;
+  context.lineWidth = 1;
+  context.stroke();
   context.fillStyle = theme.labelText;
   context.textBaseline = "middle";
   context.fillText(text, left + LABEL_PADDING, top + LABEL_HEIGHT / 2 + 0.5);

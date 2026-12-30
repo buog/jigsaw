@@ -1,4 +1,5 @@
-import { LoaderCircle } from "lucide-react";
+import { cn } from "cn";
+import { LoaderCircle, Pause, Play } from "lucide-react";
 import type { Board, Part } from "@shared/board";
 import { ErrorText } from "@/components/ErrorText";
 import { ListRow } from "@/components/ListRow";
@@ -10,7 +11,9 @@ type Props = { board: Board; touched: string[]; comparison: Comparison };
 
 /** Every part a change touched, those that work differently first. Clicking one shows what changed in it. */
 export function ChangeDetails({ board, touched, comparison }: Props) {
-  const { differences, busy, problem, read } = comparison;
+  const { differences, busy, problem, read, toWatch, watch, watchProblem, makingWatch, willPlay, watching } =
+    comparison;
+  const Icon = makingWatch ? LoaderCircle : watching ? Pause : Play;
   const differing = differences.flatMap(({ part }) => board.parts.find(({ id }) => id === part) ?? []);
   const others = board.parts.filter((part) => touched.includes(part.id) && !differing.includes(part));
   const row = (part: Part) => (
@@ -35,6 +38,23 @@ export function ChangeDetails({ board, touched, comparison }: Props) {
         </p>
       )}
       {problem && <ErrorText className="px-2">{problem}</ErrorText>}
+      {toWatch && (
+        <ListRow
+          className="gap-2 py-1 hover:bg-foreground/10"
+          title={toWatch}
+          aria-busy={makingWatch}
+          onClick={watch}
+        >
+          <Icon className={cn("size-3.5 shrink-0", makingWatch ? "animate-spin" : "fill-current")} />
+          <span className="min-w-0 truncate font-medium">
+            {makingWatch ? "Making the flow before and now" : "See the flow before and now"}
+          </span>
+          {makingWatch && willPlay && (
+            <span className="ml-auto shrink-0 text-muted-foreground">Plays when ready</span>
+          )}
+        </ListRow>
+      )}
+      {watchProblem && <ErrorText className="px-2">{watchProblem}</ErrorText>}
       {differing.length > 0 && <ul>{differing.map(row)}</ul>}
       {others.length > 0 && (
         <div>

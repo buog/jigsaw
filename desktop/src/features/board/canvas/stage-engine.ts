@@ -1,6 +1,6 @@
 import { boundingBox, clamp, type Box } from "@/lib/geometry";
 import type { Layout } from "../layout";
-import { activeParts, beatAt, RESTING_TIMELINE, type Beat } from "../story/timeline";
+import { activeParts, beatAt, levelAt, RESTING_TIMELINE, type Beat } from "../story/timeline";
 import { blendCameras, fitCamera, screenOrigin, type Camera, type Viewport } from "./camera";
 import { attachPanZoom } from "./pan-zoom";
 import { paintMove, paintPulse, readTheme, type Theme } from "./painter";
@@ -32,7 +32,12 @@ export type Scene = {
 };
 type Pulse = { path: WirePath; opacity: number; startedAt: number };
 /** What React has to draw. Only reported when it changes. */
-export type Snapshot = { beat: number; active: string[]; lines: number[] };
+export type Snapshot = {
+  beat: number;
+  active: string[];
+  lines: number[];
+  /** How many boxes are full, for each level of the step. */ levels: number[];
+};
 type Elements = { root: HTMLElement; world: HTMLElement; canvas: HTMLCanvasElement };
 type Events = { onSnapshot(s: Snapshot): void; onEnd(): void };
 
@@ -238,6 +243,7 @@ export class StageEngine {
       beat: index,
       active: [...activeParts(beat, this.time)],
       lines: beat.lines.flatMap((line, i) => (this.time >= line.at ? i : [])),
+      levels: beat.levels.map((level) => levelAt(level, this.time)),
     };
     const key = JSON.stringify(snapshot);
     if (key === this.lastSnapshot) return;

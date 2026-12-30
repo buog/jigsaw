@@ -54,9 +54,9 @@
     --ring: #6b6b67;
     --wire: #444442;
     --zone: #181818;
-    --signal: #ff9648;
+    --signal: #f0924e;
     --good: #4cc38a;
-    --bad: #ff6f85;
+    --bad: #f0616d;
     /* The black piece of the icon would not show on a dark window. */
     --ink-piece: #f1e8d8;
   }
@@ -89,6 +89,7 @@
   --color-wire: var(--wire);
   --color-zone: var(--zone);
   --color-good: var(--good);
+  --color-signal: var(--signal);
   --color-bad: var(--bad);
 }
 @layer base {

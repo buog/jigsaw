@@ -41,7 +41,7 @@ export function ChatColumn({ chats, subject, questions, onShow }: Props) {
     : openId
       ? "Reply"
       : subject
-        ? `Ask or change something about ${subject}`
+        ? `Ask or change ${subject}`
         : "Ask, or say what to change";
   return (
     <aside style={{ width }} className="relative flex shrink-0 flex-col border-r bg-card">

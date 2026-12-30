@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { Board } from "@shared/board";
+import type { Change } from "@shared/changes";
 import { BranchRow } from "./BranchRow";
 import { ChangeList } from "./ChangeList";
 import { NoGit } from "./NoGit";
@@ -19,9 +20,9 @@ type Props = {
 
 /** What changed on the board on screen, newest first. Opening a change shows its before and after. */
 export function ChangesTab({ boardId, board, inside, news, comparison, onCompare, onClose }: Props) {
-  const { now, fresh, markTold } = news;
+  const { now, fresh, earlier, markTold } = news;
   // The rest has nothing to show here.
-  const changes = [...fresh, ...news.earlier].filter(({ parts }) => parts.length);
+  const shown = (changes: Change[]) => changes.filter(({ parts }) => parts.length);
   // Being listed here is being told. The inside of a part lists only some.
   useEffect(() => {
     if (!inside && fresh.length) markTold();
@@ -31,8 +32,8 @@ export function ChangesTab({ boardId, board, inside, news, comparison, onCompare
       {news.noGit && <NoGit startGit={news.startGit} />}
       <BranchRow news={news} />
       <ChangeList
-        changes={changes}
-        isNew={(change) => fresh.includes(change)}
+        fresh={shown(fresh)}
+        earlier={shown(earlier)}
         boardId={boardId}
         site={now?.site}
         board={board}
@@ -40,7 +41,7 @@ export function ChangesTab({ boardId, board, inside, news, comparison, onCompare
         onCompare={onCompare}
         onClose={onClose}
       />
-      {now && !changes.length && (
+      {now && !shown([...fresh, ...earlier]).length && (
         <p className="text-muted-foreground">
           {!now.changes.length
             ? "Your next commit shows up here."

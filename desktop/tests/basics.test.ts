@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { basicsOf, builtWith, factsBeside } from "@shared/basics";
+import { basicsOf, builtWith, factsBeside, kindOf } from "@shared/basics";
 import type { Part } from "@shared/board";
 import { board } from "./fixtures";
 
@@ -72,4 +72,10 @@ it("shows the basics of a part inside it too", () => {
   expect(inside.title).toBe("Basics");
   expect(inside.facts.map(({ value }) => value)).toEqual(["eve", "medium"]);
   expect(factsBeside(board).title).toBe("Built with");
+});
+it("shows an agent on an older board as one", () => {
+  expect(kindOf({ kind: "service", name: "Main agent" })).toBe("agent");
+  expect(kindOf({ kind: "agent", name: "Orchestrator" })).toBe("agent");
+  expect(kindOf({ kind: "module", name: "Briefs the agent" })).toBe("module");
+  expect(kindOf({ kind: "person", name: "Support agent" })).toBe("person");
 });

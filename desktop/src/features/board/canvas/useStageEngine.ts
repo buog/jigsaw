@@ -21,7 +21,7 @@ type Props = {
   onEnd(): void;
 };
 
-const NOTHING: Snapshot = { beat: 0, active: [], lines: [] };
+const NOTHING: Snapshot = { beat: 0, active: [], lines: [], levels: [] };
 
 /** Runs the canvas engine for as long as its elements are on screen, and gives what React has to draw. */
 export function useStageEngine(props: Props) {

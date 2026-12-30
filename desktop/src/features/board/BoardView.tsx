@@ -5,6 +5,7 @@ import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Board } from "@shared/board";
 import { ALL_TABLES, insideId, isInside } from "@shared/board-id";
+import type { Difference } from "@shared/explanation";
 import type { OuterBoard } from "@shared/protocol";
 import { ActionMenu } from "@/components/ActionMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -43,6 +44,8 @@ type Props = {
   resume?: string;
 };
 
+const NO_DIFFERENCES: Difference[] = [];
+
 /** A board with everything around it: its flows and what is on screen explained on the right. */
 export function BoardView(props: Props) {
   const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel, news } = props;
@@ -55,7 +58,13 @@ export function BoardView(props: Props) {
   const controls = useBoardControls(board, canvas, arrival);
   const { state, selected, told } = controls;
   const { highlight, showFlow, compare, showBoard } = controls;
-  const comparison = useComparison(id, state.change, controls.compare);
+  const comparison = useComparison(
+    id,
+    state.change,
+    controls.compare,
+    controls.comparePair,
+    state.compared && { playing: state.playing, toggle: controls.togglePlay },
+  );
   // One change at a time while it is open, and otherwise all that is new.
   const touched = [
     ...(state.change
@@ -93,6 +102,14 @@ export function BoardView(props: Props) {
     if (typingIn instanceof HTMLTextAreaElement) typingIn.blur();
     else if (controls.focused) controls.goBack();
     else leave(1);
+  }
+
+  /** Selects what was clicked, or lets go of it, with the panel there to explain it. */
+  function explain(isSelected: boolean, toggle: () => void) {
+    panel.onTab("details");
+    panel.onHide(false);
+    // With the panel hidden, clicking it again asks to read about it, not to let go of it.
+    if (!(panel.hidden && isSelected)) toggle();
   }
 
   /** Goes to the whole project, where what is new is listed. */
@@ -139,16 +156,15 @@ export function BoardView(props: Props) {
             drawnInside={drawnInside}
             drawingInside={drawingInside}
             changed={touched}
-            differences={comparison.differences}
+            // While it plays, the cards have room for what happens in them.
+            differences={state.compared ? NO_DIFFERENCES : comparison.differences}
             canOpen={(part) => opens(id, part, drawnInside)}
             onSelect={(part) => {
               if (state.change && touched.includes(part)) return comparison.read(part);
-              panel.onTab("details");
-              controls.togglePart(part);
+              explain(part === state.selected, () => controls.togglePart(part));
             }}
             onSelectGroup={(group) => {
-              panel.onTab("details");
-              controls.toggleGroup(group);
+              explain(group === state.group, () => controls.toggleGroup(group));
             }}
             onClickAway={() => controls.focused && controls.goBack()}
             onOpen={open}
@@ -182,6 +198,8 @@ export function BoardView(props: Props) {
         {told && (
           <FlowPlayer
             flow={told}
+            version={state.compared?.version}
+            onVersion={controls.showVersion}
             step={step}
             playing={state.playing}
             onTogglePlay={controls.togglePlay}
@@ -221,8 +239,8 @@ export function BoardView(props: Props) {
         title="Redraw this board?"
         description={
           isInside(id)
-            ? "Claude reads this part again and replaces the drawing."
-            : "Claude reads the latest code. This board and everything drawn inside it are replaced."
+            ? "Claude reads this part again and replaces the drawing. It takes a few minutes."
+            : "Claude reads the latest code and draws it again, which takes a few minutes. The boards inside its parts are replaced too."
         }
         action="Redraw"
         onOpenChange={setConfirmingRedraw}
