@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { AskEvent } from "@shared/protocol";
-import { byDay } from "@/features/chat/by-day";
 import { board } from "./fixtures";
 
 const { ask, getSessionInfo } = vi.hoisted(() => ({ ask: vi.fn(), getSessionInfo: vi.fn() }));
@@ -90,18 +89,20 @@ it("never leaves its own folder, skips broken files, and deletes chats with thei
   await deleteChats(project);
   expect(await listChats(project)).toEqual([]);
 });
-it("sorts past chats by day", () => {
-  const now = new Date(2026, 5, 15, 9);
-  const chat = (id: string, day: number, hour: number) => ({
-    id,
-    title: id,
-    parts: [],
-    at: new Date(2026, 5, day, hour).toISOString(),
-  });
-  const days = byDay([chat("a", 15, 0), chat("b", 14, 23), chat("c", 1, 8)], now);
-  expect(days.map(({ day, chats }) => [day, chats[0].id])).toEqual([
-    ["Today", "a"],
-    ["Yesterday", "b"],
-    ["Earlier", "c"],
+it("says what a question is about, unless the person took that away", async () => {
+  const inside = `${project}~api`;
+  const group = board.groups[0];
+  for (const more of [{ boardId: inside }, { boardId: inside, whole: true }, { group }, {}]) {
+    answers({ type: "text", text: "Yes." });
+    await put("Why?", { chatId: `about-${ask.mock.calls.length}`, ...more });
+  }
+  expect(ask.mock.calls.map(([{ question }]) => question)).toEqual([
+    `About the inside of "${board.name}": Why?`,
+    `About the whole project, not only "${board.name}": Why?`,
+    `About the group "${group.label}" (id ${group.id}): Why?`,
+    "Why?",
   ]);
+  const { loadChat } = await import("../helper/storage/chats");
+  expect((await loadChat(project, "about-1"))?.turns[0]).not.toHaveProperty("about");
+  expect((await loadChat(project, "about-2"))?.turns[0].about).toBe(group.label);
 });

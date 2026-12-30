@@ -54,10 +54,7 @@ export function AddProject({ onOpened }: { onOpened?(): void }) {
           label="GitHub repository, as owner/name or a link"
           submitLabel="Open"
           busy={busy}
-          onSubmit={(repo): false => {
-            void openProject(() => call("open", { repo }));
-            return false;
-          }}
+          onSubmit={(repo) => void openProject(() => call("open", { repo }))}
         />
       ) : (
         <Button

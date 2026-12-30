@@ -42,13 +42,16 @@ type Props = {
   panel: PanelState;
   news: ProjectNews;
   resume?: string;
+  /** What the chat covers at the bottom of the board. */
+  roomBelow: number;
 };
 
 const NO_DIFFERENCES: Difference[] = [];
 
 /** A board with everything around it: its flows and what is on screen explained on the right. */
 export function BoardView(props: Props) {
-  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel, news } = props;
+  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel, news, roomBelow } =
+    props;
   const [arrival] = useState(props.resume ?? navigation.place.target);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
@@ -56,7 +59,7 @@ export function BoardView(props: Props) {
   const settings = useSettings();
   useDrawAhead(id);
   const controls = useBoardControls(board, canvas, arrival);
-  const { state, selected, told } = controls;
+  const { state, selected, group, told } = controls;
   const { highlight, showFlow, compare, showBoard } = controls;
   const comparison = useComparison(
     id,
@@ -74,9 +77,9 @@ export function BoardView(props: Props) {
     ...comparison.differences.map(({ part }) => part),
   ];
   useEffect(() => {
-    onScreen({ id, board, part: selected, highlight, compare, showFlow, showBoard });
+    onScreen({ id, board, part: selected, group, highlight, compare, showFlow, showBoard });
     return () => onScreen(null);
-  }, [id, board, selected, highlight, compare, showFlow, showBoard, onScreen]);
+  }, [id, board, selected, group, highlight, compare, showFlow, showBoard, onScreen]);
 
   function open(partId: string) {
     const part = findPart(board, partId);
@@ -149,7 +152,7 @@ export function BoardView(props: Props) {
             told={told}
             step={step}
             playing={state.playing}
-            roomBelow={told ? PLAYER_ROOM : 0}
+            roomBelow={roomBelow + (told ? PLAYER_ROOM : 0)}
             selected={state.selected}
             group={state.group}
             highlighted={state.highlighted}
@@ -163,8 +166,8 @@ export function BoardView(props: Props) {
               if (state.change && touched.includes(part)) return comparison.read(part);
               explain(part === state.selected, () => controls.togglePart(part));
             }}
-            onSelectGroup={(group) => {
-              explain(group === state.group, () => controls.toggleGroup(group));
+            onSelectGroup={(clicked) => {
+              explain(clicked === state.group, () => controls.toggleGroup(clicked));
             }}
             onClickAway={() => controls.focused && controls.goBack()}
             onOpen={open}
@@ -197,6 +200,7 @@ export function BoardView(props: Props) {
         </TitleBar>
         {told && (
           <FlowPlayer
+            roomBelow={roomBelow}
             flow={told}
             version={state.compared?.version}
             onVersion={controls.showVersion}

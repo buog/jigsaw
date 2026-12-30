@@ -1,8 +1,10 @@
 import { rm } from "node:fs/promises";
+import { attachedProblem } from "../shared/attached";
 import { isBoardId, isFolder, isInside, parseRepo, rootId } from "../shared/board-id";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
-import { answerInChat, asItIs, isMaking, settle } from "./claude/chat";
+import { answerInChat, asItIs, isMaking } from "./claude/chat";
+import { commitWork, copyOfWork, planOfCommit, pushWork, settle } from "./claude/settle";
 import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
 import { drawAhead, drawPartsOf, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
@@ -26,18 +28,21 @@ import {
   tablesOf,
 } from "./storage/boards";
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
+import { loadAttached } from "./storage/attached";
 import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
-import { copyOf, deleteCopies, patchOf } from "./storage/copies";
+import { deleteCopies, patchOf } from "./storage/copies";
 import { openInEditor } from "./storage/editor";
+import { mayHoldSecrets } from "./storage/private-files";
 import { readInside, resolveInside } from "./storage/repository";
+import { listFiles } from "./storage/schemas";
 import { loadSettings, saveSettings } from "./storage/settings";
 import { startHistory } from "./drawing/update";
 import { isCommit } from "./storage/commits";
 import { forgetExplained, forgetVersions } from "./storage/versions";
 
-const MAX_QUESTION_CHARS = 4000;
+const MAX_QUESTION_CHARS = 20_000;
 
 type Context = { id: number; emit(event: AskEvent): void };
 type Handlers = { [C in Command]: (input: Input<C>, context: Context) => Promise<Output<C>> };
@@ -169,6 +174,11 @@ export const handlers: Handlers = {
     };
   },
 
+  async files({ board }) {
+    if (!(await loadBoard(board))) return [];
+    return (await listFiles(await codeRoot(board))).filter((file) => !mayHoldSecrets(file));
+  },
+
   async file({ board, path }) {
     const text = (await loadBoard(board)) && (await readInside(await codeRoot(board), path));
     if (!text) throw new Error("That file is not in this repository.");
@@ -192,16 +202,23 @@ export const handlers: Handlers = {
     return asItIs(rootId(board), found);
   },
 
-  async workCode({ board, chat }) {
-    const copy = (await loadChat(board, chat)) && (await copyOf(rootId(board), chat));
-    if (!copy) throw new Error("This change is no longer here.");
-    return patchOf(copy);
+  async attached({ board, chat, id }) {
+    const file = await loadAttached(board, chat, id);
+    if (!file) throw new Error("This file is no longer here.");
+    return file;
   },
-  settle: ({ board, chat, keep }) => settle(board, chat, keep),
 
-  async ask({ board: boardId, chat: chatId, question, part, make }, { id, emit }) {
+  workCode: async (which) => patchOf((await copyOfWork(which)).dir),
+  settle,
+  commitPlan: planOfCommit,
+  commit: commitWork,
+  push: pushWork,
+
+  async ask({ board: boardId, chat: chatId, question, files = [], part, group, whole, make }, { id, emit }) {
     const board = await loadBoard(boardId);
     if (!board) throw new Error("This board no longer exists.");
+    const problem = attachedProblem(files);
+    if (problem) throw new Error(problem);
     const abort = new AbortController();
     answering.set(id, abort);
     try {
@@ -210,7 +227,10 @@ export const handlers: Handlers = {
         board,
         chatId,
         question: question.slice(0, MAX_QUESTION_CHARS),
+        files,
         part: board.parts.find((p) => p.id === part),
+        group: board.groups.find((g) => g.id === group),
+        whole,
         make,
         abort,
         emit,

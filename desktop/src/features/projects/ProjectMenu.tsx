@@ -61,8 +61,8 @@ export function ProjectMenu({ boardId, name }: Props) {
       >
         {projects.map(({ id, repo, folder }) => (
           <MenuItem key={id} title={folder ?? repo} onSelect={() => void drawings.open(projectPlace(id))}>
-            <Check className={cn("size-3.5", id !== current && "invisible")} />
             <span className="truncate">{projectName(id)}</span>
+            {id === current && <Check className="ml-auto size-3.5" />}
           </MenuItem>
         ))}
         {newProjects(drawings.all, projects).map((drawing) => (

@@ -1,12 +1,14 @@
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import type { AttachedFile } from "../../shared/attached";
 import type { Board } from "../../shared/board";
-import type { Plan } from "../../shared/chat";
+import type { Plan, Work } from "../../shared/chat";
 import type { AskEvent } from "../../shared/protocol";
 import { brokenPlan } from "../drawing/rules";
 import { loadSettings } from "../storage/settings";
 import { flowTools } from "./flow-tools";
 import { follow, lightUpTool, said } from "./follow";
+import { messageWith } from "./message";
 import { answerPrompt, describeBoard } from "./prompts";
 import { sessionIn } from "./session";
 
@@ -14,21 +16,24 @@ type Question = {
   root: string;
   board: Board;
   question: string;
+  files?: AttachedFile[];
   session?: string;
   abort: AbortController;
   /** Whether changes can be made from the chat: the code is the person's own folder. */
   canChange: boolean;
+  /** The change of this chat that could be committed. */
+  toCommit?: Work;
 };
 
 /** Answers a question about a repository, streaming text and the parts it points at. */
 export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
-  const { root, board, question, session, abort, canChange } = asked;
+  const { root, board, question, files, session, abort, canChange, toCommit } = asked;
   /** What the tools want the app to do. */
   const shown: AskEvent[] = [];
   const emit = (event: AskEvent) => void shown.push(event);
   const { answerWith } = await loadSettings();
   const messages = query({
-    prompt: question,
+    prompt: messageWith(question, files),
     options: {
       ...(await sessionIn({
         root,
@@ -38,7 +43,7 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
           lightUpTool(board, emit),
           // A table map has no flows.
           ...(board.map ? [] : flowTools(root, board, emit)),
-          ...(canChange ? [planTool(board, emit)] : []),
+          ...(canChange ? [planTool(board, emit), commitTool(toCommit, emit)] : []),
         ],
         abort,
       })),
@@ -62,13 +67,30 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
   }
 }
 
+const commitTool = (work: Work | undefined, emit: (event: AskEvent) => void) =>
+  tool(
+    "offer_commit",
+    "Opens what a commit of the change from this chat would hold, for the person to commit it, and to push it if they like.",
+    {},
+    async () => {
+      if (!work)
+        return said(
+          "There is nothing to commit: no change from this chat is in their folder and not committed yet. Tell them that, and that Jigsaw commits only what was changed in its chats.",
+        );
+      emit({ type: "commit", copy: work.copy });
+      return said(
+        "It is open. It is not committed yet, they do that there. Write one short sentence that says so.",
+      );
+    },
+  );
+
 /** A plan, with the answer to what else was asked. */
 type Proposal = Plan & { answer?: string };
 
 const planTool = (board: Board, emit: (event: AskEvent) => void) =>
   tool(
     "propose_change",
-    "Shows the person what you want to change in the code, with a button to have it made.",
+    "Starts a change to the code, in a copy. The person sees what it will do. It only waits for them if they have something to decide.",
     {
       title: z
         .string()
@@ -78,14 +100,14 @@ const planTool = (board: Board, emit: (event: AskEvent) => void) =>
       what: z
         .string()
         .describe(
-          "What will happen then that does not happen now, and anything they must know before they agree, in one to three plain sentences without code names",
+          "What will happen then that does not happen now, and anything they must know, in one to three plain sentences without code names",
         ),
       parts: z.array(z.string()).describe("Ids of the parts whose code will change"),
-      small: z
-        .boolean()
+      decide: z
+        .string()
         .optional()
         .describe(
-          "True only if exactly this was asked for, it is a few lines, and there is nothing to decide. It is then made at once",
+          "Leave this out, and the change starts by itself. Only if it does something they did not ask for and would want to know first, such as deleting saved data, costing money or breaking something others use: that, as one short plain question. The change then waits for a yes",
         ),
       answer: z
         .string()
@@ -98,6 +120,6 @@ const planTool = (board: Board, emit: (event: AskEvent) => void) =>
       const wrong = brokenPlan(board, plan);
       if (wrong.length) return said(`Not shown yet. Fix this:\n- ${wrong.join("\n- ")}`, true);
       emit({ type: "plan", plan });
-      return said("They see it, with its button. You are done.");
+      return said("They see it. You are done.");
     },
   );

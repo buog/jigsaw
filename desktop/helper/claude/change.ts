@@ -1,7 +1,8 @@
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import type { AttachedFile } from "../../shared/attached";
 import type { Board } from "../../shared/board";
 import { parseDiff } from "../../shared/diff";
 import { Explanation, type Difference } from "../../shared/explanation";
@@ -11,7 +12,9 @@ import { patchOf } from "../storage/copies";
 import { isPrivate } from "../storage/private-files";
 import { resolveInside } from "../storage/repository";
 import { loadSettings } from "../storage/settings";
+import { wholeFile } from "./edits";
 import { follow, said, stepsTool } from "./follow";
+import { messageWith } from "./message";
 import { describeBoard, MAKE_CHANGE } from "./prompts";
 import { sessionIn } from "./session";
 
@@ -23,6 +26,7 @@ type Task = {
   dir: string;
   board: Board;
   request: string;
+  files?: AttachedFile[];
   session?: string;
   abort: AbortController;
   onDifferences(title: string, differences: Difference[]): void;
@@ -30,7 +34,7 @@ type Task = {
 
 /** Changes a copy of the code as asked, streaming what it does. */
 export async function* change(task: Task): AsyncGenerator<AskEvent> {
-  const { dir, board, request, session, abort } = task;
+  const { dir, board, request, files: attached, session, abort } = task;
   let tries = 0;
   const shown: AskEvent[] = [];
   const { showSteps, allDone } = stepsTool((event) => shown.push(event));
@@ -42,7 +46,12 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
       const full = await resolveInside(dir, file);
       if (!full || full === dir || (await isPrivate(dir, path.relative(dir, full))))
         return said("There is no such file to delete.", true);
+      const text = await readFile(full, "utf8").catch(() => "");
       await rm(full);
+      const name = path.relative(dir, full);
+      shown.push({ type: "progress", text: `Deleted ${path.basename(name)}`, file: name });
+      const edit = wholeFile(name, "removed", text);
+      if (edit) shown.push({ type: "edit", edit });
       return said("Deleted.");
     },
   );
@@ -72,7 +81,7 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
   );
   const { answerWith } = await loadSettings();
   const messages = query({
-    prompt: request,
+    prompt: messageWith(request, attached),
     options: {
       ...(await sessionIn({
         root: dir,

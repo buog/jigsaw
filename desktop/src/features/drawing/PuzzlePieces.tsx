@@ -1,3 +1,6 @@
+import { cn } from "cn";
+import { useId } from "react";
+
 /** The pieces of the app's icon, in its own coordinates, and where each comes in from. */
 const PIECES = [
   {
@@ -26,20 +29,21 @@ const PIECES = [
   },
 ];
 
-/** The icon being put together, piece by piece, for as long as Claude draws. */
-export function PuzzlePieces() {
+/** The icon being put together, piece by piece, for as long as Claude is at work. */
+export function PuzzlePieces({ className = "size-28" }: { className?: string }) {
+  const shape = useId();
   return (
-    <svg viewBox="100 100 824 824" className="size-28 overflow-visible" aria-hidden>
-      <clipPath id="icon-shape">
+    <svg viewBox="100 100 824 824" className={cn("overflow-visible", className)} aria-hidden>
+      <clipPath id={shape}>
         <rect x="100" y="100" width="824" height="824" rx="185" />
       </clipPath>
-      {PIECES.map(({ from, turn, fill, shape }, i) => (
+      {PIECES.map(({ from, turn, fill, shape: path }, i) => (
         <g
           key={fill}
           className="animate-piece origin-center"
           style={{ "--from": from, "--turn": turn, animationDelay: `${i * 0.28}s` } as React.CSSProperties}
         >
-          <path d={shape} fill={fill} clipPath="url(#icon-shape)" />
+          <path d={path} fill={fill} clipPath={`url(#${shape})`} />
         </g>
       ))}
     </svg>

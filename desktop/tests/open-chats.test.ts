@@ -11,8 +11,9 @@ it("closes a question after a day, and a change that waits after a week", () => 
   expect([open(6, "ready"), open(8, "ready")]).toEqual([true, false]);
   expect([open(6, "planned"), open(8, "planned")]).toEqual([true, false]);
 });
-it("closes what was kept or undone at once, and never what is being made", () => {
-  expect([open(0, "kept"), open(0, "undone"), open(30, "making")]).toEqual([false, false, true]);
+it("closes what was committed or undone at once, and never what is being made", () => {
+  expect([open(0, "committed"), open(0, "undone"), open(30, "making")]).toEqual([false, false, true]);
+  expect(open(3, "kept")).toBe(true);
 });
 it("finds a chat on every part it was about", () => {
   const work: Work = {

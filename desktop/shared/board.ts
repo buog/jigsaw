@@ -81,6 +81,9 @@ export const KINDS = [
   "module",
 ] as const;
 
+/** Offered in a new chat. Boards drawn earlier may have more. */
+export const MAX_QUESTIONS = 2;
+
 export const BoardSpec = z.object({
   name: z.string().describe("Product or repository name. For the inside of a part, the name of that part"),
   summary: z
@@ -243,7 +246,10 @@ export const BoardSpec = z.object({
     )
     .min(1)
     .max(4),
-  questions: z.array(z.string().max(60)).max(4).describe("Good first questions about this repository"),
+  questions: z
+    .array(z.string().max(60))
+    .max(MAX_QUESTIONS)
+    .describe("The best first questions about this repository, the best one first"),
 });
 export type BoardSpec = z.infer<typeof BoardSpec>;
 /** One flow, for when Claude makes one to go with an answer. */

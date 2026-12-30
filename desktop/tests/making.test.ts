@@ -59,8 +59,9 @@ const writes = (text: string) =>
     yield { type: "text", text: "It starts twice now." };
   });
 
-it("plans, makes the change in a copy, keeps it and takes it back", async () => {
-  const { settle } = await import("../helper/claude/chat");
+const which = (chat: string) => ({ board: project, chat });
+it("plans, makes the change in a copy, puts it in the folder and takes it back", async () => {
+  const { settle } = await import("../helper/claude/settle");
   const { loadChat } = await import("../helper/storage/chats");
   expect(await planIt("one")).toMatchObject({ turn: { plan, error: undefined }, states: ["planned"] });
   expect(ask.mock.calls[0][0]).toMatchObject({ canChange: true });
@@ -68,60 +69,107 @@ it("plans, makes the change in a copy, keeps it and takes it back", async () => 
   writes("start()\nstart()\n");
   const { turn, states } = await put("one", "Make the change", true);
   expect(turn).toMatchObject({ answer: "It starts twice now.", error: undefined });
-  expect([states[0], states.at(-1)]).toEqual(["making", "ready"]);
-  expect(await code()).toBe("start()\n");
+  expect([states[0], states.at(-1)]).toEqual(["making", "kept"]);
+  expect(await code()).toBe("start()\nstart()\n");
   expect(await loadChat(project, "one")).toMatchObject({ title: "It starts two times", work: { files: 1 } });
 
-  expect((await settle(project, "one", true)).work.state).toBe("kept");
-  expect(await code()).toBe("start()\nstart()\n");
-  expect((await settle(project, "one", false)).work.state).toBe("undone");
+  expect((await settle({ ...which("one"), keep: false })).work.state).toBe("undone");
   expect(await code()).toBe("start()\n");
+  expect((await settle({ ...which("one"), keep: true })).work.state).toBe("kept");
+  expect(await code()).toBe("start()\nstart()\n");
 });
 
-it("goes on in the same copy when more is asked before it is kept", async () => {
+it("keeps each change of a chat apart, so that an older one can be undone too", async () => {
+  const { settle } = await import("../helper/claude/settle");
+  const { loadChat } = await import("../helper/storage/chats");
+  await writeFile(path.join(root, "main.ts"), "a\nb\nc\nd\ne\n");
   await planIt("two");
-  writes("start(1)\n");
-  await put("two", "Make the change", true);
-  change.mockImplementationOnce(async function* ({ dir }) {
-    yield { type: "text", text: await readFile(path.join(dir, "main.ts"), "utf8") };
+  writes("A\nb\nc\nd\ne\n");
+  const first = await put("two", "Make the change", true);
+  await planIt("two");
+  writes("A\nb\nc\nd\nE\n");
+  const second = await put("two", "Make the change", true);
+  expect(first.turn.made).not.toBe(second.turn.made);
+  expect(await code()).toBe("A\nb\nc\nd\nE\n");
+  await settle({ ...which("two"), copy: first.turn.made, keep: false });
+  expect(await code()).toBe("a\nb\nc\nd\nE\n");
+  expect(await loadChat(project, "two")).toMatchObject({
+    work: { state: "kept" },
+    past: [{ state: "undone" }],
   });
-  const { turn, states } = await put("two", "What did you do?");
-  expect(turn.answer).toBe("start(1)\n");
-  expect(states.at(-1)).toBe("ready");
+});
+
+it("goes on in the same copy after it broke off", async () => {
+  await planIt("half");
+  change.mockImplementationOnce(async function* ({ dir }) {
+    await writeFile(path.join(dir, "main.ts"), "half\n");
+    yield { type: "error", message: "Usage limit reached" };
+  });
+  expect((await put("half", "Make the change", true)).states.at(-1)).toBe("stopped");
+  expect(await code()).toBe("start()\n");
+  writes("whole\n");
+  expect((await put("half", "Go on")).states.at(-1)).toBe("kept");
+  expect(await code()).toBe("whole\n");
   expect(ask).toHaveBeenCalledTimes(1);
 });
 
-it("can make it again on newer code after a clash", async () => {
-  const { settle } = await import("../helper/claude/chat");
+it("leaves the folder alone after a clash, and can make it again on newer code", async () => {
   await planIt("three");
-  writes("start(1)\n");
-  await put("three", "Make the change", true);
-  await writeFile(path.join(root, "main.ts"), "begin()\n");
-  expect(await settle(project, "three", true)).toMatchObject({
-    work: { state: "ready" },
-    clash: ["main.ts"],
+  change.mockImplementationOnce(async function* ({ dir }) {
+    await writeFile(path.join(dir, "main.ts"), "start(1)\n");
+    // The person types on meanwhile.
+    await writeFile(path.join(root, "main.ts"), "begin()\n");
+    yield { type: "text", text: "Done." };
   });
+  await put("three", "Make the change", true);
+  const { loadChat } = await import("../helper/storage/chats");
+  expect((await loadChat(project, "three"))?.work).toMatchObject({ state: "ready", clash: ["main.ts"] });
   expect(await code()).toBe("begin()\n");
 
   writes("begin(1)\n");
-  await put("three", "Make it again", "again");
+  expect((await put("three", "Make it again", "again")).states.at(-1)).toBe("kept");
   expect(change.mock.calls[1][0].request).toContain("+start(1)");
-  await settle(project, "three", true);
   expect(await code()).toBe("begin(1)\n");
+  expect((await loadChat(project, "three"))?.work?.clash).toBeUndefined();
+});
+
+it("does not forget that a change was undone while Claude was answering", async () => {
+  const { settle } = await import("../helper/claude/settle");
+  const { loadChat } = await import("../helper/storage/chats");
+  await planIt("meanwhile");
+  writes("start(1)\n");
+  await put("meanwhile", "Make the change", true);
+  ask.mockImplementationOnce(async function* () {
+    await settle({ ...which("meanwhile"), keep: false });
+    yield { type: "text", text: "Yes." };
+  });
+  await put("meanwhile", "Is it fast?");
+  expect((await loadChat(project, "meanwhile"))?.work?.state).toBe("undone");
 });
 
 it("can turn down a plan", async () => {
-  const { settle } = await import("../helper/claude/chat");
+  const { settle } = await import("../helper/claude/settle");
+  const { loadChat } = await import("../helper/storage/chats");
   await planIt("five");
-  expect((await settle(project, "five", false)).work.state).toBe("undone");
+  expect((await settle({ ...which("five"), keep: false })).work.state).toBe("undone");
+  // Only a try that found nothing to do says so.
+  expect((await loadChat(project, "five"))?.turns.at(-1)?.unchanged).toBeUndefined();
   await planIt("six");
-  await expect(settle(project, "six", true)).rejects.toThrow("no longer here");
+  await expect(settle({ ...which("six"), keep: true })).rejects.toThrow("no longer here");
 });
 
-it("goes back to the plan when nothing was changed, and keeps what there is when it breaks off", async () => {
+it("is over when there was nothing to change, and keeps what there is when it breaks off", async () => {
   await planIt("four");
   change.mockImplementationOnce(async function* () {
     yield { type: "text", text: "This is so already." };
+  });
+  // Otherwise the button came back each time it was pressed.
+  const nothing = await put("four", "Make the change", true);
+  expect(nothing.states.at(-1)).toBe("undone");
+  expect(nothing.turn.unchanged).toBe(true);
+  expect((await planIt("four")).turn.unchanged).toBeUndefined();
+  change.mockImplementationOnce(async function* () {
+    yield { type: "error", message: "Usage limit reached" };
   });
   expect((await put("four", "Make the change", true)).states.at(-1)).toBe("planned");
   change.mockImplementationOnce(async function* ({ dir }) {
@@ -132,5 +180,6 @@ it("goes back to the plan when nothing was changed, and keeps what there is when
   const { turn, states } = await put("four", "Make the change", true);
   expect(turn.error).toBe("Usage limit reached");
   expect(turn.checklist?.done).toBe(1);
+  expect(turn.unchanged).toBeUndefined();
   expect(states.at(-1)).toBe("stopped");
 });

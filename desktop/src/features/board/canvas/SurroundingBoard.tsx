@@ -3,6 +3,7 @@ import { findPart } from "../model";
 import { boxStyle } from "./box-style";
 import { cn } from "cn";
 import { TableCardBody } from "./TableCard";
+import { PartIcon } from "../PartIcon";
 import { CardLabel } from "./CardLabel";
 import { GroupZone } from "./GroupZone";
 import { WireLayer } from "./WireLayer";
@@ -21,6 +22,7 @@ type Props = {
 /** The board outside this one, greyed out, with an open panel for the inside. Clicking a part goes to it. */
 export function SurroundingBoard({ surrounding, paths, title, onLeave }: Props) {
   const { board, part: openPart, layout } = surrounding;
+  const open = findPart(board, openPart);
   return (
     <>
       <div className="opacity-45 has-[button:hover]:opacity-75">
@@ -48,10 +50,11 @@ export function SurroundingBoard({ surrounding, paths, title, onLeave }: Props) 
           ))}
       </div>
       <div
-        className="absolute rounded-2xl border bg-background px-7 pt-3 text-[13px] font-medium whitespace-nowrap"
+        className="absolute flex items-start gap-1.5 rounded-2xl border bg-background px-7 pt-3 text-[13px] font-medium whitespace-nowrap"
         style={boxStyle(layout.parts[openPart])}
       >
-        {title ?? findPart(board, openPart)?.name}
+        {open && <PartIcon part={open} className="mt-0.5" />}
+        {title ?? open?.name}
       </div>
     </>
   );

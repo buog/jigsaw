@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MODELS, modelName } from "@shared/settings";
+import { modelsWith } from "@shared/settings";
 import { ErrorText } from "@/components/ErrorText";
 import { Modal } from "@/components/Modal";
 import { Picker } from "@/components/Picker";
@@ -66,7 +66,3 @@ const Row = ({ title, note, children }: { title: string; note: string; children?
     {children}
   </div>
 );
-
-/** The models to pick from, and the one in use if it is not among them. */
-const modelsWith = (id: string) =>
-  MODELS.some((model) => model.id === id) ? MODELS : [...MODELS, { id, name: modelName(id) }];

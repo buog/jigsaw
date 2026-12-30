@@ -1,15 +1,26 @@
 import { getSessionInfo } from "@anthropic-ai/claude-agent-sdk";
-import type { Board, Part } from "../../shared/board";
+import type { AttachedFile } from "../../shared/attached";
+import type { Board, Group, Part } from "../../shared/board";
 import { insideId, isFolder, isInside, projectName, rootId } from "../../shared/board-id";
-import { goesOn, subjectOf, type Chat, type Turn, type Work } from "../../shared/chat";
+import {
+  goesOn,
+  newChatId,
+  subjectOf,
+  toCommit,
+  type Chat,
+  type Pointed,
+  type Turn,
+  type Work,
+} from "../../shared/chat";
 import { parseDiff } from "../../shared/diff";
 import { errorMessage } from "../../shared/errors";
-import type { AskEvent, Settled } from "../../shared/protocol";
+import type { AskEvent } from "../../shared/protocol";
 import { quotedFiles } from "../../shared/quoted-files";
-import { Clash, copyOf, keepCopy, makeCopy, patchOf, takeBack } from "../storage/copies";
+import { Clash, copyOf, keepCopy, makeCopy, patchOf } from "../storage/copies";
 import { cut, MAX_PATCH_CHARS } from "../storage/commits";
 import { codeRoot } from "../storage/folders";
 import { outerBoards } from "../storage/boards";
+import { loadAllAttached, saveAttached } from "../storage/attached";
 import { loadChat, saveChat } from "../storage/chats";
 import { ask } from "./ask";
 import { change } from "./change";
@@ -20,7 +31,11 @@ type Question = {
   board: Board;
   chatId: string;
   question: string;
+  /** Sent along with it. */
+  files?: AttachedFile[];
   part?: Part;
+  group?: Group;
+  whole?: boolean;
   /** Has the planned change made. "again" starts over from the code as it is now. */
   make?: true | "again";
   abort: AbortController;
@@ -31,6 +46,7 @@ const MAX_AT_ONCE = 3;
 /** The chats whose change is being made right now. */
 const making = new Set<string>();
 const keyOf = (boardId: string, chatId: string) => `${rootId(boardId)} ${chatId}`;
+export const isMakingIn = (boardId: string, chatId: string) => making.has(keyOf(boardId, chatId));
 export const isMaking = (project: string) => [...making].some((key) => key.startsWith(`${project} `));
 
 /** A chat as it is. If the app was closed while a change was being made, that has stopped. */
@@ -41,11 +57,17 @@ export function asItIs(project: string, chat: Chat): Chat {
 
 /** Answers a question in a chat or makes its change, and keeps both. It is saved before the answer too, in case the app is closed. */
 export async function answerInChat(asked: Question): Promise<Turn> {
-  const { boardId, board, chatId, question, part, abort, emit } = asked;
+  const { boardId, board, chatId, question, files: attached = [], part, abort, emit } = asked;
   const found = await loadChat(boardId, chatId);
   const known = found && asItIs(rootId(boardId), found);
   const earlier = known?.turns ?? [];
-  const turn: Turn = { question, about: subjectOf(boardId, board, part), answer: "", error: "Stopped" };
+  const turn: Turn = {
+    question,
+    ...(attached.length ? { files: attached.map(({ id, name, type }) => ({ id, name, type })) } : {}),
+    about: subjectOf(boardId, board, asked),
+    answer: "",
+    error: "Stopped",
+  };
   const chat: Chat = {
     ...known,
     id: chatId,
@@ -75,25 +97,54 @@ export async function answerInChat(asked: Question): Promise<Turn> {
     }
   }
 
+  /** Whether this makes a change, or goes on with one. */
+  const makes = !!asked.make || goesOn(chat.work);
+  /** A change can be undone or committed while Claude answers. What this knows of it is then old. */
+  async function catchUp(what: "all" | "past" = "all") {
+    const now = await loadChat(boardId, chatId);
+    if (!now) return;
+    chat.past = now.past;
+    if (what === "all") chat.work = now.work;
+  }
+
   try {
-    if (asked.make || goesOn(chat.work)) await makeChange(asked, chat, earlier, receive);
-    else {
+    await saveAttached(boardId, chatId, attached);
+    if (makes) {
+      await makeChange(asked, chat, turn, earlier, receive);
+      // A plan that is turned down ends as undone too, but not in a turn.
+      if (chat.work?.state === "undone") turn.unchanged = true;
+    } else {
       await saveChat(boardId, chat);
       const root = await codeRoot(boardId);
       // Claude Code deletes its own records after a while. Ours are then read out to it instead.
       const session = await stillThere(chat.session, root);
-      const prompt = `${session ? "" : retell(earlier)}${introduce(boardId, board, part)}${question}`;
+      const prompt = `${session ? "" : retell(earlier)}${introduce(boardId, board, asked)}${question}`;
       const canChange = isFolder(boardId) && !board.map;
-      for await (const event of ask({ root, board, question: prompt, session, abort, canChange })) {
+      const all = session ? attached : [...(await sentIn(boardId, chatId, earlier)), ...attached];
+      const about = {
+        root,
+        board,
+        question: prompt,
+        files: all,
+        session,
+        abort,
+        canChange,
+        toCommit: toCommit(chat),
+      };
+      for await (const event of ask(about)) {
         receive(event);
         if (event.type === "session") chat.session = event.id;
         if (event.type !== "plan") continue;
         turn.plan = event.plan;
+        await catchUp();
         const { title, parts } = event.plan;
         const place = { id: boardId, names: await namesTo(boardId) };
+        // The one before stays where it was made, to undo or commit it.
+        if (chat.work?.files && !goesOn(chat.work)) chat.past = [...(chat.past ?? []), chat.work];
         chat.work = { state: "planned", title, parts, place, differences: [], files: 0 };
         chat.title = title;
-        emit({ type: "work", work: chat.work });
+        emit({ type: "work", work: chat.work, past: chat.past });
+        await saveChat(boardId, chat);
       }
     }
   } catch (e) {
@@ -102,22 +153,32 @@ export async function answerInChat(asked: Question): Promise<Turn> {
   if (turn.offer || turn.flow) turn.place = { id: boardId, names: await namesTo(boardId) };
   if (abort.signal.aborted) error = "Stopped";
   if (steps.size) turn.steps = [...steps];
-  const empty = !turn.answer && !turn.flow && !turn.plan && chat.work?.state !== "ready";
+  const empty = !turn.answer && !turn.flow && !turn.plan && !turn.made;
   turn.error = error ?? (empty ? "No answer came back. Try again." : undefined);
+  await catchUp(makes ? "past" : "all");
   await saveChat(boardId, chat);
   return turn;
 }
+
+/** How many files from earlier in a chat to send again. */
+const MAX_SENT_AGAIN = 5;
+
+/** The files that were sent before, for a Claude that was not there. */
+const sentIn = (boardId: string, chatId: string, turns: Turn[]) =>
+  loadAllAttached(boardId, chatId, turns.flatMap((turn) => turn.files ?? []).slice(-MAX_SENT_AGAIN));
 
 const stillThere = async (session: string | undefined, dir: string) =>
   session && (await getSessionInfo(session, { dir })) ? session : undefined;
 
 /** Makes the change of a chat in a copy, or goes on with it. */
 async function makeChange(
-  { boardId, board, chatId, question, part, make, abort, emit }: Question,
+  asked: Question,
   chat: Chat,
+  turn: Turn,
   earlier: Turn[],
   receive: (event: AskEvent) => void,
 ) {
+  const { boardId, board, chatId, question, files: attached = [], make, abort, emit } = asked;
   const { work } = chat;
   if (!work) throw new Error("There is no change to make here yet. Say what you want to change.");
   const key = keyOf(boardId, chatId);
@@ -130,68 +191,67 @@ async function makeChange(
     chat.work = { ...chat.work!, ...to };
     emit({ type: "work", work: chat.work });
   };
+  /** Whether Claude got to its end, and did not break off. */
+  let finished = false;
   try {
-    move({ state: "making" });
+    // Each change has a copy of its own, so that the ones before can still be undone.
+    const copy = work.copy ?? (goesOn(work) ? chatId : newChatId());
+    move({ state: "making", copy, clash: undefined });
     await saveChat(boardId, chat);
     const project = rootId(boardId);
-    const old = await copyOf(project, chatId);
+    const root = await codeRoot(boardId);
+    const old = await copyOf(project, copy);
     /** Going on in the same copy. A new one has nothing in it that Claude did before. */
     const same = old && goesOn({ ...work, state: before }) && make !== "again";
     const oldPatch = make === "again" && old ? cut(await patchOf(old), MAX_PATCH_CHARS) : "";
-    const dir = same ? old : await makeCopy(await codeRoot(boardId), project, chatId);
+    const dir = same ? old : await makeCopy(root, project, copy);
     const session = same ? await stillThere(chat.workSession, dir) : undefined;
-    const plan = earlier.findLast((turn) => turn.plan)?.plan ?? { ...work, what: "" };
+    const plan = earlier.findLast((one) => one.plan)?.plan ?? { ...work, what: "" };
     const request = session
-      ? `${introduce(boardId, board, part)}${question}`
+      ? `${introduce(boardId, board, asked)}${question}`
       : make
         ? makeRequest(plan, retell(earlier, ""), oldPatch)
-        : `${retell(earlier)}${question}`;
+        : `${retell(earlier)}${introduce(boardId, board, asked)}${question}`;
     try {
       const onDifferences = (title: string, differences: Work["differences"]) => {
         chat.title = title;
         move({ title, differences, parts: [...new Set([...differences.map((d) => d.part), ...work.parts])] });
       };
-      for await (const event of change({ dir, board, request, session, abort, onDifferences })) {
+      const all = session ? attached : [...(await sentIn(boardId, chatId, earlier)), ...attached];
+      const task = { dir, board, request, files: all, session, abort, onDifferences };
+      for await (const event of change(task)) {
         receive(event);
         if (event.type === "session") chat.workSession = event.id;
         if (event.type === "error") throw new Error(event.message);
       }
+      finished = !abort.signal.aborted;
     } finally {
       const files = parseDiff(await patchOf(dir)).length;
       const ended = abort.signal.aborted ? "stopped" : "ready";
-      move({ files, state: files ? ended : "planned" });
+      // When there was nothing to change, offering it again would only go round in circles.
+      move({ files, state: files ? ended : finished ? "undone" : "planned" });
+      if (files) turn.made = copy;
     }
+    if (chat.work?.state === "ready") await putInFolder(root, dir, move);
   } catch (e) {
     // Such as when the copy could not be made. What there was is still there.
     if (chat.work?.state === "making") move({ state: before });
-    else if (chat.work?.state === "ready") move({ state: "stopped" });
+    else if (!finished && chat.work?.state === "ready") move({ state: "stopped" });
     throw e;
   } finally {
     making.delete(key);
   }
 }
 
-/** Puts the change of a chat into the person's folder, or leaves it out, or takes it out again. */
-export async function settle(boardId: string, chatId: string, keep: boolean): Promise<Settled> {
-  const project = rootId(boardId);
-  const chat = await loadChat(boardId, chatId);
-  const dir = await copyOf(project, chatId);
-  // A plan that was turned down has no copy.
-  const dropped = chat?.work?.state === "planned" && !keep;
-  if (!chat?.work || (!dir && !dropped)) throw new Error("This change is no longer here.");
-  if (making.has(keyOf(boardId, chatId))) throw new Error("This change is still being made.");
-  const { work } = chat;
+/** A finished change goes into the person's folder by itself. If it does not fit, it waits in its copy. */
+async function putInFolder(root: string, dir: string, move: (to: Partial<Work>) => void) {
   try {
-    if (dir && keep && work.state !== "kept") await keepCopy(await codeRoot(boardId), dir);
-    if (dir && !keep && work.state === "kept") await takeBack(await codeRoot(boardId), dir);
+    await keepCopy(root, dir);
+    move({ state: "kept" });
   } catch (e) {
-    if (e instanceof Clash) return { work, clash: e.files };
-    throw e;
+    if (!(e instanceof Clash)) throw e;
+    move({ clash: e.files });
   }
-  chat.work = { ...work, state: keep ? "kept" : "undone" };
-  chat.at = new Date().toISOString();
-  await saveChat(boardId, chat);
-  return { work: chat.work };
 }
 
 /** The names of the boards on the way to this one, the project first. */
@@ -202,8 +262,10 @@ async function namesTo(boardId: string) {
   return [projectName(boardId), ...inner.reverse()];
 }
 
-function introduce(boardId: string, board: Board, part?: Part) {
+function introduce(boardId: string, board: Board, { part, group, whole }: Pointed) {
+  if (whole) return isInside(boardId) ? `About the whole project, not only "${board.name}": ` : "";
   if (part) return `About the part "${part.name}" (id ${part.id}): `;
+  if (group) return `About the group "${group.label}" (id ${group.id}): `;
   return isInside(boardId) ? `About the inside of "${board.name}": ` : "";
 }
 
@@ -214,8 +276,8 @@ const MAX_RETOLD_CHARS = 20_000;
 export function retell(turns: Turn[], next = "My next question:\n\n") {
   if (!turns.length) return "";
   const said = turns.map(
-    ({ question, about, answer, offer, plan }) =>
-      `Person: ${about ? `(about ${about}) ` : ""}${question}\nYou: ${answer}${plan ? ` (You proposed this change: ${plan.title}. ${plan.what})` : ""}${offer ? ` (You offered to show the flow "${offer}".)` : ""}`,
+    ({ question, files, about, answer, offer, plan }) =>
+      `Person: ${about ? `(about ${about}) ` : ""}${files ? `(with ${files.map(({ name }) => name).join(", ")}) ` : ""}${question}\nYou: ${answer}${plan ? ` (You proposed this change: ${plan.title}. ${plan.what})` : ""}${offer ? ` (You offered to show the flow "${offer}".)` : ""}`,
   );
   return `Our conversation so far:\n\n${said.join("\n\n").slice(-MAX_RETOLD_CHARS)}\n\n${next}`;
 }

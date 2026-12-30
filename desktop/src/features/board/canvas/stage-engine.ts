@@ -1,7 +1,7 @@
 import { boundingBox, clamp, type Box } from "@/lib/geometry";
 import type { Layout } from "../layout";
 import { activeParts, beatAt, levelAt, RESTING_TIMELINE, type Beat } from "../story/timeline";
-import { blendCameras, fitCamera, screenOrigin, type Camera, type Viewport } from "./camera";
+import { blendCameras, fitCamera, refitCamera, screenOrigin, type Camera, type Viewport } from "./camera";
 import { attachPanZoom } from "./pan-zoom";
 import { paintMove, paintPulse, readTheme, type Theme } from "./painter";
 import type { WirePath } from "./wire-path";
@@ -54,6 +54,10 @@ export class StageEngine {
   private camera: Camera;
   /** Where the person or a command sent the camera. Null means the whole board. */
   private target: Camera | null = null;
+  /** The parts it was sent to, to find them again when there is less room. */
+  private lookingAt: string[] = [];
+  /** Where the person moved it, to go back there when there is room again. */
+  private byHand: { camera: Camera; view: Viewport } | null = null;
   private glide = GLIDE_FRAMES;
   private view: Viewport;
   private theme: Theme;
@@ -117,7 +121,13 @@ export class StageEngine {
 
   /** Keeps the board clear of something that floats over its bottom edge. */
   leaveRoomBelow(height: number) {
-    this.view = { ...this.view, bottom: Math.max(BOTTOM_CLEARANCE, height) };
+    const bottom = Math.max(BOTTOM_CLEARANCE, height);
+    if (bottom === this.view.bottom) return;
+    this.view = { ...this.view, bottom };
+    this.glide = GLIDE_FRAMES;
+    if (!this.byHand) return this.lookAt(this.lookingAt);
+    const { camera, view } = this.byHand;
+    this.target = bottom <= view.bottom ? camera : refitCamera(camera, view, this.view, this.home);
   }
 
   /** Moves the story to the start of a step. */
@@ -128,12 +138,17 @@ export class StageEngine {
   /** Shows the whole board again. */
   showAll() {
     this.target = null;
+    this.lookingAt = [];
+    this.byHand = null;
     this.glide = GLIDE_FRAMES;
   }
 
   lookAt(partIds: string[]) {
     const boxes = partIds.map((id) => this.scene.layout.parts[id]).filter(Boolean);
-    if (boxes.length) this.target = this.fit(boundingBox(boxes, FOCUS_PADDING));
+    if (!boxes.length) return;
+    this.target = this.fit(boundingBox(boxes, FOCUS_PADDING));
+    this.lookingAt = partIds;
+    this.byHand = null;
   }
 
   private listen() {
@@ -152,7 +167,11 @@ export class StageEngine {
       () => this.dark.removeEventListener("change", recolor),
       attachPanZoom(root, {
         getCamera: () => this.target ?? this.camera,
-        setCamera: (camera) => (this.target = camera),
+        setCamera: (camera) => {
+          this.target = camera;
+          this.lookingAt = [];
+          this.byHand = { camera, view: this.view };
+        },
       }),
     );
   }

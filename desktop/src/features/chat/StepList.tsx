@@ -5,12 +5,10 @@ import type { Checklist } from "@shared/chat";
 type Props = Checklist & {
   /** Whether Claude is at it now. */
   live?: boolean;
-  /** What it does right now for the step it is at. */
-  doing?: string;
 };
 
 /** The steps of a change: done, being done, or still to come. */
-export const StepList = ({ steps, done, live, doing }: Props) => (
+export const StepList = ({ steps, done, live }: Props) => (
   <ol className="space-y-2 text-[13px]">
     {steps.map((step, i) => {
       const now = !!live && i === done;
@@ -21,10 +19,7 @@ export const StepList = ({ steps, done, live, doing }: Props) => (
           className={cn("flex gap-2", now ? "text-foreground" : "text-muted-foreground")}
         >
           <StepIcon done={i < done} now={now} />
-          <div className="min-w-0">
-            <p>{step}</p>
-            {now && doing && <p className="truncate text-[12px] text-muted-foreground">{doing}</p>}
-          </div>
+          <p className="min-w-0">{step}</p>
         </li>
       );
     })}

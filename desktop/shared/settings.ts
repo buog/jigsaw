@@ -11,6 +11,10 @@ export const DEFAULT_MODEL = MODELS[0].id;
 /** One that is not in the list came from BOARD_MODEL, so it is called what it was called there. */
 export const modelName = (id: string) => MODELS.find((model) => model.id === id)?.name ?? id;
 
+/** The models to pick from, and the one in use if it is not among them. */
+export const modelsWith = (id: string) =>
+  MODELS.some((model) => model.id === id) ? MODELS : [...MODELS, { id, name: modelName(id) }];
+
 /** To add a setting: a line here, its default below, and a row in SettingsDialog. */
 const Settings = z.object({
   /** The Claude account Claude Code is signed in to, or an API key. */

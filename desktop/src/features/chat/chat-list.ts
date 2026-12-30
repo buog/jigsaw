@@ -1,5 +1,4 @@
 import { isOpen, type ChatSummary } from "@shared/chat";
-import { byDay } from "./by-day";
 
 export const SHOWS = [
   { id: "open", name: "Open" },
@@ -29,17 +28,12 @@ const URGENCY: ChatSummary["work"][] = ["ready", "planned", "stopped", "making"]
 const urgency = ({ work }: ChatSummary) =>
   work && URGENCY.includes(work) ? URGENCY.indexOf(work) : URGENCY.length;
 
-/** The chats to list. Days are only named where a long list is sorted by them. */
-export function listChats(
-  chats: ChatSummary[],
-  { show, sort }: ListView,
-  now = new Date(),
-): { day?: string; chats: ChatSummary[] }[] {
+/** The chats to list, in order. */
+export function listChats(chats: ChatSummary[], { show, sort }: ListView, now = new Date()): ChatSummary[] {
   const shown = chats
     .filter((chat) => show === "all" || isOpen(chat, now.getTime()))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (sort === "waiting") shown.sort((a, b) => urgency(a) - urgency(b));
   if (sort === "name") shown.sort((a, b) => a.title.localeCompare(b.title));
-  if (!shown.length) return [];
-  return show === "all" && sort === "newest" ? byDay(shown, now) : [{ chats: shown }];
+  return shown;
 }

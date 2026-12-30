@@ -1,21 +1,26 @@
-import type { Board, Flow, Part } from "./board";
+import type { Attached } from "./attached";
+import type { Board, Flow, Group, Part } from "./board";
 import { insideId, isInside } from "./board-id";
 import type { Difference } from "./explanation";
 
-/** What Claude wants to change, for the person to agree to first. */
+/** What Claude is about to change. It starts by itself, as it is made in a copy, unless there is something to decide. */
 export type Plan = {
   title: string;
   what: string;
   /** The parts it will touch. */
   parts: string[];
-  /** Set for something so small that nobody needs to agree to it. It can still be undone. */
-  small?: boolean;
+  /** What the person has to decide before it is made. */
+  decide?: string;
 };
 /** The steps of a change in plain words, and how many of them are done. They are done in order. */
 export type Checklist = { steps: string[]; done: number };
+/** Whether a change is made without asking again. Two that touch the same lines are sorted out when they are put into the folder. */
+export const startsItself = (plan?: Plan, work?: Work) => !!plan && !plan.decide && work?.state === "planned";
 /** One question and its answer. */
 export type Turn = {
   question: string;
+  /** What was sent along with it. */
+  files?: Attached[];
   /** The part or inside it was asked about. Without it, the whole project. */
   about?: string;
   answer: string;
@@ -23,6 +28,10 @@ export type Turn = {
   steps?: string[];
   checklist?: Checklist;
   plan?: Plan;
+  /** The copy in which this made a change. The change is shown here. */
+  made?: string;
+  /** Claude set out to make the change here, and found nothing to do. */
+  unchanged?: boolean;
   /** What Claude offered to show on the board, as the title of a flow. */
   offer?: string;
   /** What to play on the board: made for this answer, or one it had already. */
@@ -33,13 +42,21 @@ export type Turn = {
 };
 export type Place = { id: string; names: string[] };
 
-/** A change to the code that a chat is about. Until it is kept, it only exists in a copy. */
+/** A change to the code from a chat. Claude makes it in a copy, and it goes into the person's folder once it is done. */
 export type Work = {
   /**
-   * planned: waits for a yes. making: Claude is at it. ready: waits to be kept or undone. stopped: ended early, with
-   * some of it done. kept: in the person's folder. undone: not in there, or not any more.
+   * planned: waits for a yes. making: Claude is at it. ready: done, but it did not fit into the folder yet.
+   * stopped: ended early, with some of it done. kept: in the person's folder. undone: not in there, or not any more.
+   * committed: in a commit of its own.
    */
-  state: "planned" | "making" | "ready" | "stopped" | "kept" | "undone";
+  state: "planned" | "making" | "ready" | "stopped" | "kept" | "undone" | "committed";
+  /** Its copy. Older changes are in one named after their chat. */
+  copy?: string;
+  /** The files that did not fit, because the person changed the same lines meanwhile. */
+  clash?: string[];
+  /** The short name of its commit, and whether that was pushed. */
+  commit?: string;
+  pushed?: boolean;
   title: string;
   parts: string[];
   /** The board it was asked for on, which has these parts. */
@@ -62,6 +79,8 @@ export type Chat = {
   /** The same for the changes it made, which happen in a copy. */
   workSession?: string;
   work?: Work;
+  /** The changes before that one, which can still be undone or committed. */
+  past?: Work[];
   /** Every part it was about, by the id its inside would have. */
   parts?: string[];
   turns: Turn[];
@@ -79,9 +98,11 @@ const CHAT_ID = /^[a-z0-9-]{1,40}$/;
 export const isChatId = (id: string) => CHAT_ID.test(id);
 export const newChatId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-/** What a question is about: the open part, or else the inside on screen. */
-export const subjectOf = (boardId: string, board: Board, part?: Part | null) =>
-  part?.name ?? (isInside(boardId) ? board.name : undefined);
+/** What is open on a board. The person can also ask about the whole project from there. */
+export type Pointed = { part?: Part | null; group?: Group | null; whole?: boolean };
+/** What a question is about: the open part or group, or else the inside on screen. */
+export const subjectOf = (boardId: string, board: Board, { part, group, whole }: Pointed = {}) =>
+  whole ? undefined : (part?.name ?? group?.label ?? (isInside(boardId) ? board.name : undefined));
 
 export const summaryOf = ({ id, at, title, turns, work, parts = [] }: Chat): ChatSummary => ({
   id,
@@ -92,6 +113,33 @@ export const summaryOf = ({ id, at, title, turns, work, parts = [] }: Chat): Cha
   work: work?.state,
 });
 
+type Changes = Pick<Chat, "work" | "past">;
+/** The change that was made in a copy, or else the latest one. */
+export const workIn = ({ work, past = [] }: Changes, copy?: string) =>
+  copy ? [work, ...past].find((one) => one?.copy === copy) : work;
+/** A chat's changes with a newer version of one of them. */
+export const withWork = ({ work, past }: Changes, now: Work): Changes =>
+  work?.copy === now.copy
+    ? { work: now, past }
+    : { work, past: past?.map((one) => (one.copy === now.copy ? now : one)) };
+/** The latest change that is in the folder and not committed. */
+export const toCommit = ({ work, past = [] }: Changes) =>
+  [...past, work].findLast((one) => one?.state === "kept");
+/** What the person sees before a change is committed. */
+export type CommitPlan = {
+  branch: string;
+  message: string;
+  /** None if all of it was committed already. */
+  files: string[];
+  /** Those with other work in them that cannot be told apart from this change. They can only be committed whole. */
+  mixed: string[];
+  /** Where it can be pushed to, such as "origin/main", and how many commits before it would go along. */
+  to?: string;
+  earlier: number;
+  /** The project checks commits or pushes with programs of its own, which Jigsaw does not run. */
+  skipsChecks: boolean;
+};
+
 /** Whether what is asked in a chat now goes on with its change, instead of starting something. */
 export const goesOn = (work?: Work) => work?.state === "ready" || work?.state === "stopped";
 
@@ -99,6 +147,6 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Whether a chat still wants attention. The rest is found on its parts, and by searching. */
 export function isOpen({ at, work }: Pick<ChatSummary, "at" | "work">, now = Date.now()) {
   if (work === "making") return true;
-  if (work === "kept" || work === "undone") return false;
+  if (work === "committed" || work === "undone") return false;
   return now - Date.parse(at) < (work ? 7 : 1) * DAY_MS;
 }

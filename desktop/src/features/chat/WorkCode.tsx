@@ -9,19 +9,19 @@ import { call } from "@/lib/helper";
 import { DiffView } from "../code/DiffView";
 import { FileTabs } from "../news/FileTabs";
 
-type Props = { project: string; id: string; title: string; onClose(): void };
+type Props = { project: string; id: string; copy?: string; title: string; onClose(): void };
 
-/** Every line that a chat changed. */
-export function WorkCode({ project, id, title, onClose }: Props) {
+/** Every line of a change. */
+export function WorkCode({ project, id, copy, title, onClose }: Props) {
   const [files, setFiles] = useState<FileDiff[]>([]);
   const [chosen, setChosen] = useState("");
   const [problem, setProblem] = useState("");
   useEffect(() => {
-    call("workCode", { board: project, chat: id }).then(
+    call("workCode", { board: project, chat: id, copy }).then(
       (patch) => setFiles(parseDiff(patch)),
       (e: unknown) => setProblem(errorMessage(e)),
     );
-  }, [project, id]);
+  }, [project, id, copy]);
   const diff = files.find(({ file }) => file === chosen) ?? files[0];
   return (
     <Modal

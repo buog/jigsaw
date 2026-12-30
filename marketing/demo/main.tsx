@@ -7,8 +7,8 @@ import { projectId } from "./helper";
 const id = await projectId;
 // Always starts at the project, wherever the last visit ended.
 sessionStorage.clear();
-// The window is small here, so the board comes first.
-localStorage.setItem("chat-hidden", "yes");
+// The window is small here, so the chat has no list beside it.
+localStorage.setItem("chat-history-hidden", "yes");
 localStorage.setItem("project", JSON.stringify(projectPlace(id)));
 
 // The board zooms when you scroll on it. On the website that would trap the page, so it only does after a click on it,

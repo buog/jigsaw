@@ -146,3 +146,38 @@
     }
   }
 }
+
+/* Light passes over a word for as long as something goes on. */
+@utility animate-shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--foreground) 35%,
+      color-mix(in srgb, var(--foreground) 35%, transparent) 50%,
+      var(--foreground) 65%
+    )
+    0 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.4s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Glass over the board: what is behind it shows through, but blurred so that text stays easy to read. */
+@utility frosted {
+  background: color-mix(in srgb, var(--card) 50%, transparent);
+  -webkit-backdrop-filter: blur(9px) saturate(1.5);
+  backdrop-filter: blur(9px) saturate(1.5);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--card);
+  }
+}

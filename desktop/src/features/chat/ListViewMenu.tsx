@@ -1,12 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { Menu } from "@/components/Menu";
+import { MenuChoices } from "@/components/MenuChoices";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { SHOWS, SORTS, type ListView } from "./chat-list";
 
 type Props = { view: ListView; onChange(view: ListView): void };
@@ -22,28 +18,18 @@ export const ListViewMenu = ({ view, onChange }: Props) => (
       </Button>
     }
   >
-    <DropdownMenuLabel className="text-[12px] text-muted-foreground">Show</DropdownMenuLabel>
-    <DropdownMenuRadioGroup
+    <MenuChoices
+      title="Show"
       value={view.show}
-      onValueChange={(show) => onChange({ ...view, show: show as ListView["show"] })}
-    >
-      {SHOWS.map(({ id, name }) => (
-        <DropdownMenuRadioItem key={id} value={id}>
-          {name}
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
+      choices={SHOWS}
+      onChange={(show) => onChange({ ...view, show })}
+    />
     <DropdownMenuSeparator />
-    <DropdownMenuLabel className="text-[12px] text-muted-foreground">Sort by</DropdownMenuLabel>
-    <DropdownMenuRadioGroup
+    <MenuChoices
+      title="Sort by"
       value={view.sort}
-      onValueChange={(sort) => onChange({ ...view, sort: sort as ListView["sort"] })}
-    >
-      {SORTS.map(({ id, name }) => (
-        <DropdownMenuRadioItem key={id} value={id}>
-          {name}
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
+      choices={SORTS}
+      onChange={(sort) => onChange({ ...view, sort })}
+    />
   </Menu>
 );

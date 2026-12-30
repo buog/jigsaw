@@ -3,11 +3,12 @@ import { insideId } from "@shared/board-id";
 import type { OuterBoard } from "@shared/protocol";
 import { Tabs } from "@/components/Tabs";
 import { ResizeHandle } from "@/components/ResizeHandle";
-import { usePanelWidth } from "@/lib/usePanelWidth";
+import type { usePanelWidth } from "@/lib/usePanelWidth";
 import type { ChatSummary } from "@shared/chat";
 import { BoardDetails } from "./BoardDetails";
 import { FlowsTab } from "./FlowsTab";
 import { GroupDetails } from "./GroupDetails";
+import { findPart } from "./model";
 import { PartDetails } from "./PartDetails";
 import { MapDetails, TableDetails } from "./tables";
 import { ChangesTab } from "../news/ChangesTab";
@@ -24,6 +25,7 @@ export type PanelState = {
   onTab(tab: PanelTab): void;
   hidden: boolean;
   onHide(hide: boolean): void;
+  sizing: ReturnType<typeof usePanelWidth>;
 };
 
 type Props = {
@@ -54,7 +56,7 @@ export function SidePanel(props: Props) {
   const has = { changes: props.news.exists && !board.map, flows: board.flows.length > 0 };
   const { tab: wanted } = props.panel;
   const tab = (wanted === "changes" || wanted === "flows") && !has[wanted] ? "details" : wanted;
-  const { width, setWidth, resetWidth } = usePanelWidth("side-panel-width");
+  const { width, setWidth, resetWidth } = props.panel.sizing;
 
   return (
     <aside style={{ width }} className="relative flex shrink-0 flex-col border-l bg-card">
@@ -115,7 +117,12 @@ export function SidePanel(props: Props) {
       ) : group ? (
         <GroupDetails board={board} group={group} onSelect={controls.select} />
       ) : board.map ? (
-        <MapDetails board={board} onSelect={controls.select} onOpenAll={() => onOpenAllTables()} />
+        <MapDetails
+          board={board}
+          database={outer[0] && findPart(outer[0].board, outer[0].part)}
+          onSelect={controls.select}
+          onOpenAll={() => onOpenAllTables()}
+        />
       ) : (
         <BoardDetails board={board} around={outer[0]} onSelectGroup={controls.toggleGroup} />
       )}

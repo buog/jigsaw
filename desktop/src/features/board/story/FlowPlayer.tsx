@@ -10,6 +10,8 @@ import { Tabs } from "@/components/Tabs";
 export const PLAYER_ROOM = 132;
 
 type Props = {
+  /** What the chat covers at the bottom. The player floats above it. */
+  roomBelow: number;
   flow: Flow;
   step: number;
   playing: boolean;
@@ -28,12 +30,13 @@ const VERSIONS: { id: Version; name: string }[] = [
 
 /** Floats at the bottom of the board while a flow is told: the step on screen, and the controls. */
 export function FlowPlayer(props: Props) {
-  const { flow, step, playing, version, onVersion, onTogglePlay, onStep, onClose } = props;
+  const { roomBelow, flow, step, playing, version, onVersion, onTogglePlay, onStep, onClose } = props;
   const current = flow.steps[step];
   return (
     <section
       aria-label={flow.title}
-      className="absolute bottom-4 left-1/2 w-[460px] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-xl border bg-card shadow-md"
+      style={{ bottom: roomBelow }}
+      className="absolute left-1/2 w-[460px] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-xl border bg-card shadow-md"
     >
       {/* Always two lines of text, so the controls stay put from step to step. */}
       <div className="px-3.5 pt-3">

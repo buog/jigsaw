@@ -1,15 +1,28 @@
-import type { Board, Flow, Part } from "@shared/board";
-import { goesOn, newChatId, subjectOf, type ChatSummary, type Turn, type Work } from "@shared/chat";
+import type { AttachedFile } from "@shared/attached";
+import type { Board, Flow, Group, Part } from "@shared/board";
+import {
+  startsItself,
+  goesOn,
+  newChatId,
+  subjectOf,
+  withWork,
+  type ChatSummary,
+  type Turn,
+  type Work,
+} from "@shared/chat";
+import type { FileDiff } from "@shared/diff";
 import { errorMessage } from "@shared/errors";
 import type { AskEvent, Question } from "@shared/protocol";
 import { call, streamAnswer } from "@/lib/helper";
 import { notify } from "@/lib/notify";
+import { MAKE_IT } from "./make-it";
 
 /** What a question can be about: the board on screen, with the part that is open on it. */
 export type OnScreen = {
   id: string;
   board: Board;
   part: Part | null;
+  group: Group | null;
   /** Points at the parts an answer is about. */
   highlight(parts: string[]): void;
   /** Shows what the change of a chat makes different. */
@@ -19,29 +32,57 @@ export type OnScreen = {
   /** Lets go of everything that stands out. */
   showBoard(): void;
 };
-/** A turn, with what Claude is doing while it works on it. */
-export type LiveTurn = Turn & { doing?: string };
+/** A turn, with what Claude is doing, since when, and the edits it made while it works on it. */
+export type LiveTurn = Turn & { doing?: string; startedAt?: number; edits?: FileDiff[] };
 /** A message that waits until Claude is done with the one before it. */
-type Waiting = { question: string; about?: string; part?: string; board: string };
-export type OpenChat = { turns: LiveTurn[]; busy: boolean; waiting: Waiting[]; title?: string; work?: Work };
+type Waiting = {
+  question: string;
+  files?: AttachedFile[];
+  about?: string;
+  part?: string;
+  group?: string;
+  whole?: boolean;
+  board: string;
+};
+/** What was typed and added but not sent. */
+export type Draft = { text: string; files: AttachedFile[] };
+export type OpenChat = {
+  turns: LiveTurn[];
+  busy: boolean;
+  waiting: Waiting[];
+  title?: string;
+  work?: Work;
+  past?: Work[];
+};
 export type ChatsState = {
   chats: Record<string, OpenChat>;
   /** Null when no chat is open. What is typed then starts a new one. */
   openId: string | null;
   /** Every chat of the project, newest first. */
   all: ChatSummary[];
+  /** The name of what is open on the board, which messages are about. */
+  subject?: string;
+  /** Set when they are about the whole project instead, until something else is opened. */
+  whole: boolean;
+  /** The change whose commit is being looked at. */
+  committing?: { id: string; copy?: string };
 };
 
+const NO_PARTS: Part[] = [];
+const NO_DRAFT: Draft = { text: "", files: [] };
 const EMPTY: OpenChat = { turns: [], busy: false, waiting: [] };
 
 /** The chats of one project. They live as long as the app, so Claude goes on while the person is somewhere else. */
 export function createChats(project: string) {
-  let state: ChatsState = { chats: {}, openId: null, all: [] };
+  let state: ChatsState = { chats: {}, openId: null, all: [], whole: false };
   let screen: OnScreen | null = null;
+  /** What was open on it, to see when that is something else. */
+  let seenAt: string | undefined;
   const listeners = new Set<() => void>();
   const stops = new Map<string, () => void>();
-  /** What was typed but not sent, in each chat. */
-  const unsent = new Map<string | null, string>();
+  /** By chat. */
+  const drafts = new Map<string | null, Draft>();
+  const draft = () => drafts.get(state.openId) ?? NO_DRAFT;
 
   function set(to: Partial<ChatsState>) {
     state = { ...state, ...to };
@@ -74,33 +115,50 @@ export function createChats(project: string) {
     // What a change made different belongs to its chat, so it goes with it.
     if (state.openId && state.openId !== id && state.chats[state.openId]?.work) screen?.showBoard();
     if (id && !state.chats[id]) {
-      const { turns, title, work } = await call("chat", { board: project, chat: id });
-      change(id, () => ({ turns, title, work }));
+      const { turns, title, work, past } = await call("chat", { board: project, chat: id });
+      change(id, () => ({ turns, title, work, past }));
     }
     set({ openId: id });
     if (id) showWork(id);
   }
 
-  function ask(question: string, make?: Question["make"]) {
+  function ask(question: string, { make, files }: Pick<Question, "make"> & { files?: AttachedFile[] } = {}) {
     if (!screen) return;
     // Sent now, so it must not wait in the box of a new chat.
-    if (!make) unsent.delete(state.openId);
-    const { id: board, part } = screen;
+    if (!make) drafts.delete(state.openId);
+    const { id: board, part, group } = screen;
+    const { whole } = state;
     const id = state.openId ?? newChatId();
-    const about = make ? undefined : subjectOf(board, screen.board, part);
-    const message = { question, about, part: part?.id, board };
+    const about = make ? undefined : subjectOf(board, screen.board, { part, group, whole });
+    const message = {
+      question,
+      files: files?.length ? files : undefined,
+      about,
+      part: whole ? undefined : part?.id,
+      group: whole ? undefined : group?.id,
+      whole: whole || undefined,
+      board,
+    };
     if (state.chats[id]?.busy) return change(id, ({ waiting }) => ({ waiting: [...waiting, message] }));
     set({ openId: id });
     void send(id, message, make);
   }
 
-  async function send(id: string, { question, about, part, board }: Waiting, make?: Question["make"]) {
+  async function send(id: string, { about, board, ...sent }: Waiting, make?: Question["make"]) {
+    const { question, files } = sent;
     const making = !!make || goesOn(state.chats[id]?.work);
     change(id, ({ turns }) => ({
       busy: true,
       turns: [
         ...turns,
-        { question, about, answer: "", doing: making ? "Getting a copy ready" : "Reading the code" },
+        {
+          question,
+          files,
+          about,
+          answer: "",
+          startedAt: Date.now(),
+          doing: making ? "Getting a copy ready" : "Reading the code",
+        },
       ],
     }));
     let lit = "";
@@ -111,6 +169,7 @@ export function createChats(project: string) {
           doing: event.text,
           steps: [...new Set([...(t.steps ?? []), event.text])],
         }));
+      if (event.type === "edit") changeLast(id, (t) => ({ ...t, edits: [...(t.edits ?? []), event.edit] }));
       // What it did last belongs to the step before.
       if (event.type === "checklist")
         changeLast(id, (t) => ({ ...t, checklist: event.checklist, doing: undefined }));
@@ -119,9 +178,10 @@ export function createChats(project: string) {
       if (event.type === "title") change(id, () => ({ title: event.title }));
       if (event.type === "plan") changeLast(id, (t) => ({ ...t, plan: event.plan }));
       if (event.type === "work") {
-        change(id, () => ({ work: event.work, title: event.work.title }));
+        change(id, ({ past }) => ({ work: event.work, past: event.past ?? past, title: event.work.title }));
         listed(id);
       }
+      if (event.type === "commit" && state.openId === id) openCommit(id, event.copy);
       if (!shows(id, board)) return;
       // Several files of one part in a row must not move the camera each time.
       if (event.type === "highlight" && lit !== String(event.parts)) {
@@ -130,7 +190,7 @@ export function createChats(project: string) {
       }
       if (event.type === "flow") screen!.showFlow(event.flow);
     }
-    const request = streamAnswer({ board, chat: id, question, part, make }, receive);
+    const request = streamAnswer({ ...sent, board, chat: id, make }, receive);
     stops.set(id, request.stop);
     let turn: Turn | undefined;
     try {
@@ -142,12 +202,12 @@ export function createChats(project: string) {
     }
     stops.delete(id);
     change(id, () => ({ busy: false }));
-    showWork(id);
+    // An answer about something else must not bring back a change from before it.
+    if (turn?.plan || turn?.made) showWork(id);
     void refresh().catch(() => {});
 
     const { waiting, work, title } = state.chats[id];
-    if (turn?.plan?.small && work?.state === "planned")
-      return void send(id, { question: MAKE_IT, board }, true);
+    if (startsItself(turn?.plan, work)) return void send(id, { question: MAKE_IT, board }, true);
     if (waiting.length) {
       change(id, () => ({ waiting: waiting.slice(1) }));
       return void send(id, waiting[0]);
@@ -155,7 +215,11 @@ export function createChats(project: string) {
     if (turn?.error === "Stopped") return;
     notify(
       title ?? question,
-      turn?.error ? "It ran into a problem" : work ? SAYS[work.state] : "Claude answered",
+      turn?.error
+        ? "It ran into a problem"
+        : work && (turn?.plan || turn?.made)
+          ? SAYS[work.state]
+          : "Claude answered",
     );
   }
 
@@ -174,14 +238,32 @@ export function createChats(project: string) {
     set({ all: [now, ...state.all.filter((chat) => chat.id !== id)] });
   }
 
-  /** Keeps or undoes the change of the open chat. Gives the files that clash, if the person changed them too. */
-  async function settle(id: string, keep: boolean) {
-    const { work, clash } = await call("settle", { board: project, chat: id, keep });
+  /** Puts a change into the folder or takes it out. Gives the files that clash, if the person changed them too. */
+  async function settle(id: string, keep: boolean, copy?: string) {
+    const { work, clash } = await call("settle", { board: project, chat: id, keep, copy });
     if (clash) return clash;
-    change(id, () => ({ work }));
-    listed(id);
-    if (!keep && shows(id, work.place.id)) screen!.showBoard();
+    changed(id, work);
+    if (keep) showWork(id);
+    else if (shows(id, work.place.id)) screen!.showBoard();
     return null;
+  }
+
+  function changed(id: string, work: Work) {
+    change(id, (chat) => withWork(chat, work));
+    listed(id);
+  }
+  const openCommit = (id: string, copy?: string) => set({ committing: { id, copy } });
+  /** Commits a change by itself. If only pushing fails, that is told in the chat, as the commit is there. */
+  async function commit(
+    id: string,
+    copy: string | undefined,
+    message: string,
+    push: boolean,
+    whole: string[],
+  ) {
+    const { work, problem } = await call("commit", { board: project, chat: id, copy, message, push, whole });
+    changed(id, work);
+    return problem;
   }
 
   return {
@@ -193,32 +275,47 @@ export function createChats(project: string) {
     setScreen(now: OnScreen | null) {
       const moved = now && screen?.id !== now.id;
       screen = now;
+      // There is none for a moment on the way to another board.
+      if (now) {
+        const at = [now.id, now.part?.id, now.group?.id].join(" ");
+        if (at !== seenAt) set({ subject: subjectOf(now.id, now.board, now), whole: false });
+        seenAt = at;
+      }
       if (moved && state.openId) showWork(state.openId);
     },
     canAsk: () => !!screen,
+    askAboutAll: (whole: boolean) => set({ whole }),
     refresh,
     open,
     ask,
     settle,
+    openCommit,
+    closeCommit: () => set({ committing: undefined }),
+    planCommit: (id: string, copy?: string) => call("commitPlan", { board: project, chat: id, copy }),
+    commit,
+    push: async (id: string, copy?: string) =>
+      changed(id, await call("push", { board: project, chat: id, copy })),
     showWork,
     stop: (id: string) => stops.get(id)?.(),
     dropWaiting: (id: string, at: number) =>
       change(id, ({ waiting }) => ({ waiting: waiting.filter((_, i) => i !== at) })),
-    unsentText: () => unsent.get(state.openId) ?? "",
-    keepText: (text: string) => void unsent.set(state.openId, text),
+    /** The parts of the board on screen, to point at. */
+    parts: () => screen?.board.parts ?? NO_PARTS,
+    draft,
+    keepDraft: (to: Partial<Draft>) => void drafts.set(state.openId, { ...draft(), ...to }),
   };
 }
 export type ChatStore = ReturnType<typeof createChats>;
 
-export const MAKE_IT = "Make the change";
 /** How a chat stands, in the words of the list. */
 export const SAYS: Record<Work["state"], string> = {
   planned: "Waiting for you",
   making: "Working",
-  ready: "Ready to check",
+  ready: "Not in your folder yet",
   stopped: "Stopped",
-  kept: "Kept",
+  kept: "Done, not committed",
   undone: "Undone",
+  committed: "Committed",
 };
 
 /** Names the change of a chat where the board otherwise expects a commit. */

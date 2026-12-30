@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { AskEvent } from "@shared/protocol";
+import { startsItself, type Work } from "@shared/chat";
 import { board } from "./fixtures";
 
 const { follow } = vi.hoisted(() => ({ follow: vi.fn() }));
@@ -28,4 +29,23 @@ it("shows a proposal without what Claude writes after it", async () => {
     { type: "plan", plan },
     { type: "text", text: "There are three tables." },
   ]);
+});
+
+it("starts a change by itself, unless there is something to decide", () => {
+  const plan = { title: "Failed emails are tried again", what: "Up to 3 times.", parts: ["api"] };
+  const place = { id: "_folder--shop-1", names: ["shop"] };
+  const work: Work = {
+    state: "planned",
+    title: plan.title,
+    parts: ["api"],
+    place,
+    differences: [],
+    files: 0,
+  };
+  expect(startsItself(plan, work)).toBe(true);
+  expect(startsItself({ ...plan, decide: "This deletes all saved orders. Is that all right?" }, work)).toBe(
+    false,
+  );
+  // An answer without a change starts nothing.
+  expect(startsItself(undefined, work)).toBe(false);
 });

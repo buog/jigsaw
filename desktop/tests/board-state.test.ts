@@ -65,12 +65,16 @@ it("lights up a group until something else is looked at", () => {
   });
   for (const next of [
     { type: "select", part: "api" },
-    { type: "highlight", parts: ["api"] },
     { type: "compare", change: "abc", parts: ["api"] },
     { type: "chooseFlow", flow: 0 },
     { type: "clearSelection" },
   ] satisfies BoardAction[])
     expect(run(group, next).group, next.type).toBeNull();
+  // An answer may point at parts of it, and the chat is still about the group.
+  expect(run(group, { type: "highlight", parts: ["api"] })).toMatchObject({
+    group: "back",
+    highlighted: ["api"],
+  });
 });
 it("keeps the open part while an answer points at others", () => {
   const pointed = run({ type: "select", part: "api" }, { type: "highlight", parts: ["db"] });

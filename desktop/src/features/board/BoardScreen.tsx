@@ -18,10 +18,12 @@ type Props = {
   news: ProjectNews;
   /** The part that was open, to open again when an update replaces the board. */
   resume?: string;
+  /** What the chat covers at the bottom of the board. */
+  roomBelow: number;
 };
 
 /** One board, whether it is ready, still being drawn, or failed. */
-export function BoardScreen({ id, navigation, onScreen, panel, news, resume }: Props) {
+export function BoardScreen({ id, navigation, onScreen, panel, news, resume, roomBelow }: Props) {
   const { board, outer, drawnInside, drawingInside, job, error } = useBoard(id, news.updating);
   const drawings = useDrawings();
   const { names } = navigation.place;
@@ -43,6 +45,7 @@ export function BoardScreen({ id, navigation, onScreen, panel, news, resume }: P
         panel={panel}
         news={news}
         resume={resume}
+        roomBelow={roomBelow}
       />
     );
   return (

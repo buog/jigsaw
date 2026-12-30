@@ -1,7 +1,9 @@
+import type { AttachedFile } from "./attached";
 import type { Board, Flow, Job } from "./board";
 import type { News } from "./changes";
+import type { FileDiff } from "./diff";
 import type { Explained, FlowPair } from "./explanation";
-import type { Chat, ChatSummary, Checklist, Plan, Turn, Work } from "./chat";
+import type { Chat, ChatSummary, Checklist, CommitPlan, Plan, Turn, Work } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
@@ -38,6 +40,8 @@ export type Commands = {
   status: { input: { board: string }; output: BoardStatus };
   /** Opens a change on GitHub: its pull request, its commit, or all commits after `since`. */
   openChange: { input: { board: string; sha: string; pr?: number; since?: string }; output: null };
+  /** The paths of all files, without private and ignored ones, to point at one in a message. */
+  files: { input: { board: string }; output: string[] };
   /** The text of one file. */
   file: { input: { board: string; path: string }; output: string };
   /** The tables behind a part. Null if the code does not define them in SQL. */
@@ -47,12 +51,23 @@ export type Commands = {
   /** The chats about the project of a board, newest first. */
   chats: { input: { board: string }; output: ChatSummary[] };
   chat: { input: { board: string; chat: string }; output: Chat };
+  /** A picture or file that was sent in a chat. */
+  attached: { input: { board: string; chat: string; id: string }; output: AttachedFile };
   /** Asks in a chat, about a part or the whole board. A chat that does not exist yet is started. */
   ask: { input: Question; output: Turn };
-  /** The code a chat changed, as git prints it. */
-  workCode: { input: { board: string; chat: string }; output: string };
-  /** Puts the change of a chat into the person's folder, or takes it out again. */
-  settle: { input: { board: string; chat: string; keep: boolean }; output: Settled };
+  /** The code of a change from a chat, as git prints it. */
+  workCode: { input: WhichChange; output: string };
+  /** Puts a change into the person's folder, or takes it out again. */
+  settle: { input: WhichChange & { keep: boolean }; output: Settled };
+  /** What a commit of a change would hold. */
+  commitPlan: { input: WhichChange; output: CommitPlan };
+  /** Commits a change by itself, but the files in `whole` with everything in them, and pushes the branch if asked to. `problem` is why it was not pushed. */
+  commit: {
+    input: WhichChange & { message: string; push: boolean; whole: string[] };
+    output: { work: Work; problem?: string };
+  };
+  /** Pushes the branch a change was committed on. */
+  push: { input: WhichChange; output: Work };
   stop: { input: { request: number }; output: null };
   settings: { input: Record<string, never>; output: Settings };
   /** Changes some settings and returns them all. */
@@ -107,10 +122,16 @@ export type Question = {
   board: string;
   chat: string;
   question: string;
+  files?: AttachedFile[];
   part?: string;
+  group?: string;
+  /** Not about what is on screen in particular. */
+  whole?: boolean;
   /** Has the planned change made. "again" starts over from the code as it is now. */
   make?: true | "again";
 };
+/** A change from a chat: the one in this copy, or else the latest. */
+export type WhichChange = { board: string; chat: string; copy?: string };
 /** The files in which the person changed the same lines since. Nothing was done then. */
 export type Settled = { work: Work; clash?: string[] };
 
@@ -119,14 +140,18 @@ export type AskEvent =
   | { type: "session"; id: string }
   /** Something Claude did, and the file it changed. */
   | { type: "progress"; text: string; file?: string }
+  /** The lines it just changed in one file, to follow along with. */
+  | { type: "edit"; edit: FileDiff }
   /** The steps of the change, each time one is done. */
   | { type: "checklist"; checklist: Checklist }
   | { type: "highlight"; parts: string[] }
   /** What the chat is called from now on. */
   | { type: "title"; title: string }
   | { type: "plan"; plan: Plan }
-  /** Where the change of the chat stands. */
-  | { type: "work"; work: Work }
+  /** Where the change of the chat stands, and those before it. */
+  | { type: "work"; work: Work; past?: Work[] }
+  /** Opens what a commit of this change would hold. */
+  | { type: "commit"; copy?: string }
   /** Asks whether to show this. Without a flow, one has to be made first. */
   | { type: "offer"; title: string; flow?: Flow }
   /** Plays this now. */

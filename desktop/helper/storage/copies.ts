@@ -8,8 +8,8 @@ import { isPrivate, mayHoldSecrets } from "./private-files";
 import { resolveForWriting } from "./repository";
 
 /**
- * Claude changes a copy of the code. The person's folder is only written to when they keep the change, and what they
- * did there in the meantime is never lost.
+ * Claude changes a copy of the code. Only a finished change is put into the person's folder, all of it or nothing, and
+ * what they did there in the meantime is never lost.
  */
 
 const TIME_LIMIT_MS = 120_000;
@@ -28,7 +28,7 @@ const gitAs = (encoding: BufferEncoding, dir: string, args: string[]) =>
     ({ stdout }) => String(stdout),
   );
 /** Keeps every byte of a file as it is, also of a picture. */
-const BYTES = "latin1";
+export const BYTES = "latin1";
 /** Names the first commit in a copy: the code as it was in the person's folder. */
 const START = "start";
 
@@ -110,18 +110,40 @@ export class Clash extends Error {
 }
 
 /** Puts what was changed in a copy into the person's folder. */
-export const keepCopy = (root: string, dir: string) => carry(root, dir, START, "HEAD");
+export const keepCopy = (root: string, dir: string) => inTurn(root, () => carry(root, dir, START, "HEAD"));
 /** Takes it out again. */
-export const takeBack = (root: string, dir: string) => carry(root, dir, "HEAD", START);
+export const takeBack = (root: string, dir: string) => inTurn(root, () => carry(root, dir, "HEAD", START));
+
+/** What is going on in each folder. Two changes can be done at the same moment. */
+const busy = new Map<string, Promise<unknown>>();
+export function inTurn<T>(root: string, work: () => Promise<T>): Promise<T> {
+  const mine = (busy.get(root) ?? Promise.resolve()).then(work);
+  busy.set(
+    root,
+    mine.catch(() => {}),
+  );
+  return mine;
+}
+
+/** Every file that is different in a copy, before and after. Null where there is none. */
+export async function changesIn(dir: string) {
+  return Promise.all(
+    (await namesBetween(dir, START, "HEAD")).map(async (file) => {
+      const [before, after] = await Promise.all([textAt(dir, START, file), textAt(dir, "HEAD", file)]);
+      return { file, before, after };
+    }),
+  );
+}
+const namesBetween = async (dir: string, from: string, to: string) =>
+  (await git(dir, "diff", "--name-only", "--no-renames", "-z", from, to)).split("\0").filter(Boolean);
 
 type Write = { file: string; full: string; was: string | null; text: string | null };
 
 /** Everything is worked out before the first file is written, and put back if one cannot be. */
 async function carry(root: string, dir: string, from: string, to: string) {
-  const names = await git(dir, "diff", "--name-only", "--no-renames", "-z", from, to);
   const writes: Write[] = [];
   const clashes: string[] = [];
-  for (const file of names.split("\0").filter(Boolean)) {
+  for (const file of await namesBetween(dir, from, to)) {
     const full = await resolveForWriting(root, file);
     if (!full || (await isPrivate(root, file))) throw new Error(`${file} cannot be changed from here.`);
     const [before, after, was] = await Promise.all([
@@ -160,7 +182,7 @@ async function textAt(dir: string, commit: string, file: string) {
 }
 
 /** Both sets of changes in one text, or undefined if they are about the same lines. */
-async function merged(mine: string | null, before: string | null, theirs: string | null) {
+export async function merged(mine: string | null, before: string | null, theirs: string | null) {
   if (mine === null || before === null || theirs === null) return undefined;
   const dir = await mkdtemp(path.join(tmpdir(), "jigsaw-merge-"));
   try {

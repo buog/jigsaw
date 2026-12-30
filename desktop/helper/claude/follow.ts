@@ -3,6 +3,7 @@ import { tool, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import type { Board } from "../../shared/board";
 import type { AskEvent } from "../../shared/protocol";
+import { editIn } from "./edits";
 import { failureOf, filesChangedIn, filesReadIn } from "./session";
 
 export const said = (text: string, isError = false) => ({
@@ -92,6 +93,8 @@ export async function* follow(
       yield { type: "progress", text: `Read ${path.basename(file)}` };
     for (const file of filesChangedIn(root, message))
       yield { type: "progress", text: `Changed ${path.basename(file)}`, file };
+    const edit = editIn(root, message);
+    if (edit) yield { type: "edit", edit };
     yield* shown.splice(0);
     const failure = failureOf(message);
     if (failure) yield { type: "error", message: failure };

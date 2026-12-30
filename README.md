@@ -12,9 +12,9 @@ Jigsaw is a Mac app. Point it at a GitHub repository or a folder, and Claude rea
 - **Watch it work.** Play a flow and follow it across the board, one step at a time. Where requests wait in line or tries run out, little boxes show how many.
 - **Look inside.** Open a part to see what it is made of. Databases show the tables that part uses.
 - **Check it.** Drawn parts link to the lines of code they came from.
-- **Ask.** Ask a question, or say what to change. Claude makes the change in a copy and shows on the board what is different. Then you keep it or undo it. For a repository opened from GitHub you get a prompt for your coding agent instead. If the answer is about something that moves, Claude offers to play it on the board. Your chats are kept on your Mac.
+- **Ask.** Ask a question, or say what to change. Claude makes the change and shows on the board what is different. Undo it, or commit and push it from there. For a repository opened from GitHub you get a prompt for your coding agent instead. If the answer is about something that moves, Claude offers to play it on the board. Your chats are kept on your Mac.
 
-It only changes your code when you ask it to. It works in a copy, and your folder stays as it is until you press Keep.
+It only changes your code when you ask it to. It works in a copy, and only a finished change goes into your folder. You can undo it, and nothing is committed or pushed until you say so.
 
 ## Play a flow
 

@@ -335,12 +335,15 @@ const MAX_PLAN_CHARS = 260;
 /** What is wrong with a change Claude proposes: too long to agree to at a glance, or about parts that are not there. */
 export function brokenPlan({ parts }: Pick<BoardSpec, "parts">, plan: Plan): string[] {
   const missing = plan.parts.filter((id) => !parts.some((p) => p.id === id));
-  const code = [plan.title, plan.what].find((text) => CODE_NAME.test(text));
+  const code = [plan.title, plan.what, plan.decide ?? ""].find((text) => CODE_NAME.test(text));
   return [
     missing.length ? `there is no part ${missing.join(", ")}. Use the ids listed` : [],
     plan.parts.length ? [] : "say which parts it is about",
     plan.title.length > MAX_CHANGE_TITLE_CHARS
       ? `the title is longer than ${MAX_CHANGE_TITLE_CHARS} characters`
+      : [],
+    plan.decide && plan.decide.length > MAX_PLAN_CHARS
+      ? `"decide" is longer than ${MAX_PLAN_CHARS} characters`
       : [],
     plan.what.length > MAX_PLAN_CHARS ? `"what" is longer than ${MAX_PLAN_CHARS} characters` : [],
     code ? `"${code}" names something from the code. Say it in plain words` : [],

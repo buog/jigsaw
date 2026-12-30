@@ -103,7 +103,8 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         playing: false,
       };
     case "highlight":
-      return { ...leavePart(state), group: null, highlighted: action.parts, change: null, playing: false };
+      // What was open stays open, since the chat is about it.
+      return { ...leavePart(state), highlighted: action.parts, change: null, playing: false };
     case "compare":
       return {
         ...atRest(state),

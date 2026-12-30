@@ -2,33 +2,18 @@ import { ChevronRight } from "lucide-react";
 import type { LiveTurn } from "./chat-store";
 import { StepList } from "./StepList";
 
-const SHOWN_LIVE = 3;
+type Props = Pick<LiveTurn, "steps" | "checklist"> & { live: boolean };
 
-type Props = Pick<LiveTurn, "steps" | "doing" | "checklist"> & { live: boolean };
-
-/** What Claude does while it works, and afterwards one line that opens into all of it. */
-export function Steps({ steps = [], doing, checklist, live }: Props) {
-  if (live && checklist)
-    return (
+/** The steps of a change while it is made, and afterwards one line that opens into all that Claude did. */
+export function Steps({ steps = [], checklist, live }: Props) {
+  if (live)
+    return checklist ? (
       <div className="rounded-lg border px-3 py-2.5">
-        <StepList {...checklist} live doing={doing} />
+        <StepList {...checklist} live />
       </div>
-    );
-  if (doing) {
-    const done = steps.filter((step) => step !== doing).slice(1 - SHOWN_LIVE);
-    return (
-      <ul className="space-y-0.5 text-[12px] text-muted-foreground">
-        {done.map((step) => (
-          <li key={step} className="truncate">
-            {step}
-          </li>
-        ))}
-        <li className="animate-pulse truncate text-foreground">{doing}</li>
-      </ul>
-    );
-  }
+    ) : null;
   if (!steps.length && !checklist) return null;
-  const changed = steps.filter((step) => step.startsWith("Changed ")).length;
+  const changed = steps.filter((step) => /^(Changed|Deleted) /.test(step)).length;
   const read = steps.length - changed;
   const count = (n: number) => (n === 1 ? "1 file" : `${n} files`);
   const broken = !!checklist && checklist.done < checklist.steps.length;
