@@ -1,15 +1,17 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CommitPlan } from "../../shared/chat";
 import { BYTES, changesIn, merged } from "./copies";
 import { runGit } from "./git";
 import { branchOf, isHalfway } from "./local-git";
+import { mayHoldSecrets } from "./private-files";
 
 /**
- * Commits one change from a chat and nothing else, unless the person says so. What the person has not committed or has staged stays as it is, also
- * in the same files. The project's own hooks are never run, because they are code of the project.
+ * Commits one change from a chat and nothing else, or the files the person picks, whoever changed them. What else is not
+ * committed or is staged stays as it is, for a change also in the same files. The project's own hooks are never run,
+ * because they are code of the project.
  */
 
 const TIME_LIMIT_MS = 30_000;
@@ -17,6 +19,8 @@ const TIME_LIMIT_MS = 30_000;
 const SIGN_TIME_LIMIT_MS = 120_000;
 const MAX_OUTPUT = 64_000_000;
 const NEW_FILE = "100644";
+/** Their names are handed to git, which takes only so many. */
+const MOST_FILES = 2_000;
 
 type Extra = { env?: Record<string, string>; timeout?: number; encoding?: BufferEncoding };
 /** Nobody is there to type a password. */
@@ -46,6 +50,20 @@ type Write = { file: string; staged: Entry | null; now: Entry | null; stage: Ent
 /** What would be committed, worked out without changing anything. */
 export async function planCommit(root: string, copy: string): Promise<Omit<CommitPlan, "message">> {
   const [branch, writes] = await Promise.all([checked(root), writesOf(root, copy)]);
+  return planOf(root, branch, writes);
+}
+
+/** What could be committed of everything in the folder, whoever changed it. */
+export async function planFolder(root: string): Promise<Omit<CommitPlan, "message">> {
+  const [branch, writes] = await Promise.all([
+    checked(root),
+    looseFiles(root).then((all) => wholeOf(root, all)),
+  ]);
+  const plan = await planOf(root, branch, writes);
+  return { ...plan, secret: plan.files.filter(mayHoldSecrets) };
+}
+
+async function planOf(root: string, branch: string, writes: Write[]) {
   const to = await targetOf(root, branch);
   return {
     branch,
@@ -78,6 +96,21 @@ export async function commitChange(
     throw new Error(
       `There is other work in ${unsaid.map(({ file }) => file).join(", ")} too. Look again first.`,
     );
+  return commitWrites(root, message, writes);
+}
+
+/** Commits these files as they are in the folder, and gives the short name of the commit. */
+export async function commitFiles(root: string, files: string[], message: string): Promise<string> {
+  if (!message.trim()) throw new Error("Say what changed first.");
+  if (!files.length) throw new Error("Pick at least one file.");
+  await checked(root);
+  const loose = new Set(await looseFiles(root));
+  const gone = files.filter((file) => !loose.has(file));
+  if (gone.length) throw new Error(`${gone.join(", ")} changed meanwhile. Look again first.`);
+  return commitWrites(root, message, await wholeOf(root, files));
+}
+
+async function commitWrites(root: string, message: string, writes: Write[]) {
   const inside = await ask(root, "rev-parse", "--show-prefix");
   const old = await ask(root, "rev-parse", "-q", "--verify", "HEAD^{commit}");
   const dir = await mkdtemp(path.join(tmpdir(), "jigsaw-commit-"));
@@ -214,18 +247,7 @@ async function writesOf(root: string, copy: string): Promise<Write[]> {
   const changes = await changesIn(copy);
   if (!changes.length) return [];
   const names = changes.map(({ file }) => file);
-  const [head, staged, filters] = await Promise.all([
-    git(root, ["ls-tree", "-z", "HEAD", "--", ...names]).then(entriesOf, () => new Map<string, Entry>()),
-    git(root, ["ls-files", "-s", "-z", "--", ...names]).then(entriesOf),
-    git(root, ["check-attr", "-z", "filter", "--", ...names]),
-  ]);
-  const special = filters
-    .split("\0")
-    .findIndex((word, i) => i % 3 === 2 && !/^(unspecified|unset)$/.test(word) && word);
-  if (special > 0)
-    throw new Error(
-      `Git stores ${filters.split("\0")[special - 2]} in a special way. Commit it in your terminal.`,
-    );
+  const [head, staged] = await recorded(root, names);
   const dir = await mkdtemp(path.join(tmpdir(), "jigsaw-files-"));
   let count = 0;
   /** Stores a text the way git would, such as with other line ends. */
@@ -264,6 +286,69 @@ async function writesOf(root: string, copy: string): Promise<Write[]> {
         });
     }
     return writes;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** How files are in the last commit and among what is staged. */
+async function recorded(root: string, names: string[]) {
+  const [head, staged, filters] = await Promise.all([
+    git(root, ["ls-tree", "-z", "HEAD", "--", ...names]).then(entriesOf, () => new Map<string, Entry>()),
+    git(root, ["ls-files", "-s", "-z", "--", ...names]).then(entriesOf),
+    git(root, ["check-attr", "-z", "filter", "--", ...names]),
+  ]);
+  const special = filters
+    .split("\0")
+    .findIndex((word, i) => i % 3 === 2 && !/^(unspecified|unset)$/.test(word) && word);
+  if (special > 0)
+    throw new Error(
+      `Git stores ${filters.split("\0")[special - 2]} in a special way. Commit it in your terminal.`,
+    );
+  return [head, staged];
+}
+
+/** Every file that is not in the folder as it was committed last, also new ones. Not what git ignores. */
+async function looseFiles(root: string) {
+  const names = async (...args: string[]) => (await git(root, args)).split("\0").filter(Boolean);
+  const committed = await ask(root, "rev-parse", "-q", "--verify", "HEAD^{commit}");
+  const [changed, added] = await Promise.all([
+    committed
+      ? names("diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", committed)
+      : names("ls-files", "-z"),
+    names("ls-files", "-o", "--exclude-standard", "-z"),
+  ]);
+  // A repository inside this one ends in a slash. It has commits of its own.
+  return [...new Set([...changed, ...added])].filter((file) => !file.endsWith("/")).sort();
+}
+
+/** Files as they are in the folder now, with everything in them. */
+async function wholeOf(root: string, files: string[]): Promise<Write[]> {
+  if (!files.length) return [];
+  if (files.length > MOST_FILES)
+    throw new Error(
+      `${files.length} files are not committed, too many for here. Commit them in your terminal.`,
+    );
+  const clashing = await ask(root, "diff", "--name-only", "--diff-filter=U", "--relative");
+  if (clashing) throw new Error(`Solve the conflicts in ${clashing.split("\n").join(", ")} first.`);
+  const [head, staged] = await recorded(root, files);
+  const dir = await mkdtemp(path.join(tmpdir(), "jigsaw-files-"));
+  try {
+    // Git itself reads them, into a list of its own, so links and files that can be run stay what they are.
+    const env = { GIT_INDEX_FILE: path.join(dir, "index") };
+    await git(root, head.size ? ["read-tree", "HEAD"] : ["read-tree", "--empty"], { env });
+    const there = await Promise.all(
+      files.map(async (file) => head.has(file) || !!(await lstat(path.join(root, file)).catch(() => null))),
+    );
+    const list = path.join(dir, "names");
+    await writeFile(list, files.filter((_, i) => there[i]).join("\0"));
+    await git(root, ["add", "-A", "-f", `--pathspec-from-file=${list}`, "--pathspec-file-nul"], { env });
+    const now = entriesOf(await git(root, ["ls-files", "-s", "-z", "--", ...files], { env }));
+    return files.flatMap((file) => {
+      const [was, is] = [head.get(file) ?? null, now.get(file) ?? null];
+      if (was?.id === is?.id && was?.mode === is?.mode) return [];
+      return [{ file, staged: staged.get(file) ?? null, now: is, stage: is, mixed: false }];
+    });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

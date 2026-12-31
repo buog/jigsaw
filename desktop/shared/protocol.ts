@@ -3,7 +3,7 @@ import type { Board, Flow, Job } from "./board";
 import type { Branches, News } from "./changes";
 import type { FileDiff } from "./diff";
 import type { Explained, FlowPair } from "./explanation";
-import type { Chat, ChatSummary, Checklist, CommitPlan, Plan, Turn, Work } from "./chat";
+import type { Chat, ChatSummary, Checklist, CommitPlan, FolderCommit, Plan, Turn, Work } from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
@@ -72,6 +72,13 @@ export type Commands = {
   commit: {
     input: WhichChange & { message: string; push: boolean; whole: string[] };
     output: { work: Work; problem?: string };
+  };
+  /** What could be committed of everything in the folder, whoever changed it. */
+  folderPlan: { input: { board: string }; output: CommitPlan };
+  /** Commits these files whole. Gives the changes of the chat that are committed with it. */
+  commitFolder: {
+    input: { board: string; chat: string; message: string; push: boolean; files: string[] };
+    output: { works: Work[]; problem?: string };
   };
   /** Pushes the branch a change was committed on. */
   push: { input: WhichChange; output: Work };
@@ -159,8 +166,8 @@ export type AskEvent =
   | { type: "plan"; plan: Plan }
   /** Where the change of the chat stands, and those before it. */
   | { type: "work"; work: Work; past?: Work[] }
-  /** Opens what a commit of this change would hold. */
-  | { type: "commit"; copy?: string }
+  /** Opens what a commit of this change would hold, or one of what is in the folder. */
+  | { type: "commit"; copy?: string; folder?: FolderCommit }
   /** Asks whether to show this. Without a flow, one has to be made first. */
   | { type: "offer"; title: string; flow?: Flow }
   /** Asks the person to let Claude run the checks of this project. */

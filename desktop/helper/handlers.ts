@@ -4,7 +4,15 @@ import { isBoardId, isFolder, isInside, parseRepo, rootId } from "../shared/boar
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
 import { answerInChat, asItIs, isMaking } from "./claude/chat";
-import { commitWork, copyOfWork, planOfCommit, pushWork, settle } from "./claude/settle";
+import {
+  commitFolder,
+  commitWork,
+  copyOfWork,
+  planOfCommit,
+  planOfFolder,
+  pushWork,
+  settle,
+} from "./claude/settle";
 import { checkSetup, installClaude, signIn, stopSetup } from "./claude/setup";
 import { drawAhead, drawPartsOf, forgetAhead, isDrawingAhead, leaveAlone, stopAhead } from "./drawing/ahead";
 import {
@@ -239,6 +247,8 @@ export const handlers: Handlers = {
   settle,
   commitPlan: planOfCommit,
   commit: commitWork,
+  folderPlan: planOfFolder,
+  commitFolder,
   push: pushWork,
 
   async ask(

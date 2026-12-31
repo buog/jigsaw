@@ -8,6 +8,7 @@ import {
   subjectOf,
   withWork,
   type ChatSummary,
+  type FolderCommit,
   type Turn,
   type Work,
 } from "@shared/chat";
@@ -57,9 +58,10 @@ export type ChatsState = {
   subject?: string;
   /** Set when they are about the whole project instead, until something else is opened. */
   whole: boolean;
-  /** The change whose commit is being looked at. */
-  committing?: { id: string; copy?: string };
+  committing?: Committing;
 };
+/** The commit that is being looked at: of a change, or of what is in the folder. */
+export type Committing = { id: string; copy?: string; folder?: FolderCommit };
 
 const NO_PARTS: Part[] = [];
 const NO_DRAFT: Draft = { text: "", files: [] };
@@ -184,7 +186,7 @@ export function createChats(project: string) {
         change(id, ({ past }) => ({ work: event.work, past: event.past ?? past, title: event.work.title }));
         listed(id);
       }
-      if (event.type === "commit" && state.openId === id) openCommit(id, event.copy);
+      if (event.type === "commit" && state.openId === id) openCommit(id, event.copy, event.folder);
       if (!shows(id, board)) return;
       // Several files of one part in a row must not move the camera each time.
       if (event.type === "highlight" && lit !== String(event.parts)) {
@@ -265,7 +267,8 @@ export function createChats(project: string) {
     change(id, (chat) => withWork(chat, work));
     listed(id);
   }
-  const openCommit = (id: string, copy?: string) => set({ committing: { id, copy } });
+  const openCommit = (id: string, copy?: string, folder?: FolderCommit) =>
+    set({ committing: { id, copy, folder } });
   /** Commits a change by itself. If only pushing fails, that is told in the chat, as the commit is there. */
   async function commit(
     id: string,
@@ -276,6 +279,12 @@ export function createChats(project: string) {
   ) {
     const { work, problem } = await call("commit", { board: project, chat: id, copy, message, push, whole });
     changed(id, work);
+    return problem;
+  }
+  /** Commits files with everything in them, whoever changed them. */
+  async function commitFolder(id: string, message: string, push: boolean, files: string[]) {
+    const { works, problem } = await call("commitFolder", { board: project, chat: id, message, push, files });
+    works.forEach((work) => changed(id, work));
     return problem;
   }
 
@@ -305,8 +314,12 @@ export function createChats(project: string) {
     settle,
     openCommit,
     closeCommit: () => set({ committing: undefined }),
-    planCommit: (id: string, copy?: string) => call("commitPlan", { board: project, chat: id, copy }),
+    planCommit: ({ id, copy, folder }: Committing) =>
+      folder
+        ? call("folderPlan", { board: project })
+        : call("commitPlan", { board: project, chat: id, copy }),
     commit,
+    commitFolder,
     push: async (id: string, copy?: string) =>
       changed(id, await call("push", { board: project, chat: id, copy })),
     showWork,
