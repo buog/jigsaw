@@ -3,11 +3,13 @@ import type { Change, News } from "../../shared/changes";
 import { changePage, githubPage } from "../../shared/github";
 import { loadBoard } from "../storage/boards";
 import { filesIn } from "../storage/commits";
+import { inTurn } from "../storage/copies";
 import { codeRoot } from "../storage/folders";
 import { openPage } from "../storage/editor";
+import { switchBranch } from "../storage/branches";
 import { branchOf, canPull, pull, remoteOf } from "../storage/local-git";
 import { changesOf, isSorting, startSorting } from "./changes";
-import { isUpdating } from "./jobs";
+import { forgetJobs, isBeingRead, isUpdating } from "./jobs";
 import { changesOn } from "./quoted";
 import { followCode, newestCommit, tryAgain } from "./update";
 
@@ -31,7 +33,8 @@ export async function newsOf(onScreen: string, follow: boolean): Promise<News | 
   const updating = isUpdating(root) && shown?.sha !== newest;
   const about = { branch, site, sha, changes, inside, updating, sorting: isSorting(root) };
   if (newest && newest !== sha) return { ...about, status: "behind" };
-  const pullable = isFolder(root) ? await canPull(dir) : newest ? false : null;
+  // Without a newest commit, git may be halfway through a merge. Then nothing can be said yet.
+  const pullable = !newest ? null : isFolder(root) ? await canPull(dir) : false;
   return { ...about, status: pullable === null ? "unknown" : pullable ? "pull" : "latest" };
 }
 
@@ -73,4 +76,15 @@ export async function catchUp(onScreen: string) {
   tryAgain(root);
   const newest = await newestCommit(root);
   if (newest) await followCode(onScreen, newest);
+}
+
+/** Puts the person's folder on another branch. What was being updated for the old one would mix up the two. */
+export async function goToBranch(id: string, branch: string) {
+  const root = rootId(id);
+  if (isBeingRead(root)) throw new Error("Claude is still drawing this project. Switch once that is done.");
+  const dir = await codeRoot(root);
+  forgetJobs(root);
+  // Not while a change is put in the folder, undone or committed.
+  await inTurn(dir, () => switchBranch(dir, branch));
+  tryAgain(root);
 }

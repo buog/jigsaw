@@ -18,7 +18,7 @@ import {
 } from "./drawing/jobs";
 import { changedCode, explain } from "./drawing/explain";
 import { flowPairOf } from "./drawing/flow-pair";
-import { catchUp, newsOf, openChange } from "./drawing/news";
+import { catchUp, goToBranch, newsOf, openChange } from "./drawing/news";
 import {
   deleteBoards,
   drawnInside,
@@ -27,6 +27,7 @@ import {
   outerBoards,
   tablesOf,
 } from "./storage/boards";
+import { branchesOf } from "./storage/branches";
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { loadAttached } from "./storage/attached";
 import { deleteChats, listChats, loadChat } from "./storage/chats";
@@ -148,6 +149,19 @@ export const handlers: Handlers = {
 
   async catchUp({ board }) {
     await catchUp(board);
+    return null;
+  },
+
+  async branches({ board }) {
+    if (!isBoardId(board) || !isFolder(board)) throw new Error("There is no such folder.");
+    return branchesOf(await codeRoot(board));
+  },
+
+  async switchBranch({ board, branch }) {
+    if (!isBoardId(board) || !isFolder(board)) throw new Error("There is no such folder.");
+    if (isMaking(rootId(board)))
+      throw new Error("Claude is still changing this project. Switch once that is done.");
+    await goToBranch(board, branch);
     return null;
   },
 

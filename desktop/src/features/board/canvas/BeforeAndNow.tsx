@@ -2,6 +2,7 @@ import { cn } from "cn";
 import type { Part } from "@shared/board";
 import type { Difference } from "@shared/explanation";
 import { NewPartLabel } from "../../news/NewPartLabel";
+import { VersionTag } from "../../news/VersionTag";
 import { PartIcon } from "../PartIcon";
 
 type Props = { part: Part; difference: Difference; onSelect(): void };
@@ -25,15 +26,15 @@ export const BeforeAndNow = ({ part, difference, onSelect }: Props) => (
       <span className="min-w-0 truncate text-[14px] leading-5 font-medium">{part.name}</span>
       {difference.isNew && <NewPartLabel className="ml-auto" />}
     </span>
-    <span className="block space-y-0.5 text-[12px] leading-4">
+    <span className="block space-y-1 text-[12px] leading-4">
       {difference.before && (
         <span className="block text-muted-foreground">
-          <span className="mr-1.5 font-medium">Before</span>
+          <VersionTag className="mr-1.5" />
           {difference.before}
         </span>
       )}
       <span className="block">
-        {!difference.isNew && <span className="mr-1.5 font-medium text-good">Now</span>}
+        {!difference.isNew && <VersionTag now className="mr-1.5" />}
         {difference.now}
       </span>
     </span>

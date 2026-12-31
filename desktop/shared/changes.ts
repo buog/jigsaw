@@ -37,6 +37,15 @@ export type News = {
   status: "latest" | "behind" | "pull" | "unknown";
 };
 
+/** The branches a person's own folder can be put on, those with the newest commits first. */
+export type Branches = {
+  here: string[];
+  /** Those that are only where the project was pushed to, as far as this computer knows. */
+  there: { id: string; name: string }[];
+  /** Whether something is not committed yet. It comes along. */
+  unfinished: boolean;
+};
+
 /** The newest commit a person can know of by now. */
 export const newestOf = ({ sha, changes }: News) => changes[0]?.sha ?? sha;
 

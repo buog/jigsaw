@@ -30,7 +30,7 @@ export function ChangesTab({ boardId, board, inside, news, comparison, onCompare
   return (
     <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
       {news.noGit && <NoGit startGit={news.startGit} />}
-      <BranchRow news={news} />
+      <BranchRow boardId={boardId} news={news} />
       <ChangeList
         fresh={shown(fresh)}
         earlier={shown(earlier)}

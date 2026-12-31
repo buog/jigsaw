@@ -1,6 +1,6 @@
 import type { AttachedFile } from "./attached";
 import type { Board, Flow, Job } from "./board";
-import type { News } from "./changes";
+import type { Branches, News } from "./changes";
 import type { FileDiff } from "./diff";
 import type { Explained, FlowPair } from "./explanation";
 import type { Chat, ChatSummary, Checklist, CommitPlan, Plan, Turn, Work } from "./chat";
@@ -36,6 +36,9 @@ export type Commands = {
   changedCode: { input: { board: string; sha: string }; output: string };
   /** Pulls newer code into the person's folder if there is any, and brings the board up to date. */
   catchUp: { input: { board: string }; output: null };
+  branches: { input: { board: string }; output: Branches };
+  /** Puts the person's folder on another branch. The board follows with the next news. */
+  switchBranch: { input: { board: string; branch: string }; output: null };
   progress: { input: { board: string }; output: Progress };
   status: { input: { board: string }; output: BoardStatus };
   /** Opens a change on GitHub: its pull request, its commit, or all commits after `since`. */

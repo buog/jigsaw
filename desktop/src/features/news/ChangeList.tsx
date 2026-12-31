@@ -3,7 +3,6 @@ import type { Board } from "@shared/board";
 import type { Change } from "@shared/changes";
 import { ListRow } from "@/components/ListRow";
 import { Section } from "@/components/Section";
-import { todayAndEarlier } from "@/lib/day";
 import { ChangeLink } from "./ChangeLink";
 import { ChangeDetails } from "./ChangeDetails";
 import type { Comparison } from "./useComparison";
@@ -25,12 +24,12 @@ type Props = {
 /** What was committed or merged, newest first, with what is new on top. One of them can be open. */
 export function ChangeList(props: Props) {
   const { fresh, earlier, boardId, site, board, comparison, onCompare, onClose } = props;
-  const groups = [...(fresh.length ? [{ title: "New", items: fresh }] : []), ...todayAndEarlier(earlier)];
+  const groups = [{ title: "New", items: fresh }, { items: earlier }].filter(({ items }) => items.length);
   if (!groups.length) return null;
   return (
     <div className="space-y-4">
       {groups.map(({ title, items }) => (
-        <Section key={title} title={title}>
+        <Section key={title ?? "Seen"} title={title}>
           <ul className="-mx-2.5 space-y-0.5">
             {items.map((change) => {
               const { sha, parts } = change;

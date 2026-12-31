@@ -7,7 +7,6 @@ import type { Board } from "@shared/board";
 import { parseDiff } from "@shared/diff";
 import { changePage, githubPage } from "@shared/github";
 import type { News } from "@shared/changes";
-import { todayAndEarlier } from "@/lib/day";
 import { board as saved } from "./fixtures";
 
 const { draw, groupCommits } = vi.hoisted(() => ({ draw: vi.fn(), groupCommits: vi.fn() }));
@@ -103,6 +102,25 @@ it("follows a checkout, and coming back brings the old board back without Claude
   expect((await boards.loadBoard(id))!.madeAt).toContain("2026-02-02");
   expect(draw).toHaveBeenCalledTimes(1);
 });
+it("switches from the app, but not while the project is being drawn", async () => {
+  git(folder, "branch", "feature");
+  let stopped = false;
+  draw.mockImplementation(
+    ({ signal }) =>
+      new Promise((_, no) => signal.addEventListener("abort", () => no(new Error(String((stopped = true)))))),
+  );
+  await commit("Third", "three()\n");
+  await news.newsOf(id, true);
+  await vi.waitFor(() => expect(draw).toHaveBeenCalled());
+  await news.goToBranch(id, "feature");
+  expect(stopped).toBe(true);
+  expect(await look()).toMatchObject({ branch: "feature", updating: false });
+
+  void jobs.startJob(id);
+  await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
+  await expect(news.goToBranch(id, "main")).rejects.toThrow("still drawing");
+  jobs.cancelJob(id);
+});
 it("only tells that the board is behind when it may not follow", async () => {
   await commit("Third", "first()\nthree()\n");
   expect(await look(false)).toMatchObject({ status: "behind", changes: [{ title: "Third" }, {}] });
@@ -111,7 +129,7 @@ it("only tells that the board is behind when it may not follow", async () => {
 it("waits while a rebase is halfway", async () => {
   await commit("Third", "first()\nthree()\n");
   await mkdir(path.join(folder, ".git/rebase-merge"));
-  await look();
+  expect(await look()).toMatchObject({ status: "unknown" });
   expect(draw).not.toHaveBeenCalled();
 });
 
@@ -222,15 +240,6 @@ it("shows only what is different in a file that moved, and nothing from one that
     removed: 0,
   });
   expect(patch).not.toContain("hidden");
-});
-it("puts changes under Today or Earlier", () => {
-  const now = new Date(2026, 11, 27, 12);
-  const at = (day: number) => ({ at: new Date(2026, 11, day, 9).toISOString() });
-  const groups = todayAndEarlier([at(27), at(27), at(26), at(24)], now);
-  expect(groups.map((g) => [g.title, g.items.length])).toEqual([
-    ["Today", 2],
-    ["Earlier", 2],
-  ]);
 });
 it("links a change to GitHub only once it was pushed there", async () => {
   await commit("Mine", "first()\ntwo()\nmine()\n");

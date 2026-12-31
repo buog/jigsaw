@@ -84,6 +84,7 @@ export function useNews(project: string, board: string) {
     untold: seen ? Math.min(fresh.length, changesSince(changes, seen.told).length) : 0,
     markTold,
     catchUp,
+    lookAgain: ask,
   };
 }
 export type ProjectNews = ReturnType<typeof useNews>;

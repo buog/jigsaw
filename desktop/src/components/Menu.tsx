@@ -8,6 +8,7 @@ type Props = {
   align?: "start" | "end";
   /** Room for long names. */
   wide?: boolean;
+  onOpen?(): void;
   children: ReactNode;
 };
 
@@ -15,11 +16,17 @@ type Props = {
  * A menu that lets go of its button after a choice, so shortcuts such as Space reach the canvas. Opened with the
  * mouse it always lets go, because a focus ring would then look like a selection.
  */
-export function Menu({ trigger, align = "end", wide, children }: Props) {
+export function Menu({ trigger, align = "end", wide, onOpen, children }: Props) {
   const chosen = useRef(false);
   const byMouse = useRef(false);
   return (
-    <DropdownMenu onOpenChange={(open) => open && (chosen.current = false)}>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) return;
+        chosen.current = false;
+        onOpen?.();
+      }}
+    >
       <DropdownMenuTrigger
         asChild
         onPointerDown={() => (byMouse.current = true)}

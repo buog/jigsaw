@@ -13,11 +13,11 @@ const env = () => ({
   SSH_ASKPASS_REQUIRE: "never",
   GIT_OPTIONAL_LOCKS: "0",
 });
-const git = (root: string, args: string[], timeout = TIME_LIMIT_MS) =>
+export const git = (root: string, args: string[], timeout = TIME_LIMIT_MS) =>
   runGit(["-C", root, "-c", "core.fsmonitor=false", ...args], { env: env(), timeout }).then(({ stdout }) =>
     stdout.trim(),
   );
-const ask = (root: string, ...args: string[]) => git(root, args).catch(() => "");
+export const ask = (root: string, ...args: string[]) => git(root, args).catch(() => "");
 
 /** The branch someone is on, or the commit if they are on none. */
 export const branchOf = async (root: string) =>

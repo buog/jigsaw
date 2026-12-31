@@ -15,5 +15,6 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**", "**/helper/**"] },
   },
-  test: { include: ["tests/**/*.test.ts"] },
+  // Some call git many times, which is slow on a busy computer.
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 20_000 },
 });

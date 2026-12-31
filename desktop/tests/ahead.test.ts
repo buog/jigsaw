@@ -80,6 +80,8 @@ it("hands a drawing over to the person who opens it, and leaves them their own t
   jobs.startJob(inside("mail"));
   jobs.startJob(inside("db"));
   expect(() => jobs.startJob(inside("jobs"))).toThrow("Three boards");
+  // Or they would begin during the next test.
+  await until(() => expect(started).toHaveLength(4));
 });
 it("gives way when the repository is drawn again", async () => {
   await ahead.drawAhead(id);
