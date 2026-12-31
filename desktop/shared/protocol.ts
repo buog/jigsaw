@@ -56,6 +56,8 @@ export type Commands = {
   /** The chats about the project of a board, newest first. */
   chats: { input: { board: string }; output: ChatSummary[] };
   chat: { input: { board: string; chat: string }; output: Chat };
+  /** Takes a chat off the open ones. Nothing in it is lost, and a new message opens it again. */
+  closeChat: { input: { board: string; chat: string }; output: null };
   /** A picture or file that was sent in a chat. */
   attached: { input: { board: string; chat: string; id: string }; output: AttachedFile };
   /** Asks in a chat, about a part or the whole board. A chat that does not exist yet is started. */

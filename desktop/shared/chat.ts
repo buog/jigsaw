@@ -78,6 +78,8 @@ export type Chat = {
   id: string;
   /** When it was last added to. */
   at: string;
+  /** What `at` was when the person closed it. Once something is added, it is open again. */
+  closed?: string;
   /** What it turned out to be about. Until then it goes by its first question. */
   title?: string;
   /** Claude's own record of it, to carry on from. */
@@ -94,6 +96,7 @@ export type Chat = {
 export type ChatSummary = {
   id: string;
   at: string;
+  closed?: string;
   title: string;
   about?: string;
   parts: string[];
@@ -110,9 +113,10 @@ export type Pointed = { part?: Part | null; group?: Group | null; whole?: boolea
 export const subjectOf = (boardId: string, board: Board, { part, group, whole }: Pointed = {}) =>
   whole ? undefined : (part?.name ?? group?.label ?? (isInside(boardId) ? board.name : undefined));
 
-export const summaryOf = ({ id, at, title, turns, work, parts = [] }: Chat): ChatSummary => ({
+export const summaryOf = ({ id, at, closed, title, turns, work, parts = [] }: Chat): ChatSummary => ({
   id,
   at,
+  closed,
   title: title ?? turns[0].question,
   about: turns[0].about,
   parts: [...new Set([...parts, ...(work?.parts.map((part) => insideId(work.place.id, part)) ?? [])])],
@@ -151,8 +155,8 @@ export const goesOn = (work?: Work) => work?.state === "ready" || work?.state ==
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Whether a chat still wants attention. The rest is found on its parts, and by searching. */
-export function isOpen({ at, work }: Pick<ChatSummary, "at" | "work">, now = Date.now()) {
+export function isOpen({ at, closed, work }: Pick<ChatSummary, "at" | "closed" | "work">, now = Date.now()) {
   if (work === "making") return true;
-  if (work === "committed" || work === "undone") return false;
+  if (closed === at || work === "committed" || work === "undone") return false;
   return now - Date.parse(at) < (work ? 7 : 1) * DAY_MS;
 }

@@ -35,7 +35,7 @@ export function ChatLayer({ chats, sizing, roomRight, halfHeight, ...rest }: Pro
   return (
     <div
       style={full ? undefined : { right: roomRight, height: size === "half" ? halfHeight : undefined }}
-      className={cn("absolute inset-x-0 bottom-0 z-40 p-3", full ? "top-0" : "pointer-events-none")}
+      className={cn("absolute inset-x-0 bottom-0 z-40 p-3", full ? "top-0 pt-0" : "pointer-events-none")}
       onPointerDown={(e) => full && e.target === e.currentTarget && close()}
     >
       {size === "closed" ? (

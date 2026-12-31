@@ -45,7 +45,12 @@ export function ChatPanel(props: Props) {
       className="frosted pointer-events-auto flex size-full overflow-hidden rounded-xl border shadow-xl animate-in fade-in duration-150"
     >
       {!historyHidden && (
-        <ChatHistory chats={chats.all} openId={openId} onOpen={(id) => void store.open(id)} />
+        <ChatHistory
+          chats={chats.all}
+          openId={openId}
+          onOpen={(id) => void store.open(id)}
+          onClose={(id) => void store.close(id).catch(() => {})}
+        />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-11 shrink-0 items-center gap-0.5 px-2">

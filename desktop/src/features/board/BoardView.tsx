@@ -44,14 +44,28 @@ type Props = {
   resume?: string;
   /** What the chat covers at the bottom of the board. */
   roomBelow: number;
+  /** Whether the chat covers all of the board. */
+  covered: boolean;
 };
 
 const NO_DIFFERENCES: Difference[] = [];
 
 /** A board with everything around it: its flows and what is on screen explained on the right. */
 export function BoardView(props: Props) {
-  const { id, board, outer, path, drawnInside, drawingInside, navigation, onScreen, panel, news, roomBelow } =
-    props;
+  const {
+    id,
+    board,
+    outer,
+    path,
+    drawnInside,
+    drawingInside,
+    navigation,
+    onScreen,
+    panel,
+    news,
+    roomBelow,
+    covered,
+  } = props;
   const [arrival] = useState(props.resume ?? navigation.place.target);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
@@ -179,6 +193,7 @@ export function BoardView(props: Props) {
         </div>
         <TitleBar
           navigation={navigation}
+          empty={covered}
           crumbs={[...outside, { ...here, onSelect: controls.showBoard }, ...controls.path]}
         >
           <NewsButton news={news} onShow={showNews} />

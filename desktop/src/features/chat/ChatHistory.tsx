@@ -10,10 +10,15 @@ import { PastChats } from "./PastChats";
 
 const VIEW_KEY = "chat-list";
 
-type Props = { chats: ChatSummary[]; openId: string | null; onOpen(id: string | null): void };
+type Props = {
+  chats: ChatSummary[];
+  openId: string | null;
+  onOpen(id: string | null): void;
+  onClose(id: string): void;
+};
 
 /** The left side of the chat: a new one, and every chat about this project. */
-export function ChatHistory({ chats, openId, onOpen }: Props) {
+export function ChatHistory({ chats, openId, onOpen, onClose }: Props) {
   const [view, setView] = useState(() => parseView(localStorage.getItem(VIEW_KEY)));
   const [searching, setSearching] = useState(false);
   const listed = listChats(chats, view);
@@ -38,7 +43,7 @@ export function ChatHistory({ chats, openId, onOpen }: Props) {
         />
       </div>
       {searching ? (
-        <PastChats chats={chats} openId={openId} onOpen={onOpen} />
+        <PastChats chats={chats} openId={openId} onOpen={onOpen} onClose={onClose} />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {!listed.length && (
@@ -46,7 +51,13 @@ export function ChatHistory({ chats, openId, onOpen }: Props) {
           )}
           <div className="-mx-2">
             {listed.map((chat) => (
-              <ChatRow key={chat.id} chat={chat} current={chat.id === openId} onOpen={onOpen} />
+              <ChatRow
+                key={chat.id}
+                chat={chat}
+                current={chat.id === openId}
+                onOpen={onOpen}
+                onClose={onClose}
+              />
             ))}
           </div>
         </div>

@@ -58,6 +58,20 @@ it("tells Claude what was said when its own record of the chat is gone", async (
   expect(question).toContain("It sells.");
   expect(question).toMatch(/Sure\?$/);
 });
+it("closes a chat without losing it, and opens it again with the next message", async () => {
+  const { isOpen } = await import("@shared/chat");
+  const { closeChat, listChats, loadChat } = await import("../helper/storage/chats");
+  const before = await loadChat(project, "one");
+  const open = async () => (await listChats(project)).filter((chat) => isOpen(chat)).map(({ id }) => id);
+  expect(await open()).toEqual(["one"]);
+  await closeChat(project, "one");
+  expect(await open()).toEqual([]);
+  expect((await loadChat(project, "one"))?.turns).toEqual(before?.turns);
+  answers({ type: "text", text: "Still here." });
+  await put("Are you there?");
+  expect(await open()).toEqual(["one"]);
+  await expect(closeChat(project, "gone")).rejects.toThrow("no longer exists");
+});
 it("keeps the question when there is no answer", async () => {
   const { loadChat } = await import("../helper/storage/chats");
   ask.mockImplementationOnce(() => {

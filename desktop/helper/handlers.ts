@@ -30,7 +30,7 @@ import {
 import { branchesOf } from "./storage/branches";
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { loadAttached } from "./storage/attached";
-import { deleteChats, listChats, loadChat } from "./storage/chats";
+import { closeChat, deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
 import { deleteCopies, patchOf } from "./storage/copies";
@@ -217,6 +217,11 @@ export const handlers: Handlers = {
     const found = await loadChat(board, chat);
     if (!found) throw new Error("This chat no longer exists.");
     return asItIs(rootId(board), found);
+  },
+
+  async closeChat({ board, chat }) {
+    await closeChat(board, chat);
+    return null;
   },
 
   async attached({ board, chat, id }) {

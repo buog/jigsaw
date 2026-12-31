@@ -244,6 +244,13 @@ export function createChats(project: string) {
     set({ all: [now, ...state.all.filter((chat) => chat.id !== id)] });
   }
 
+  /** Takes a chat off the open ones. If it is on screen, a new one takes its place. */
+  async function close(id: string) {
+    await call("closeChat", { board: project, chat: id });
+    if (state.openId === id) await open(null);
+    await refresh();
+  }
+
   /** Puts a change into the folder or takes it out. Gives the files that clash, if the person changed them too. */
   async function settle(id: string, keep: boolean, copy?: string) {
     const { work, clash } = await call("settle", { board: project, chat: id, keep, copy });
@@ -293,6 +300,7 @@ export function createChats(project: string) {
     askAboutAll: (whole: boolean) => set({ whole }),
     refresh,
     open,
+    close,
     ask,
     settle,
     openCommit,

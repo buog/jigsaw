@@ -83,6 +83,7 @@ export function ProjectScreen({ id, navigation }: { id: string; navigation: Navi
           news={news}
           resume={onScreen?.id === id ? onScreen.part?.id : undefined}
           roomBelow={roomFor(chatSizing.size, windowHeight)}
+          covered={chatSizing.size === "full"}
           panel={{
             chats: chats.all,
             onOpenChat: (chat) => void openChat(chat),

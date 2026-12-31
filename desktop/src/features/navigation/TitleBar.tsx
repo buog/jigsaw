@@ -14,13 +14,16 @@ type Props = {
   crumbs?: Crumb[];
   /** Whether the page itself already shows how the drawing goes. */
   showsDrawing?: boolean;
+  /** Leaves only the place to drag the window by, since what the buttons are about is covered. */
+  empty?: boolean;
   /** Buttons on the right. */
   children?: ReactNode;
 };
 
 /** One bar across the whole window, beside the window's own buttons. Dragging it moves the window. */
-export function TitleBar({ navigation, crumbs, showsDrawing, children }: Props) {
+export function TitleBar({ navigation, crumbs, showsDrawing, empty, children }: Props) {
   const { canGoBack, canGoForward, goBack, goForward } = navigation;
+  if (empty) return <header data-tauri-drag-region className="fixed inset-x-0 top-0 z-20 h-11" />;
   const arrows = (
     <div className="flex shrink-0 items-center gap-0.5 px-1">
       <IconButton icon={ChevronLeft} label="Back" shortcut="⌘[" disabled={!canGoBack} onClick={goBack} />

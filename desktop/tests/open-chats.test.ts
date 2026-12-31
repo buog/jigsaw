@@ -15,6 +15,13 @@ it("closes what was committed or undone at once, and never what is being made", 
   expect([open(0, "committed"), open(0, "undone"), open(30, "making")]).toEqual([false, false, true]);
   expect(open(3, "kept")).toBe(true);
 });
+it("closes what the person closed, until something is added or made", () => {
+  const at = new Date(now).toISOString();
+  const later = new Date(now + 1).toISOString();
+  expect(isOpen({ at, closed: at, work: "ready" }, now)).toBe(false);
+  expect(isOpen({ at: later, closed: at }, now)).toBe(true);
+  expect(isOpen({ at, closed: at, work: "making" }, now)).toBe(true);
+});
 it("finds a chat on every part it was about", () => {
   const work: Work = {
     state: "kept",

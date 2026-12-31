@@ -27,6 +27,13 @@ export async function saveChat(board: string, chat: Chat) {
   await rename(draft, chatFile(board, chat.id));
 }
 
+/** Takes a chat off the open ones, until something is added to it. */
+export async function closeChat(board: string, id: string) {
+  const chat = await loadChat(board, id);
+  if (!chat) throw new Error("This chat no longer exists.");
+  await saveChat(board, { ...chat, closed: chat.at });
+}
+
 /** Every chat of a project, newest first. */
 export async function listChats(board: string, asItIs = (chat: Chat) => chat): Promise<ChatSummary[]> {
   if (!isBoardId(board)) return [];

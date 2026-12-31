@@ -20,10 +20,13 @@ type Props = {
   resume?: string;
   /** What the chat covers at the bottom of the board. */
   roomBelow: number;
+  /** Whether the chat covers all of the board. */
+  covered: boolean;
 };
 
 /** One board, whether it is ready, still being drawn, or failed. */
-export function BoardScreen({ id, navigation, onScreen, panel, news, resume, roomBelow }: Props) {
+export function BoardScreen(props: Props) {
+  const { id, navigation, onScreen, panel, news, resume, roomBelow, covered } = props;
   const { board, outer, drawnInside, drawingInside, job, error } = useBoard(id, news.updating);
   const drawings = useDrawings();
   const { names } = navigation.place;
@@ -46,11 +49,12 @@ export function BoardScreen({ id, navigation, onScreen, panel, news, resume, roo
         news={news}
         resume={resume}
         roomBelow={roomBelow}
+        covered={covered}
       />
     );
   return (
     <div className="relative h-full">
-      <TitleBar navigation={navigation} crumbs={path} showsDrawing />
+      <TitleBar navigation={navigation} crumbs={path} empty={covered} showsDrawing />
       {error ? (
         <DrawingFailed name={name} reason={error} onRetry={() => void drawings.redraw({ id, names })} />
       ) : (
