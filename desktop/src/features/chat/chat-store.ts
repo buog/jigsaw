@@ -178,6 +178,7 @@ export function createChats(project: string) {
         changeLast(id, (t) => ({ ...t, answer: t.answer + event.text, doing: undefined }));
       if (event.type === "tokens") changeLast(id, (t) => ({ ...t, tokens: event.written }));
       if (event.type === "title") change(id, () => ({ title: event.title }));
+      if (event.type === "allow") changeLast(id, (t) => ({ ...t, asksToRun: true }));
       if (event.type === "plan") changeLast(id, (t) => ({ ...t, plan: event.plan }));
       if (event.type === "work") {
         change(id, ({ past }) => ({ work: event.work, past: event.past ?? past, title: event.work.title }));

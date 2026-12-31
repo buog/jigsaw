@@ -71,11 +71,19 @@ const FIND_MOVES = "--find-renames=30%";
 /** Read by code, so it must look the same whatever the person has set for git. */
 const PLAIN_DIFF = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
 
-type Options = { first?: Set<string>; most?: number; followMoves?: boolean };
+type Options = {
+  first?: Set<string>;
+  most?: number;
+  followMoves?: boolean;
+  /** Also docs, tests and other files that cannot change how the program works. */
+  everything?: boolean;
+  /** Only this file, or what is in this folder. */
+  only?: string;
+};
 
 async function difference(root: string, between: string[], options: Options = {}): Promise<Changed | null> {
   if (!between.every(isCommit)) return null;
-  const { first = new Set(), most = MAX_PATCH_CHARS, followMoves } = options;
+  const { first = new Set(), most = MAX_PATCH_CHARS, followMoves, everything, only } = options;
   const moves = followMoves ? FIND_MOVES : "--no-renames";
   const diff = (...args: string[]) => git(root, "diff", moves, "--relative", ...args);
   const patchOf = (touched: Touched[]) =>
@@ -90,7 +98,8 @@ async function difference(root: string, between: string[], options: Options = {}
   try {
     const touched = touchedFiles(await diff("--name-status", "-z", ...between));
     const candidates = touched
-      .filter(([file]) => matters(file))
+      .filter(([file]) => everything || matters(file))
+      .filter(([file]) => !only || isIn(only, file))
       .sort(([a], [b]) => Number(first.has(b)) - Number(first.has(a)))
       .slice(0, MAX_FILES_SHOWN);
     // What moved out of a private file is private too.
@@ -198,4 +207,62 @@ export function titleOf(subject: string, body: string) {
 export function pullRequestOf(subject: string) {
   const [, merged, squashed] = /^Merge pull request #(\d+)|\(#(\d+)\)$/.exec(subject) ?? [];
   return Number(merged ?? squashed) || undefined;
+}
+
+/** Whether this is the file or folder itself, or in it. */
+const isIn = (place: string, file: string) =>
+  file === place || file.startsWith(`${place.replace(/\/$/, "")}/`);
+
+export type Entry = { sha: string; at: string; by: string; message: string };
+
+/** The history as git tells it, newest first, or only the commits that touched one file or folder. */
+export async function history(root: string, count: number, file?: string): Promise<Entry[]> {
+  const log = await git(
+    root,
+    "log",
+    "-n",
+    String(count),
+    "--format=%x1e%H%x1f%cI%x1f%an%x1f%B",
+    "--",
+    file ? `:(literal)${file}` : ".",
+  );
+  return log
+    .split("\x1e")
+    .slice(1)
+    .map((entry) => {
+      const [sha, at, by, message] = entry.split("\x1f");
+      return { sha, at, by, message: message.trim() };
+    });
+}
+
+/** Claude Code cuts what a tool says at about 25,000 tokens, and does not tell what was left out. */
+const TO_READ = { everything: true, most: 40_000 };
+const SHORT_OR_WHOLE = /^[0-9a-f]{4,64}$/;
+/** What one commit changed in all files but private ones. Null if it is not there, or what came before it is not. */
+export async function commitAt(root: string, sha: string, only?: string): Promise<(Entry & Changed) | null> {
+  if (!SHORT_OR_WHOLE.test(sha)) return null;
+  const about = await git(root, "log", "-1", "--format=%H%x1f%P%x1f%cI%x1f%an%x1f%B", sha, "--").catch(
+    () => "",
+  );
+  const [whole, parents, at, by, message] = about.split("\x1f");
+  if (!whole) return null;
+  const before = parents.split(" ")[0];
+  if (!before && (await git(root, "rev-parse", "--is-shallow-repository")).trim() === "true") return null;
+  // The first commit is compared with nothing at all.
+  const from = before || (await git(root, "hash-object", "-t", "tree", "/dev/null")).trim();
+  const changed = await difference(root, [from, whole], { ...TO_READ, followMoves: true, only });
+  return changed && { sha: whole, at, by, message: message.trim(), ...changed };
+}
+
+/** What is in the folder and not in a commit yet, with the names of new files. Null if git cannot tell. */
+export async function notCommitted(
+  root: string,
+  only?: string,
+): Promise<(Changed & { added: string[] }) | null> {
+  const head = await git(root, "rev-parse", "HEAD").catch(() => "");
+  const changed = await difference(root, [head.trim()], { ...TO_READ, only });
+  if (!changed) return null;
+  const others = await git(root, "ls-files", "-o", "--exclude-standard", "-z").catch(() => "");
+  const added = others.split("\0").filter((file) => file && (!only || isIn(only, file)));
+  return { ...changed, added };
 }

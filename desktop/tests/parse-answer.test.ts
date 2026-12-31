@@ -13,7 +13,7 @@ it("finds code references, marks and fences", () => {
         { type: "text", text: "." },
       ],
     },
-    { type: "fence", text: "Fix it" },
+    { type: "fence", text: "Fix it", language: "text" },
   ]);
 });
 it("shows a fence that is still being written", () => {
@@ -63,4 +63,53 @@ it("reads headings, lists and tables", () => {
       ],
     },
   ]);
+});
+
+it("keeps code inside the step it belongs to, and the steps after it in the same list", () => {
+  const text = (words: string) => [{ type: "text", text: words }];
+  expect(
+    parseAnswer("1. Run this:\n   ```bash\n   if x\n     npm test\n   ```\n   It takes a while.\n2. Look"),
+  ).toEqual([
+    {
+      type: "list",
+      ordered: true,
+      items: [
+        {
+          depth: 0,
+          content: text("Run this:"),
+          more: [
+            { type: "fence", text: "if x\n  npm test", language: "bash" },
+            { type: "paragraph", content: text("It takes a while.") },
+          ],
+        },
+        { depth: 0, content: text("Look") },
+      ],
+    },
+  ]);
+});
+it("counts on after code between the steps", () => {
+  const lists = parseAnswer("1. One\n\n```\nx\n```\n\n2. Two").filter(({ type }) => type === "list");
+  expect(lists).toMatchObject([{ items: [{}] }, { start: 2 }]);
+  expect(lists[0]).not.toHaveProperty("start");
+});
+it("reads links to the web, and no others", () => {
+  const inline = (text: string) =>
+    parseAnswer(text).flatMap((b) => (b.type === "paragraph" ? b.content : []));
+  expect(inline("See [the `git` docs](https://git-scm.com/a_(b)), or https://x.dev/y.")).toEqual([
+    { type: "text", text: "See " },
+    { type: "link", text: "the git docs", url: "https://git-scm.com/a_(b)" },
+    { type: "text", text: ", or " },
+    { type: "link", text: "https://x.dev/y", url: "https://x.dev/y" },
+    { type: "text", text: "." },
+  ]);
+  expect(inline("**[a](https://x.dev)**")).toEqual([{ type: "link", text: "a", url: "https://x.dev" }]);
+  expect(inline("[run](file:///bin/sh) [x](javascript:alert)")).toEqual([
+    { type: "text", text: "run" },
+    { type: "text", text: " " },
+    { type: "text", text: "x" },
+  ]);
+  expect(inline("In [settings.ts:9](src/settings.ts:9)")).toContainEqual({
+    ...{ type: "reference", file: "src/settings.ts", line: 9 },
+  });
+  expect(inline("`a[i](b)`")).toEqual([{ type: "code", text: "a[i](b)" }]);
 });

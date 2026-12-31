@@ -72,6 +72,7 @@ open --env BOARD_MODEL=your-model-name -a "Jigsaw"
 - Jigsaw asks getjigsaw.vercel.app whether a new version is out when it opens, and every few hours after that. It sends nothing about you or your code.
 - The code Claude reads is sent to the provider your Claude Code uses, as in any Claude Code session.
 - Claude can only read files inside the repository. Files that look like secrets, and files git ignores, stay unread.
+- Claude runs nothing of a project until you allow it for that project, and only for a folder of your own. Its tests and other checks then run in a copy that is thrown away, in the sandbox of macOS: without internet, and without access to your other files. macOS does let them see what your other open programs were started with, which can include keys, so allow only projects you trust. Settings takes it back.
 - A repository's own Claude settings, hooks, MCP servers and `CLAUDE.md` are not loaded.
 
 ## How far to trust a board

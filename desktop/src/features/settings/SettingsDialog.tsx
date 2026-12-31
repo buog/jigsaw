@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { projectName } from "@shared/board-id";
 import { modelsWith } from "@shared/settings";
 import { ErrorText } from "@/components/ErrorText";
 import { Modal } from "@/components/Modal";
 import { Picker } from "@/components/Picker";
 import { Switch } from "@/components/Switch";
+import { Button } from "@/components/ui/button";
 import { RunsOn } from "./RunsOn";
 import { useSettings } from "./useSettings";
 
@@ -49,6 +51,16 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
                 onChange={(drawAhead) => change({ drawAhead })}
               />
             </Row>
+            {settings.runsChecks.length > 0 && (
+              <Row
+                title="Running tests"
+                note={`Claude may run the tests of ${settings.runsChecks.map(projectName).join(", ")}, in a copy and without internet.`}
+              >
+                <Button size="sm" variant="outline" onClick={() => void change({ runsChecks: [] })}>
+                  Stop allowing
+                </Button>
+              </Row>
+            )}
           </>
         )}
       </div>

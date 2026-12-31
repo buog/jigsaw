@@ -27,3 +27,10 @@ export async function openInEditor(file: string, line: number) {
 
 /** Opens a page in the person's browser. */
 export const openPage = (url: string) => run("open", [url]);
+
+/** The address of a page, if it is one on the web. Anything else could open a file or start a program. */
+export function webPage(url: string) {
+  const page = URL.canParse(url) ? new URL(url) : null;
+  if (!page || !["https:", "http:"].includes(page.protocol)) throw new Error("This link cannot be opened.");
+  return page.href;
+}

@@ -10,11 +10,14 @@ export async function claudeEnvironment() {
   return withKey(key);
 }
 
+/** The person's own choice of who runs Claude for them, such as Amazon or Google, and how to sign in there. */
+const THEIRS = /^CLAUDE_CODE_(OAUTH_TOKEN$|USE_|SKIP_\w+_AUTH$)/;
+
 /** Drops variables of a Claude Code session this app may have been started from. */
 export function cleanEnvironment() {
   const inherited = /^CLAUDE(CODE$|_CODE_|_AGENT_)/;
   return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !inherited.test(key) || key === "CLAUDE_CODE_OAUTH_TOKEN"),
+    Object.entries(process.env).filter(([key]) => !inherited.test(key) || THEIRS.test(key)),
   );
 }
 

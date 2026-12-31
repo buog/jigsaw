@@ -256,3 +256,38 @@ it("starts nothing by itself after the person pressed Stop", async () => {
   await put("stopped", "Something else");
   expect(ask.mock.calls[1][0].question).toBe("Something else");
 });
+
+it("says how the tests went only if they ran on the code as it ended up", async () => {
+  const { loadChat } = await import("../helper/storage/chats");
+  const makes = async (chatId: string, after?: string) => {
+    await writeFile(path.join(root, "main.ts"), "start()\n");
+    await planIt(chatId);
+    change.mockImplementationOnce(async function* ({ dir, onTests }) {
+      await writeFile(path.join(dir, "main.ts"), "tested\n");
+      await onTests(true);
+      if (after) await writeFile(path.join(dir, "main.ts"), after);
+      yield { type: "text", text: "Done." };
+    });
+    await put(chatId, "Make the change", true);
+    return (await loadChat(project, chatId))?.work;
+  };
+  expect(await makes("tested")).toMatchObject({ state: "kept", tests: "passed" });
+  expect((await makes("later", "changed again\n"))?.tests).toBeUndefined();
+});
+it("lets Claude run checks only in a project the person allowed", async () => {
+  const { saveSettings } = await import("../helper/storage/settings");
+  const answers = () =>
+    ask.mockImplementationOnce(async function* () {
+      yield { type: "allow" };
+      yield { type: "text", text: "Not run." };
+    });
+  answers();
+  const { turn } = await put("may", "Do the tests pass?");
+  expect(turn.asksToRun).toBe(true);
+  expect(ask.mock.calls[0][0].trying).toBeUndefined();
+  await saveSettings({ runsChecks: [project] });
+  answers();
+  await put("may", "Yes, run the tests");
+  expect(ask.mock.calls[1][0].trying).toBeDefined();
+  await saveSettings({ runsChecks: [] });
+});

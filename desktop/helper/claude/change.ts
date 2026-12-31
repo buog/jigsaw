@@ -12,10 +12,12 @@ import { patchOf } from "../storage/copies";
 import { isPrivate } from "../storage/private-files";
 import { resolveInside } from "../storage/repository";
 import { loadSettings } from "../storage/settings";
+import type { TryOut } from "../storage/try-out";
+import { askToCheckTool, checkTool, type OnTests } from "./check-tools";
 import { wholeFile } from "./edits";
 import { follow, said, stepsTool } from "./follow";
 import { messageWith } from "./message";
-import { describeBoard, MAKE_CHANGE } from "./prompts";
+import { describeBoard, changePrompt } from "./prompts";
 import { sessionIn } from "./session";
 
 /** After this many tries, what the code does back up is shown. */
@@ -28,13 +30,16 @@ type Task = {
   request: string;
   files?: AttachedFile[];
   session?: string;
+  /** Runs checks on the copy, if the person allowed that. */
+  trying?: TryOut;
+  onTests: OnTests;
   abort: AbortController;
   onDifferences(title: string, differences: Difference[]): void;
 };
 
 /** Changes a copy of the code as asked, streaming what it does. */
 export async function* change(task: Task): AsyncGenerator<AskEvent> {
-  const { dir, board, request, files: attached, session, abort } = task;
+  const { dir, board, request, files: attached, session, trying, abort } = task;
   let tries = 0;
   const shown: AskEvent[] = [];
   const { showSteps, allDone } = stepsTool((event) => shown.push(event));
@@ -86,8 +91,13 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
       ...(await sessionIn({
         root: dir,
         model: answerWith,
-        system: `${MAKE_CHANGE}\n\n${describeBoard(board)}`,
-        tools: [showSteps, remove, finish],
+        system: `${changePrompt(!!trying)}\n\n${describeBoard(board)}`,
+        tools: [
+          showSteps,
+          remove,
+          trying ? checkTool(trying, task.onTests) : askToCheckTool((event) => shown.push(event)),
+          finish,
+        ],
         abort,
         editable: true,
       })),

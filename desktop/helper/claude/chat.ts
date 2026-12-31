@@ -23,6 +23,8 @@ import { codeRoot } from "../storage/folders";
 import { outerBoards } from "../storage/boards";
 import { loadAllAttached, saveAttached } from "../storage/attached";
 import { loadChat, saveChat } from "../storage/chats";
+import { loadSettings } from "../storage/settings";
+import { tryOut, type TryOut } from "../storage/try-out";
 import { ask } from "./ask";
 import { change } from "./change";
 import { CUT_CHANGE, cutAnswer, makeRequest } from "./prompts";
@@ -92,6 +94,7 @@ export async function answerInChat(asked: Question): Promise<Turn> {
     if (event.type === "title" && !chat.work) chat.title = event.title;
     if (event.type === "offer") Object.assign(turn, { offer: event.title, flow: event.flow });
     if (event.type === "flow") Object.assign(turn, { offer: undefined, flow: event.flow });
+    if (event.type === "allow") turn.asksToRun = true;
     if (event.type === "checklist") turn.checklist = event.checklist;
     if (event.type === "progress") {
       steps.add(event.text);
@@ -135,9 +138,10 @@ export async function answerInChat(asked: Question): Promise<Turn> {
         session,
         abort,
         canChange,
+        trying: canChange && (await mayRun(boardId)) ? tryOut(root, root, abort.signal) : undefined,
         toCommit: toCommit(chat),
       };
-      for await (const event of ask(about)) {
+      for await (const event of closing(ask(about), about.trying)) {
         receive(event);
         if (event.type === "session") chat.session = event.id;
         if (event.type !== "plan") continue;
@@ -164,6 +168,17 @@ export async function answerInChat(asked: Question): Promise<Turn> {
   await catchUp(makes ? "past" : "all");
   await saveChat(boardId, chat);
   return turn;
+}
+
+const mayRun = async (boardId: string) => (await loadSettings()).runsChecks.includes(rootId(boardId));
+
+/** Throws away what the checks ran in, however it ends. */
+async function* closing(events: AsyncGenerator<AskEvent>, trying?: TryOut) {
+  try {
+    yield* events;
+  } finally {
+    await trying?.done();
+  }
 }
 
 /** What Claude was at when a message made it stop, and the chat to go on with. Undefined if it was done already. */
@@ -218,6 +233,8 @@ async function makeChange(
   };
   /** Whether Claude got to its end, and did not break off. */
   let finished = false;
+  /** How the tests went last, and on which code. */
+  let tested: { passed: boolean; patch: string } | undefined;
   try {
     // Each change has a copy of its own, so that the ones before can still be undone.
     const copy = work.copy ?? (goesOn(work) ? chatId : newChatId());
@@ -243,18 +260,23 @@ async function makeChange(
         move({ title, differences, parts: [...new Set([...differences.map((d) => d.part), ...work.parts])] });
       };
       const all = session ? attached : [...(await sentIn(boardId, chatId, earlier)), ...attached];
-      const task = { dir, board, request, files: all, session, abort, onDifferences };
-      for await (const event of change(task)) {
+      const trying = (await mayRun(boardId)) ? tryOut(dir, root, abort.signal) : undefined;
+      const onTests = async (passed: boolean) => void (tested = { passed, patch: await patchOf(dir) });
+      const task = { dir, board, request, files: all, session, trying, onTests, abort, onDifferences };
+      for await (const event of closing(change(task), trying)) {
         receive(event);
         if (event.type === "session") chat.workSession = event.id;
         if (event.type === "error") throw new Error(event.message);
       }
       finished = !abort.signal.aborted;
     } finally {
-      const files = parseDiff(await patchOf(dir)).length;
+      const patch = await patchOf(dir);
+      const files = parseDiff(patch).length;
+      // Anything changed after the tests ran was not tested.
+      const tests = tested?.patch === patch ? (tested.passed ? "passed" : "failed") : undefined;
       const ended = abort.signal.aborted ? "stopped" : "ready";
       // When there was nothing to change, offering it again would only go round in circles.
-      move({ files, state: files ? ended : finished ? "undone" : "planned" });
+      move({ files, tests, state: files ? ended : finished ? "undone" : "planned" });
       if (files) turn.made = copy;
     }
     if (chat.work?.state === "ready") await putInFolder(root, dir, move);

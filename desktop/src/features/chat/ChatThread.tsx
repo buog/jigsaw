@@ -6,10 +6,12 @@ import { goesOn } from "@shared/chat";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { AttachedFiles } from "./AttachedFiles";
+import { AllowRunning } from "./AllowRunning";
 import { Answer } from "./Answer";
 import { doneAfter } from "./done-after";
 import { DoneCard } from "./DoneCard";
 import { Edits } from "./Edits";
+import { fromEnd, stillFollows, type Place } from "./follow-end";
 import { LiveLine } from "./LiveLine";
 import { ShowFlow } from "./ShowFlow";
 import { Steps } from "./Steps";
@@ -17,8 +19,6 @@ import { MAKE_IT } from "./make-it";
 import type { LiveTurn } from "./chat-store";
 import type { Chats } from "./useChats";
 import { WorkCard } from "./WorkCard";
-
-const NEAR_END = 40;
 
 type Props = { chats: Chats; onShow(turn: Turn): void };
 
@@ -40,7 +40,7 @@ export function ChatThread({ chats, onShow }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
-  const last = useRef({ top: 0, height: 0 });
+  const last = useRef<Place>({ top: 0, height: 0, view: 0 });
   const [moreBelow, setMoreBelow] = useState(false);
 
   function toEnd() {
@@ -48,19 +48,15 @@ export function ChatThread({ chats, onShow }: Props) {
     const box = scroller.current;
     if (!box) return;
     box.scrollTo({ top: box.scrollHeight });
-    last.current = { top: box.scrollTop, height: box.scrollHeight };
+    last.current = placeOf(box);
   }
   function onScroll() {
     const box = scroller.current;
     if (!box) return;
-    const away = box.scrollHeight - box.scrollTop - box.clientHeight > NEAR_END;
-    // Text that was just added also leaves the end further away. Only going up means the reader left it, unless
-    // something closed, such as the edits of a finished change.
-    const { top, height } = last.current;
-    if (!away) following.current = true;
-    else if (box.scrollTop < top && box.scrollHeight >= height) following.current = false;
-    last.current = { top: box.scrollTop, height: box.scrollHeight };
-    setMoreBelow(away && !following.current);
+    const now = placeOf(box);
+    following.current = stillFollows(following.current, now, last.current);
+    last.current = now;
+    setMoreBelow(!following.current && fromEnd(now) > 0);
   }
   useLayoutEffect(toEnd, [turns.length, waiting.length]);
   useEffect(() => {
@@ -73,7 +69,12 @@ export function ChatThread({ chats, onShow }: Props) {
 
   return (
     <div className="relative min-h-0 flex-1 @container-size">
-      <div ref={scroller} aria-live="polite" className="absolute inset-0 overflow-y-auto" onScroll={onScroll}>
+      <div
+        ref={scroller}
+        aria-live="polite"
+        className="absolute inset-0 overflow-y-auto overscroll-none"
+        onScroll={onScroll}
+      >
         <div
           ref={content}
           className="mx-auto flex min-h-full max-w-[720px] flex-col justify-end gap-5 px-6 pb-2 text-[14px] leading-6"
@@ -105,6 +106,9 @@ export function ChatThread({ chats, onShow }: Props) {
                     store={store}
                   />
                 ))}
+              {turn.asksToRun && !busy && i === turns.length - 1 && (
+                <AllowRunning project={board} store={store} />
+              )}
               {/* Old news as soon as something else is asked. */}
               {turn.unchanged && i === turns.length - 1 && (
                 <p className="text-muted-foreground">Nothing was changed.</p>
@@ -140,6 +144,12 @@ export function ChatThread({ chats, onShow }: Props) {
     </div>
   );
 }
+
+const placeOf = (box: HTMLElement): Place => ({
+  top: box.scrollTop,
+  height: box.scrollHeight,
+  view: box.clientHeight,
+});
 
 /** What the last typed message was about. A pressed button is about nothing by itself. */
 const aboutBefore = (turns: LiveTurn[], at: number) =>

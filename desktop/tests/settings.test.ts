@@ -23,6 +23,7 @@ it("keeps what was chosen and uses the defaults for the rest", async () => {
     answerWith: DEFAULT_MODEL,
     drawAhead: true,
     followCode: true,
+    runsChecks: [],
   });
   await Promise.all([saveSettings({ drawAhead: false }), saveSettings({ answerWith: "claude-sonnet-5-6" })]);
   expect(await loadSettings()).toEqual({
@@ -31,6 +32,7 @@ it("keeps what was chosen and uses the defaults for the rest", async () => {
     answerWith: "claude-sonnet-5-6",
     drawAhead: false,
     followCode: true,
+    runsChecks: [],
   });
   const file = path.join(data, "settings.json");
   expect(JSON.parse(await readFile(file, "utf8"))).not.toHaveProperty("drawWith");
@@ -57,6 +59,18 @@ it("tells which Claude account is used", async () => {
   expect(said({ loggedIn: true, apiProvider: "bedrock" })?.name).toBe("bedrock");
   expect(said({ loggedIn: false })?.signedIn).toBe(false);
   expect(readAccount("unknown command")).toBeNull();
+});
+it("keeps who runs Claude for the person, but nothing of a session around the app", async () => {
+  const { cleanEnvironment, withKey } = await import("../helper/claude/access");
+  vi.stubEnv("CLAUDE_CODE_USE_BEDROCK", "1");
+  vi.stubEnv("CLAUDE_CODE_SKIP_VERTEX_AUTH", "1");
+  vi.stubEnv("CLAUDE_CODE_ENTRYPOINT", "cli");
+  expect(cleanEnvironment()).toMatchObject({
+    CLAUDE_CODE_USE_BEDROCK: "1",
+    CLAUDE_CODE_SKIP_VERTEX_AUTH: "1",
+  });
+  expect(cleanEnvironment()).not.toHaveProperty("CLAUDE_CODE_ENTRYPOINT");
+  expect(withKey("key")).not.toHaveProperty("CLAUDE_CODE_USE_BEDROCK");
 });
 it("gives Claude Code the API key and no other login", async () => {
   const { withKey } = await import("../helper/claude/access");

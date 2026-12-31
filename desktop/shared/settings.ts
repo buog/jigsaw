@@ -26,6 +26,8 @@ const Settings = z.object({
   drawAhead: z.boolean(),
   /** Whether the board on screen is updated when its code changes. */
   followCode: z.boolean(),
+  /** The projects whose tests and other checks Claude may run, by id. */
+  runsChecks: z.array(z.string()),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -35,6 +37,7 @@ export const defaults = (model = DEFAULT_MODEL): Settings => ({
   answerWith: model,
   drawAhead: true,
   followCode: true,
+  runsChecks: [],
 });
 
 /** What can be used of saved or sent settings. A wrong value is left out, so one mistake does not lose the rest. */

@@ -21,7 +21,7 @@ export function DoneCard({ project, id, work, last, store }: Props) {
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const { state, files, copy, commit, pushed } = work;
+  const { state, files, copy, commit, pushed, tests } = work;
 
   async function run(what: () => Promise<string[] | null | void>) {
     setBusy(true);
@@ -38,7 +38,7 @@ export function DoneCard({ project, id, work, last, store }: Props) {
     setBusy(false);
   }
   const says = {
-    kept: `${files === 1 ? "1 file" : `${files} files`} changed, not tested`,
+    kept: `${files === 1 ? "1 file" : `${files} files`} changed, ${tests ? `tests ${tests}` : "not tested"}`,
     undone: "Undone.",
     committed: `Committed${commit ? ` as ${commit}` : ""}${pushed ? " and pushed" : ""}.`,
   }[state as "kept" | "undone" | "committed"];

@@ -1,8 +1,14 @@
-const NOW: Record<string, string> = { Read: "Reading", Changed: "Changing", Deleted: "Deleting" };
+const NOW: Record<string, string> = {
+  Read: "Reading",
+  Looked: "Looking",
+  Ran: "Running",
+  Changed: "Changing",
+  Deleted: "Deleting",
+};
+const DID = new RegExp(`^(${Object.keys(NOW).join("|")}) `);
 
 /** A step in the words for while it happens: "Read jobs.ts" is then "Reading jobs.ts". */
-export const whileDoing = (step: string) =>
-  step.replace(/^(Read|Changed|Deleted) /, (word) => `${NOW[word.trim()]} `);
+export const whileDoing = (step: string) => step.replace(DID, (word) => `${NOW[word.trim()]} `);
 
 /** How long something has taken so far: "18s", "2m 5s". */
 export function tookSoFar(startedAt: number, now: number) {

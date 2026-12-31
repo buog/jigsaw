@@ -29,7 +29,7 @@ type Session = {
 
 /**
  * Settings for a Claude session that may only read one repository, or also change its files if it is a copy.
- * It can never run anything.
+ * It can run nothing by itself. Only a tool of ours runs commands, in a sandbox and once the person allowed it.
  * The repository is a stranger's code, so its settings, hooks, MCP servers and CLAUDE.md are not loaded.
  */
 export async function sessionIn({ root, model, system, tools, abort, editable }: Session): Promise<Options> {
@@ -114,7 +114,9 @@ function filesIn(root: string, message: SDKMessage, tools: string[]): string[] {
   return message.message.content.flatMap((block) => {
     if (block.type !== "tool_use" || !tools.includes(block.name)) return [];
     const { file_path } = block.input as { file_path?: unknown };
-    return path.relative(root, path.resolve(root, String(file_path)));
+    const file = path.relative(root, path.resolve(root, String(file_path)));
+    // It was refused, as it is outside.
+    return file.startsWith("..") ? [] : file;
   });
 }
 

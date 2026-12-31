@@ -51,6 +51,8 @@ export type Commands = {
   tables: { input: { board: string; part: string }; output: PartTables | null };
   /** Opens a file in the person's own code editor. */
   edit: { input: { board: string; path: string; line: number }; output: null };
+  /** Opens a page on the web in the person's browser. */
+  openLink: { input: { url: string }; output: null };
   /** The chats about the project of a board, newest first. */
   chats: { input: { board: string }; output: ChatSummary[] };
   chat: { input: { board: string; chat: string }; output: Chat };
@@ -159,6 +161,8 @@ export type AskEvent =
   | { type: "commit"; copy?: string }
   /** Asks whether to show this. Without a flow, one has to be made first. */
   | { type: "offer"; title: string; flow?: Flow }
+  /** Asks the person to let Claude run the checks of this project. */
+  | { type: "allow" }
   /** Plays this now. */
   | { type: "flow"; flow: Flow }
   | { type: "text"; text: string }

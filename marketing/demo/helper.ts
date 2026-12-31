@@ -52,6 +52,10 @@ const answers: Answers = {
   account: async () => null,
   apiKey: async () => null,
   setup: async () => ({ installed: true, signedIn: true }),
+  async openLink({ url }) {
+    window.open(url, "_blank", "noopener");
+    return null;
+  },
   file: async ({ path }) => (await load(`files/${path}.txt`)).text(),
 };
 

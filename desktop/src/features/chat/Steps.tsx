@@ -18,7 +18,9 @@ export function Steps({ steps = [], checklist, live, last }: Props) {
     ) : null;
   if (!steps.length && !checklist) return null;
   const changed = steps.filter((step) => /^(Changed|Deleted) /.test(step)).length;
-  const read = steps.length - changed;
+  const read = steps.filter((step) => step.startsWith("Read ")).length;
+  /** Said as they are, such as "Ran npm test". */
+  const others = steps.filter((step) => /^(Looked|Ran|Working) /.test(step));
   const count = (n: number) => (n === 1 ? "1 file" : `${n} files`);
   const broken = !!checklist && checklist.done < checklist.steps.length;
   const summary = [
@@ -26,6 +28,7 @@ export function Steps({ steps = [], checklist, live, last }: Props) {
       (broken ? `${checklist.done} of ${checklist.steps.length}` : checklist.steps.length) + " steps done",
     read && `read ${count(read)}`,
     changed && `changed ${count(changed)}`,
+    ...others.slice(0, 2).map((step) => step[0].toLowerCase() + step.slice(1)),
   ]
     .filter(Boolean)
     .join(", ");

@@ -22,7 +22,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       problem,
       change(change: Partial<Settings>) {
         setProblem("");
-        return call("saveSettings", change).then(setSettings, (e) => setProblem(errorMessage(e)));
+        return call("saveSettings", change).then(
+          (saved) => {
+            setSettings(saved);
+            return true;
+          },
+          (e) => {
+            setProblem(errorMessage(e));
+            return false;
+          },
+        );
       },
       open: () => setOpen(true),
     }),

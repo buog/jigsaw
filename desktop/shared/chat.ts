@@ -34,6 +34,8 @@ export type Turn = {
   made?: string;
   /** Claude set out to make the change here, and found nothing to do. */
   unchanged?: boolean;
+  /** Claude asked to be allowed to run the checks of this project. */
+  asksToRun?: boolean;
   /** What Claude offered to show on the board, as the title of a flow. */
   offer?: string;
   /** What to play on the board: made for this answer, or one it had already. */
@@ -67,6 +69,8 @@ export type Work = {
   differences: Difference[];
   /** How many files are different. */
   files: number;
+  /** How the tests went on this very code. Not there if they were not run on it. */
+  tests?: "passed" | "failed";
 };
 
 /** A conversation about one project, wherever in it the questions were asked. */

@@ -34,7 +34,7 @@ import { deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
 import { deleteCopies, patchOf } from "./storage/copies";
-import { openInEditor } from "./storage/editor";
+import { openInEditor, openPage, webPage } from "./storage/editor";
 import { mayHoldSecrets } from "./storage/private-files";
 import { readInside, resolveInside } from "./storage/repository";
 import { listFiles } from "./storage/schemas";
@@ -82,6 +82,9 @@ export const handlers: Handlers = {
       throw new Error("Claude is still drawing this project. Remove it once that is done.");
     if (isMaking(id))
       throw new Error("Claude is still changing this project. Stop that first, then remove it.");
+    // Added again, it is asked about again.
+    const { runsChecks } = await loadSettings();
+    if (runsChecks.includes(id)) await saveSettings({ runsChecks: runsChecks.filter((one) => one !== id) });
     forgetAhead(id);
     forgetJobs(id);
     await Promise.all([
@@ -220,6 +223,11 @@ export const handlers: Handlers = {
     const file = await loadAttached(board, chat, id);
     if (!file) throw new Error("This file is no longer here.");
     return file;
+  },
+
+  async openLink({ url }) {
+    await openPage(webPage(url));
+    return null;
   },
 
   workCode: async (which) => patchOf((await copyOfWork(which)).dir),

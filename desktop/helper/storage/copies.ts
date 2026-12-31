@@ -59,7 +59,7 @@ export async function makeCopy(root: string, project: string, chat: string) {
 }
 
 /** Links are left out, because they can lead out of the copy. A file that is gone, or a repository inside, too. */
-async function copyOne(root: string, dir: string, file: string) {
+export async function copyOne(root: string, dir: string, file: string) {
   const from = path.join(root, file);
   if (mayHoldSecrets(file) || !(await lstat(from).catch(() => null))?.isFile()) return;
   const to = path.join(dir, file);

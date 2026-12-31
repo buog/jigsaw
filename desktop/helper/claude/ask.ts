@@ -6,8 +6,11 @@ import type { Plan, Work } from "../../shared/chat";
 import type { AskEvent } from "../../shared/protocol";
 import { brokenPlan } from "../drawing/rules";
 import { loadSettings } from "../storage/settings";
+import type { TryOut } from "../storage/try-out";
+import { askToCheckTool, checkTool } from "./check-tools";
 import { flowTools } from "./flow-tools";
 import { follow, lightUpTool, said } from "./follow";
+import { historyTools } from "./history-tools";
 import { messageWith } from "./message";
 import { answerPrompt, describeBoard } from "./prompts";
 import { sessionIn } from "./session";
@@ -21,13 +24,15 @@ type Question = {
   abort: AbortController;
   /** Whether changes can be made from the chat: the code is the person's own folder. */
   canChange: boolean;
+  /** Runs checks on the code, if the person allowed that. */
+  trying?: TryOut;
   /** The change of this chat that could be committed. */
   toCommit?: Work;
 };
 
 /** Answers a question about a repository, streaming text and the parts it points at. */
 export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
-  const { root, board, question, files, session, abort, canChange, toCommit } = asked;
+  const { root, board, question, files, session, abort, canChange, trying, toCommit } = asked;
   /** What the tools want the app to do. */
   const shown: AskEvent[] = [];
   const emit = (event: AskEvent) => void shown.push(event);
@@ -38,12 +43,14 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
       ...(await sessionIn({
         root,
         model: answerWith,
-        system: `${answerPrompt(canChange)}\n\n${describeBoard(board)}`,
+        system: `${answerPrompt(canChange, !!trying)}\n\n${describeBoard(board)}`,
         tools: [
           lightUpTool(board, emit),
+          ...historyTools(root, emit),
           // A table map has no flows.
           ...(board.map ? [] : flowTools(root, board, emit)),
           ...(canChange ? [planTool(board, emit), commitTool(toCommit, emit)] : []),
+          ...(canChange ? [trying ? checkTool(trying) : askToCheckTool(emit)] : []),
         ],
         abort,
       })),
