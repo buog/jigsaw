@@ -3,8 +3,10 @@ import { z } from "zod";
 import type { AttachedFile } from "../../shared/attached";
 import type { Board } from "../../shared/board";
 import type { Plan, Work } from "../../shared/chat";
+import { errorMessage } from "../../shared/errors";
 import type { AskEvent } from "../../shared/protocol";
 import { brokenPlan } from "../drawing/rules";
+import { planFolder } from "../storage/commit-change";
 import { loadSettings } from "../storage/settings";
 import type { TryOut } from "../storage/try-out";
 import { askToCheckTool, checkTool } from "./check-tools";
@@ -49,7 +51,7 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
           ...historyTools(root, emit),
           // A table map has no flows.
           ...(board.map ? [] : flowTools(root, board, emit)),
-          ...(canChange ? [planTool(board, emit), commitTool(toCommit, emit)] : []),
+          ...(canChange ? [planTool(board, emit), commitTool(root, toCommit, emit)] : []),
           ...(canChange ? [trying ? checkTool(trying) : askToCheckTool(emit)] : []),
         ],
         abort,
@@ -74,22 +76,58 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
   }
 }
 
-const commitTool = (work: Work | undefined, emit: (event: AskEvent) => void) =>
+const OPEN =
+  "It is open. It is not committed yet, they do that there. Write one short sentence that says so.";
+
+export const commitTool = (root: string, work: Work | undefined, emit: (event: AskEvent) => void) =>
   tool(
     "offer_commit",
-    "Opens what a commit of the change from this chat would hold, for the person to commit it, and to push it if they like.",
-    {},
-    async () => {
-      if (!work)
+    "Opens what a commit would hold, for the person to commit it, and to push it if they like. It can hold anything in their folder that is not committed, whoever made it: this chat, another one, or they themselves.",
+    {
+      what: z
+        .enum(["change", "folder"])
+        .describe(
+          "'change' for only the change made in this chat. 'folder' for all that is not committed, or for the files you name",
+        ),
+      files: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Only with 'folder', and only if they want some of it: the paths, as read_changes lists them. They can still pick others",
+        ),
+      message: z
+        .string()
+        .optional()
+        .describe(
+          "Needed with 'folder': what is different now, in 2 to 10 plain words, from what read_changes shows",
+        ),
+    },
+    async ({ what, files, message }) => {
+      if (what === "change" && work) {
+        emit({ type: "commit", copy: work.copy });
+        return said(OPEN);
+      }
+      const plan = await planFolder(root).catch((e: unknown) => errorMessage(e));
+      if (typeof plan === "string") return said(`It cannot be committed now: ${plan}`, true);
+      const all = plan.files;
+      if (!all.length) return said("Everything in their folder is committed already. Tell them that.");
+      const wrong = files?.filter((file) => !all.includes(file)) ?? [];
+      if (wrong.length)
+        return said(`Already committed, or not there: ${wrong.join(", ")}. ${stillLoose(all)}`, true);
+      if (what === "change")
         return said(
-          "There is nothing to commit: no change from this chat is in their folder and not committed yet. Tell them that, and that Jigsaw commits only what was changed in its chats.",
+          `No change of this chat waits for a commit. ${stillLoose(all)} If that is what they want to commit, call this again with 'folder'.`,
+          true,
         );
-      emit({ type: "commit", copy: work.copy });
-      return said(
-        "It is open. It is not committed yet, they do that there. Write one short sentence that says so.",
-      );
+      if (!message?.trim()) return said("Say in message what is different now.", true);
+      emit({ type: "commit", folder: { message: message.trim(), files } });
+      return said(OPEN);
     },
   );
+
+const MOST_NAMED = 100;
+const stillLoose = (files: string[]) =>
+  `Not committed in their folder: ${files.slice(0, MOST_NAMED).join(", ")}${files.length > MOST_NAMED ? ` and ${files.length - MOST_NAMED} more` : ""}.`;
 
 /** A plan, with the answer to what else was asked. */
 type Proposal = Plan & { answer?: string };

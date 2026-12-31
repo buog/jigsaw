@@ -135,6 +135,8 @@ export const withWork = ({ work, past }: Changes, now: Work): Changes =>
 /** The latest change that is in the folder and not committed. */
 export const toCommit = ({ work, past = [] }: Changes) =>
   [...past, work].findLast((one) => one?.state === "kept");
+/** A commit of what is in the folder, whoever changed it. Without files, of all of it. */
+export type FolderCommit = { message: string; files?: string[] };
 /** What the person sees before a change is committed. */
 export type CommitPlan = {
   branch: string;
@@ -143,6 +145,8 @@ export type CommitPlan = {
   files: string[];
   /** Those with other work in them that cannot be told apart from this change. They can only be committed whole. */
   mixed: string[];
+  /** Those that may hold a password or key. Only there when everything in the folder can be picked from. */
+  secret?: string[];
   /** Where it can be pushed to, such as "origin/main", and how many commits before it would go along. */
   to?: string;
   earlier: number;

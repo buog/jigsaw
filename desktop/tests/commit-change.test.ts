@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -196,4 +196,72 @@ it("can make the very first commit", async () => {
   await commits.commitChange(root, dir, "First");
   expect(git("log", "--format=%s")).toBe("First");
   expect(git("status", "--porcelain")).toBe("");
+});
+
+it("commits everything in the folder, whoever changed it", async () => {
+  await changed((dir) => put("a.txt", text([0, "ONE"]), dir));
+  await put("a.txt", text([0, "ONE"], [8, "mine"]));
+  await put("in/new, one.txt", "new\n");
+  await rm(path.join(root, "old.txt"));
+  await put(".gitignore", "ignored\n");
+  await put("ignored", "x");
+  await put(".env", "KEY=1\n");
+  const plan = await commits.planFolder(root);
+  expect(plan.files).toEqual([".env", ".gitignore", "a.txt", "in/new, one.txt", "old.txt"]);
+  expect(plan.secret).toEqual([".env"]);
+
+  const files = plan.files.filter((file) => file !== ".env");
+  const commit = await commits.commitFiles(root, files, "All of it");
+  expect(git("rev-parse", "--short", "HEAD")).toBe(commit);
+  expect(git("show", "HEAD:a.txt") + "\n").toBe(text([0, "ONE"], [8, "mine"]));
+  expect(git("show", "--name-only", "--format=", "HEAD").split("\n")).toHaveLength(4);
+  expect(git("status", "--porcelain")).toBe("?? .env");
+});
+
+it("commits only the picked files, and keeps what else is staged", async () => {
+  await put("a.txt", text([0, "staged"]));
+  await put("other.txt", "other\n");
+  git("add", "-A");
+  await put("a.txt", text([0, "later"]));
+  await commits.commitFiles(root, ["a.txt"], "One file");
+  expect(git("show", "HEAD:a.txt") + "\n").toBe(text([0, "later"]));
+  expect(git("status", "--porcelain")).toBe("A  other.txt");
+  expect((await commits.planFolder(root)).files).toEqual(["other.txt"]);
+});
+
+it("keeps links and files that can be run when everything is committed", async () => {
+  await put("run.sh", "#!/bin/sh\n");
+  await chmod(path.join(root, "run.sh"), 0o755);
+  await symlink("a.txt", path.join(root, "link"));
+  await commits.commitFiles(root, (await commits.planFolder(root)).files, "Both");
+  expect(git("ls-tree", "HEAD", "run.sh")).toContain("100755");
+  expect(git("ls-tree", "HEAD", "link")).toContain("120000");
+  expect(git("status", "--porcelain")).toBe("");
+});
+
+it("commits everything in a folder of a repository, and as the very first commit", async () => {
+  const top = root;
+  await put("app/b.txt", "b\n");
+  await put("a.txt", "changed\n");
+  root = path.join(top, "app");
+  expect((await commits.planFolder(root)).files).toEqual(["b.txt"]);
+  await commits.commitFiles(root, ["b.txt"], "Inside");
+  expect(git("show", "--name-status", "--format=", "HEAD")).toBe("A\tapp/b.txt");
+
+  root = await mkdtemp(path.join(data, "folder-"));
+  git("init", "-q");
+  await put("first.txt", "1\n");
+  await commits.commitFiles(root, ["first.txt"], "First");
+  expect(git("status", "--porcelain")).toBe("");
+});
+
+it("never commits a conflict, or a file that has nothing to commit any more", async () => {
+  await expect(commits.commitFiles(root, ["a.txt"], "Nothing")).rejects.toThrow("Look again");
+  await expect(commits.commitFiles(root, [], "Nothing")).rejects.toThrow("Pick at least one");
+  await put("a.txt", "stashed\n");
+  git("stash", "-q");
+  await put("a.txt", "committed\n");
+  git("commit", "-qam", "Mine");
+  expect(() => git("stash", "pop", "-q")).toThrow();
+  await expect(commits.planFolder(root)).rejects.toThrow("Solve the conflicts in a.txt");
 });

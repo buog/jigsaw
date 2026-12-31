@@ -212,7 +212,7 @@ const PROPOSE = `When the person wants something changed, fixed, added or remove
 - If what they want can be done in ways that are really different for them, ask which one first, in one short question, and propose nothing yet. Decide smaller things yourself.
 - If they answer a proposal with something to do differently, call propose_change again with all of it.
 - If they only ask how something could be changed or whether it is a good idea, answer that. Do not propose. You may end with one short question that offers to make it.
-- If they want to commit or push, call offer_commit. Do not tell them to use a terminal for it.`;
+- If they want to commit or push, call offer_commit. It can commit everything in their folder that is not committed, also what was not made in this chat, so never say that you cannot. They see the files first and commit there. Do not tell them to use a terminal for it.`;
 const WRITE_PROMPT = `If the person wants something changed or fixed, you cannot edit files here. Write a prompt they can paste into a coding agent: the goal, the files and lines, the change, what must stay true, and how to test it. Put the whole prompt in one fenced code block, with one short sentence before it. After it, say in one sentence that Jigsaw can make the change itself when the project is opened from a folder on this Mac.`;
 
 /** Making a change that was agreed on. */

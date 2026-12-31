@@ -49,8 +49,13 @@ export function ChatLayer({ chats, sizing, roomRight, halfHeight, ...rest }: Pro
       ) : (
         <ChatPanel {...rest} chats={chats} size={size} onSize={pick} onClose={close} />
       )}
-      {committing && toCommit && (
-        <CommitDialog id={committing.id} work={toCommit} store={store} onClose={store.closeCommit} />
+      {committing && (committing.folder || toCommit) && (
+        <CommitDialog
+          what={committing}
+          title={committing.folder?.message ?? toCommit?.title ?? ""}
+          store={store}
+          onClose={store.closeCommit}
+        />
       )}
     </div>
   );

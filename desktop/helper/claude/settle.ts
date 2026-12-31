@@ -1,9 +1,9 @@
-import { rootId } from "../../shared/board-id";
+import { isFolder, rootId } from "../../shared/board-id";
 import { withWork, workIn, type Chat, type CommitPlan, type Work } from "../../shared/chat";
 import { errorMessage } from "../../shared/errors";
-import type { Settled, WhichChange } from "../../shared/protocol";
+import type { Input, Settled, WhichChange } from "../../shared/protocol";
 import { loadChat, saveChat } from "../storage/chats";
-import { commitChange, planCommit, push } from "../storage/commit-change";
+import { commitChange, commitFiles, planCommit, planFolder, push } from "../storage/commit-change";
 import { Clash, copyOf, inTurn, keepCopy, takeBack } from "../storage/copies";
 import { codeRoot } from "../storage/folders";
 import { isMakingIn } from "./chat";
@@ -72,6 +72,58 @@ export async function commitWork(asked: WhichChange & { message: string; push: b
     }
     return { work: await save(asked.board, chat, { ...done, pushed: true }) };
   });
+}
+
+const NOT_A_FOLDER = "Only a project that is a folder on this Mac can be committed.";
+
+/** What could be committed of everything in the folder, whoever changed it. */
+export async function planOfFolder({ board }: Input<"folderPlan">): Promise<CommitPlan> {
+  if (!isFolder(board)) throw new Error(NOT_A_FOLDER);
+  return { ...(await planFolder(await codeRoot(board))), message: "" };
+}
+
+/** Commits files with everything in them. That stands, even if it cannot be pushed then. */
+export async function commitFolder({ board, chat: id, message, files, push: send }: Input<"commitFolder">) {
+  if (!isFolder(board)) throw new Error(NOT_A_FOLDER);
+  const root = await codeRoot(board);
+  return inTurn(root, async () => {
+    const commit = await commitFiles(root, files, message);
+    const works = await committedWith(root, board, id);
+    const mark = async (to: Partial<Work>) => {
+      const done = works.map((work) => ({ ...work, ...to }));
+      for (const work of done) {
+        const chat = await loadChat(board, id);
+        if (chat) await save(board, chat, work);
+      }
+      return done;
+    };
+    const done = await mark({ state: "committed", commit });
+    if (!send) return { works: done };
+    try {
+      await push(root, commit);
+    } catch (e) {
+      return { works: done, problem: errorMessage(e) };
+    }
+    return { works: await mark({ state: "committed", commit, pushed: true }) };
+  });
+}
+
+/** The changes of a chat that still counted as not committed, but have nothing left to commit. */
+async function committedWith(root: string, board: string, id: string) {
+  const chat = await loadChat(board, id);
+  const kept = [chat?.work, ...(chat?.past ?? [])].filter((work) => work?.state === "kept") as Work[];
+  const left = await Promise.all(
+    kept.map(async (work) => {
+      const dir = await copyOf(rootId(board), work.copy ?? id);
+      return dir
+        ? planCommit(root, dir).then(
+            ({ files }) => files.length,
+            () => 1,
+          )
+        : 1;
+    }),
+  );
+  return kept.filter((_, i) => !left[i]);
 }
 
 export async function pushWork(which: WhichChange) {
