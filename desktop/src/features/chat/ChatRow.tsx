@@ -1,7 +1,7 @@
 import { cn } from "cn";
-import { CircleDot, LoaderCircle, X } from "lucide-react";
+import { CircleDot, LoaderCircle, MoreHorizontal } from "lucide-react";
 import { isOpen, type ChatSummary } from "@shared/chat";
-import { IconButton } from "@/components/IconButton";
+import { ActionMenu } from "@/components/ActionMenu";
 import { ListRow } from "@/components/ListRow";
 import { dayOf } from "@/lib/day";
 import { SAYS } from "./chat-store";
@@ -10,7 +10,7 @@ type Props = {
   chat: ChatSummary;
   current?: boolean;
   onOpen(id: string): void;
-  /** Takes it off the open ones. Without it, the row has no button for that. */
+  /** Takes it off the open ones. Without it, the row has no menu. */
   onClose?(id: string): void;
 };
 
@@ -28,7 +28,7 @@ export function ChatRow({ chat, current, onOpen, onClose }: Props) {
         "gap-2 hover:bg-foreground/5",
         current && "bg-foreground/8 hover:bg-foreground/8",
         // Room for the button, which takes the place of the sign.
-        closes && "group-focus-within/chat:pr-8 group-hover/chat:pr-8",
+        closes && "group-focus-within/chat:pr-8 group-hover/chat:pr-8 group-has-aria-expanded/chat:pr-8",
       )}
       onClick={() => onOpen(id)}
     >
@@ -41,7 +41,8 @@ export function ChatRow({ chat, current, onOpen, onClose }: Props) {
           aria-label={says}
           className={cn(
             "size-3.5 shrink-0 text-signal",
-            closes && "group-focus-within/chat:hidden group-hover/chat:hidden",
+            closes &&
+              "group-focus-within/chat:hidden group-hover/chat:hidden group-has-aria-expanded/chat:hidden",
           )}
         />
       )}
@@ -51,11 +52,11 @@ export function ChatRow({ chat, current, onOpen, onClose }: Props) {
   return (
     <div className="group/chat relative">
       {row}
-      <IconButton
-        icon={X}
-        label="Close"
-        className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-focus-within/chat:opacity-100 group-hover/chat:opacity-100"
-        onClick={() => onClose(id)}
+      <ActionMenu
+        icon={MoreHorizontal}
+        label="More"
+        actions={[{ label: "Close", onSelect: () => onClose(id) }]}
+        className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 aria-expanded:opacity-100"
       />
     </div>
   );
