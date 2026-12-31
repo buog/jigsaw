@@ -18,6 +18,7 @@
     "lint": "oxlint",
     "format": "prettier --write .",
     "test": "npm test -w desktop",
+    "eval": "npm run eval -w desktop --",
     "check": "npm run typecheck && npm run lint && prettier --check . && npm test"
   },
   "devDependencies": {

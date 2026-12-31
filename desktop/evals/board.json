@@ -1,0 +1,2850 @@
+{
+  "name": "Jigsaw",
+  "summary": "You pick a project's code on your Mac. Claude studies it and makes a clickable map with small animations, so you learn how the program fits together, can ask about it, and can have it changed.",
+  "groups": [
+    {
+      "id": "you",
+      "label": "You and your tools",
+      "what": "Where the work starts: someone wants to know a codebase, and uses the Claude program and login they have on their own Mac."
+    },
+    {
+      "id": "app",
+      "label": "Jigsaw app",
+      "what": "Everything that is installed as one Mac app. Together it takes your requests, has Claude do the work, checks the result and shows it."
+    },
+    {
+      "id": "site",
+      "label": "Jigsaw website",
+      "what": "The public pages, set up apart from the app. People meet Jigsaw here first, and installed apps look here for new versions."
+    },
+    {
+      "id": "data",
+      "label": "Stored data",
+      "what": "What stays on your Mac between visits: the code being studied and everything Jigsaw has made from it."
+    },
+    {
+      "id": "outside",
+      "label": "Outside services",
+      "what": "Services that other companies run. Jigsaw reaches them over the internet for code to study and for the thinking."
+    }
+  ],
+  "parts": [
+    {
+      "id": "developer",
+      "group": "you",
+      "kind": "person",
+      "name": "Developer",
+      "short": "Wants to understand a codebase",
+      "basics": [],
+      "what": "Adds a repository or folder, explores its board, plays flows, asks questions and asks for changes.",
+      "how": [
+        {
+          "text": "Types a GitHub repository as owner/name or a link.",
+          "proof": {
+            "file": "desktop/src/features/projects/AddProject.tsx",
+            "quote": "label=\"GitHub repository, as owner/name or a link\"",
+            "line": 54
+          }
+        },
+        {
+          "text": "Or picks a folder in the Mac's own folder picker.",
+          "proof": {
+            "file": "desktop/src/features/projects/AddProject.tsx",
+            "quote": "const path = await invoke<string | null>(\"choose_folder\");",
+            "line": 35
+          }
+        }
+      ],
+      "leaf": true,
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/src/features/projects/AddProject.tsx",
+          "quote": "/** Open a folder on this Mac, or a repository from GitHub. If it is new, Claude draws it first. */",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "claude_code",
+      "group": "you",
+      "kind": "cli",
+      "name": "Claude Code",
+      "short": "Reads code, writes boards and answers, makes changes",
+      "basics": [
+        {
+          "label": "Used through",
+          "value": "Claude Agent SDK 0.3.358",
+          "proof": {
+            "file": "desktop/package.json",
+            "quote": "\"@anthropic-ai/claude-agent-sdk\": \"^0.3.358\",",
+            "line": 20
+          }
+        },
+        {
+          "label": "Sign-in",
+          "value": "Your Claude login, or an API key",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "runOn: \"login\",",
+            "line": 33
+          }
+        }
+      ],
+      "what": "The copy installed on your Mac. Jigsaw limits its tools, because the repository may be a stranger's code: it reads, and edits only copies.",
+      "how": [
+        {
+          "text": "Jigsaw looks for the claude program on your Mac. If it is missing, the start screen downloads and installs it without asking.",
+          "proof": {
+            "file": "desktop/src/features/setup/SetUpClaude.tsx",
+            "quote": "if (!missing || started.current) return;\nstarted.current = true;\ninstall.run();",
+            "line": 35
+          }
+        },
+        {
+          "text": "It runs on your existing login by default. If you chose an API key, that comes from the Mac's Keychain, and a missing key stops it.",
+          "proof": {
+            "file": "desktop/helper/claude/access.ts",
+            "quote": "if (runOn === \"login\") return cleanEnvironment();",
+            "line": 7
+          }
+        },
+        {
+          "text": "The repository's own Claude settings are not loaded.",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "settingSources: [],",
+            "line": 47
+          }
+        },
+        {
+          "text": "It gets editing tools only when it makes a change you asked for, and then only in a copy.",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "/** Whether files may be changed. Only ever for a copy. */",
+            "line": 26
+          }
+        },
+        {
+          "text": "Any path outside the repository is refused.",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "if (!file) return deny(\"That path is missing or outside the repository.\");",
+            "line": 90
+          }
+        },
+        {
+          "text": "Files that look like secrets, or that git ignores, are refused too.",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "return deny(\"That file is private or ignored by git, so it stays unread.\");",
+            "line": 92
+          }
+        }
+      ],
+      "rowsTitle": "Tools it may use",
+      "rows": [
+        {
+          "label": "Read, Grep, Glob",
+          "what": "Open, search and find files in the repository",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "const READ_TOOLS = [\"Read\", \"Grep\", \"Glob\"];",
+            "line": 13
+          }
+        },
+        {
+          "label": "Edit, Write",
+          "what": "Change files, only while making a change in a copy",
+          "proof": {
+            "file": "desktop/helper/claude/session.ts",
+            "quote": "const own = editable ? [...readTools, ...EDIT_TOOLS] : readTools;",
+            "line": 39
+          }
+        },
+        {
+          "label": "delete_file",
+          "what": "Deletes one file, only while making a change in a copy",
+          "proof": {
+            "file": "desktop/helper/claude/change.ts",
+            "quote": "\"delete_file\",\n\"Deletes one file.\",",
+            "line": 42
+          }
+        },
+        {
+          "label": "submit_board",
+          "what": "Hands in a finished board and gets back its problems",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "\"Submit the finished board. Returns any problems to fix.\",",
+            "line": 70
+          }
+        },
+        {
+          "label": "still_right",
+          "what": "Says that a code change leaves the board as it is",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "\"Say that nothing on the board has to change. Returns any quotes that are no longer in the code.\",",
+            "line": 106
+          }
+        },
+        {
+          "label": "light_up",
+          "what": "Points the camera at the parts an answer is about",
+          "proof": {
+            "file": "desktop/helper/claude/follow.ts",
+            "quote": "\"Point the camera at parts of the diagram.\",",
+            "line": 19
+          }
+        },
+        {
+          "label": "offer_flow",
+          "what": "Offers to show an answer moving on the board",
+          "proof": {
+            "file": "desktop/helper/claude/flow-tools.ts",
+            "quote": "\"Has the app ask the person, under your answer, whether to show it moving on the board.\",",
+            "line": 21
+          }
+        },
+        {
+          "label": "play_flow, make_flow",
+          "what": "Plays a flow the board already has, or makes a new one",
+          "proof": {
+            "file": "desktop/helper/claude/flow-tools.ts",
+            "quote": "return [offer, play, make];",
+            "line": 61
+          }
+        },
+        {
+          "label": "propose_change, offer_commit",
+          "what": "Starts a change in a copy, or opens a finished one to commit",
+          "proof": {
+            "file": "desktop/helper/claude/ask.ts",
+            "quote": "...(canChange ? [planTool(board, emit), commitTool(toCommit, emit)] : []),",
+            "line": 46
+          }
+        },
+        {
+          "label": "submit_change",
+          "what": "Hands in what its own change made different",
+          "proof": {
+            "file": "desktop/helper/claude/change.ts",
+            "quote": "\"Shows on the board what is different. Every quote is looked up in what you changed.\",",
+            "line": 60
+          }
+        },
+        {
+          "label": "submit_changes",
+          "what": "Hands in commits sorted into changes",
+          "proof": {
+            "file": "desktop/helper/claude/group-commits.ts",
+            "quote": "tool: { name: \"submit_changes\", about: \"Submit the changes, newest first.\", shape },",
+            "line": 36
+          }
+        },
+        {
+          "label": "submit_differences",
+          "what": "Hands in what a change made different",
+          "proof": {
+            "file": "desktop/helper/drawing/explain.ts",
+            "quote": "tool: { name: \"submit_differences\", about: \"Submit what is different.\", shape: ChangeExplanation.shape },",
+            "line": 109
+          }
+        }
+      ],
+      "proof": [
+        {
+          "file": "desktop/helper/claude/session.ts",
+          "quote": "/** Uses the Claude Code already installed on this computer. */",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "group": "app",
+      "kind": "app",
+      "name": "App window",
+      "short": "Shows boards, plays flows and holds the chat",
+      "basics": [
+        {
+          "label": "Framework",
+          "value": "React 19",
+          "proof": {
+            "file": "desktop/package.json",
+            "quote": "\"react\": \"^19.3.1\",",
+            "line": 29
+          }
+        }
+      ],
+      "what": "Everything you see and click. It turns a saved board into cards, lines and animated steps.",
+      "how": [
+        {
+          "text": "Every request gets a number, so its reply can be matched when it arrives.",
+          "proof": {
+            "file": "desktop/src/lib/helper.ts",
+            "quote": "const request = pending.get(reply.id);",
+            "line": 13
+          }
+        },
+        {
+          "text": "While a board is being drawn, the window asks how it is going every second.",
+          "proof": {
+            "file": "desktop/src/features/drawing/DrawingsProvider.tsx",
+            "quote": "const POLL_MS = 1000;",
+            "line": 10
+          }
+        },
+        {
+          "text": "A chat message sent while Claude is at work makes it stop, respond to that first and then go on.",
+          "proof": {
+            "file": "desktop/src/features/chat/chat-store.ts",
+            "quote": "// Claude looks at it now, and then goes on with what it was at.",
+            "line": 137
+          }
+        },
+        {
+          "text": "If the helper program stops, all open requests fail with a message to try again.",
+          "proof": {
+            "file": "desktop/src/lib/helper.ts",
+            "quote": "const error = new Error(\"The part of the app that reads code stopped. Try again to restart it.\");",
+            "line": 22
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/src/features/board/BoardView.tsx",
+          "quote": "/** A board with everything around it: its flows and what is on screen explained on the right. */",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "group": "app",
+      "kind": "app",
+      "name": "Rust shell",
+      "short": "Runs the Mac app and passes messages along",
+      "basics": [
+        {
+          "label": "Framework",
+          "value": "Tauri 2",
+          "proof": {
+            "file": "desktop/src-tauri/Cargo.toml",
+            "quote": "tauri = { version = \"2\", features = [] }",
+            "line": 15
+          }
+        },
+        {
+          "label": "Needs",
+          "value": "macOS 12 or later",
+          "proof": {
+            "file": "desktop/src-tauri/tauri.conf.json",
+            "quote": "\"macOS\": { \"minimumSystemVersion\": \"12.0\"",
+            "line": 41
+          }
+        }
+      ],
+      "what": "Opens the window, starts the helper program and carries messages between the two, one line each.",
+      "how": [
+        {
+          "text": "The helper is started with the first message, and again if it has ended.",
+          "proof": {
+            "file": "desktop/src-tauri/src/main.rs",
+            "quote": "if gone {\n*slot = Some(start(&app)?);",
+            "line": 50
+          }
+        },
+        {
+          "text": "Each line the helper writes is passed on to the window.",
+          "proof": {
+            "file": "desktop/src-tauri/src/main.rs",
+            "quote": "let _ = app.emit(\"helper\", line);",
+            "line": 33
+          }
+        },
+        {
+          "text": "On quit it closes the helper's input and waits, so Claude is stopped first.",
+          "proof": {
+            "file": "desktop/src-tauri/src/main.rs",
+            "quote": "// Closing its input lets the helper stop Claude before it exits.",
+            "line": 88
+          }
+        },
+        {
+          "text": "It looks on the website for a newer Jigsaw. Only a version signed with Jigsaw's key can be installed.",
+          "proof": {
+            "file": "desktop/src-tauri/src/update.rs",
+            "quote": "/// Looks on the website for a newer version. Only one that was signed with our key can be installed.",
+            "line": 8
+          }
+        },
+        {
+          "text": "When you click Update Jigsaw, it installs the new version and opens the app again.",
+          "proof": {
+            "file": "desktop/src-tauri/src/update.rs",
+            "quote": "/// Puts the newest version in place of this one and opens it.",
+            "line": 28
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/src-tauri/src/main.rs",
+          "quote": "/// The program that reads repositories and talks to Claude. It speaks one JSON object per line.",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "helper",
+      "group": "app",
+      "kind": "service",
+      "name": "Helper program",
+      "short": "Takes each request and hands it to the right job",
+      "basics": [
+        {
+          "label": "Runs on",
+          "value": "Bun",
+          "proof": {
+            "file": "desktop/package.json",
+            "quote": "\"helper\": \"bun build --compile --minify --target=bun-darwin-arm64 helper/main.ts",
+            "line": 14
+          }
+        }
+      ],
+      "what": "The background program behind the window. All reading, drawing and saving happens in it.",
+      "how": [
+        {
+          "text": "It reads one message per line, runs the matching command and writes the reply back.",
+          "proof": {
+            "file": "desktop/helper/main.ts",
+            "quote": "// One JSON object per line in, one per line out. When the app closes, input ends and so does this program.",
+            "line": 29
+          }
+        },
+        {
+          "text": "If a command fails, the window gets the error text and the program keeps running.",
+          "proof": {
+            "file": "desktop/helper/main.ts",
+            "quote": "send({ id, error: errorMessage(e) });",
+            "line": 25
+          }
+        },
+        {
+          "text": "Opening a project that already has a board starts no new drawing.",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "if (!(await loadBoard(id))) drawNow(id);",
+            "line": 68
+          }
+        }
+      ],
+      "rowsTitle": "Commands",
+      "rows": [
+        {
+          "label": "open",
+          "what": "Adds a GitHub repository and draws it if it is new",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "async open({ repo }) {",
+            "line": 65
+          }
+        },
+        {
+          "label": "openFolder",
+          "what": "Adds a folder on this Mac",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "const id = await addFolder(path);",
+            "line": 73
+          }
+        },
+        {
+          "label": "draw",
+          "what": "Draws a board, or draws it again",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "if (again && !known?.map) drawNow(board);",
+            "line": 106
+          }
+        },
+        {
+          "label": "status",
+          "what": "Gives a board and how its drawing is going",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "board: await loadBoard(board),",
+            "line": 183
+          }
+        },
+        {
+          "label": "news",
+          "what": "Says whether the code has changed",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "news: ({ board, follow }) => newsOf(board, follow),",
+            "line": 125
+          }
+        },
+        {
+          "label": "explain",
+          "what": "Says what a change made different, part by part",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "return explain(board, sha);",
+            "line": 129
+          }
+        },
+        {
+          "label": "catchUp",
+          "what": "Gets newer code when you ask, and updates the board",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "await catchUp(board);",
+            "line": 151
+          }
+        },
+        {
+          "label": "ask",
+          "what": "Answers a question about the code, or makes a change",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "return await answerInChat({",
+            "line": 242
+          }
+        },
+        {
+          "label": "settle, commit",
+          "what": "Keeps or undoes a change Claude made, or commits it",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "settle,\n  commitPlan: planOfCommit,\n  commit: commitWork,",
+            "line": 226
+          }
+        },
+        {
+          "label": "file",
+          "what": "Gives the text of a file, to show a quote in place",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "const text = (await loadBoard(board)) && (await readInside(await codeRoot(board), path));",
+            "line": 197
+          }
+        },
+        {
+          "label": "edit",
+          "what": "Opens a file at a line in your code editor",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "await openInEditor(file, line);",
+            "line": 207
+          }
+        },
+        {
+          "label": "remove",
+          "what": "Deletes a project's boards and chats, never your own folder",
+          "proof": {
+            "file": "desktop/helper/handlers.ts",
+            "quote": "// Only ever the copy this app downloaded, never a person's own folder.",
+            "line": 94
+          }
+        }
+      ],
+      "proof": [
+        {
+          "file": "desktop/helper/main.ts",
+          "quote": "send({ id, data: await handle(input, { id, emit: (event: never) => send({ id, event }) }) });",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "jobs",
+      "group": "app",
+      "kind": "module",
+      "name": "Drawing jobs",
+      "short": "Gets the code and keeps track of each drawing",
+      "basics": [
+        {
+          "label": "At once",
+          "value": "3 you asked for",
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "const MAX_AT_ONCE = 3;",
+            "line": 13
+          }
+        },
+        {
+          "label": "In background",
+          "value": "2 at once",
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "const MAX_AT_ONCE = 2;",
+            "line": 9
+          }
+        }
+      ],
+      "what": "Decides which boards are drawn now, fetches their code and saves the result.",
+      "how": [
+        {
+          "text": "A fourth drawing you ask for is refused until one finishes.",
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "throw new Error(\"Three boards are already being drawn. Wait for one to finish.\");",
+            "line": 66
+          }
+        },
+        {
+          "text": "A GitHub repository is downloaded into a new copy. A folder is read where it is.",
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "/** Works from a new copy of the code. The old copy stays until there is a board to go with the new one. */",
+            "line": 143
+          }
+        },
+        {
+          "text": "Insides of the board on screen are drawn in the background, parts seen most in flows first.",
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "/** The parts that the flows pass through most come first. People see those, so they open those. */",
+            "line": 92
+          }
+        },
+        {
+          "text": "The insides of the project's other parts follow. Anything deeper is drawn only while you are there.",
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "* its project. Only the first level is finished this way. Anything deeper is drawn while someone is there.",
+            "line": 23
+          }
+        },
+        {
+          "text": "After two background failures in a row, the rest of that queue is dropped.",
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "if (failures >= MAX_FAILURES) waiting = [];",
+            "line": 86
+          }
+        },
+        {
+          "text": "A failed drawing keeps its error to show you. Background failures stay silent.",
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "// Nobody is waiting for it, so there is nobody to tell.",
+            "line": 111
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/drawing/jobs.ts",
+          "quote": "/** Starts drawing because a person asked, and ends when that does. Does nothing if this board is already being drawn. */",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "drawing",
+      "group": "app",
+      "kind": "module",
+      "name": "Board drawing",
+      "short": "Has Claude study the code and submit a board",
+      "basics": [
+        {
+          "label": "Framework",
+          "value": "Claude Agent SDK 0.3.358",
+          "proof": {
+            "file": "desktop/package.json",
+            "quote": "\"@anthropic-ai/claude-agent-sdk\": \"^0.3.358\",",
+            "line": 20
+          }
+        },
+        {
+          "label": "Model",
+          "value": "Claude Opus 5.6",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "export const MODELS = [\n{ id: \"claude-opus-5-6\", name: \"Claude Opus 5.6\" },",
+            "line": 4
+          }
+        },
+        {
+          "label": "Effort",
+          "value": "medium, low for insides and updates",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "effort: inside || updating ? \"low\" : \"medium\",",
+            "line": 135
+          }
+        },
+        {
+          "label": "Time limit",
+          "value": "20 minutes",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "const TIME_LIMIT_MS = 20 * 60_000;",
+            "line": 18
+          }
+        }
+      ],
+      "what": "Runs one Claude session per board and sends back every problem until the board is accepted.",
+      "how": [
+        {
+          "text": "Claude gets the drawing rules and a request. A redraw also gets the last board, so only what is wrong changes.",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "prompt: request + (previous && !updating ? previousDrawing(previous) : \"\"),",
+            "line": 126
+          }
+        },
+        {
+          "text": "Each submitted board has its quotes looked up and its texts, names and tables checked against the rules.",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "brokenRules(root, spec as BoardSpec, !!inside),",
+            "line": 77
+          }
+        },
+        {
+          "text": "Problems go back to Claude, at most 40 at a time.",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "const MAX_PROBLEMS_SHOWN = 40;",
+            "line": 20
+          }
+        },
+        {
+          "text": "It stops after five submissions and keeps the best one, without the claims it could not prove.",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "if (result.accepted || result.tries >= MAX_TRIES) break;",
+            "line": 145
+          }
+        },
+        {
+          "text": "With no usable board at all, the drawing fails and you see why.",
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "if (!result.best) throw new Error(\"Claude could not back up a board with the code.\");",
+            "line": 158
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/drawing/draw.ts",
+          "quote": "/** Has Claude study the code and submit a board, sending back every claim the code does not support. */",
+          "line": 38
+        },
+        {
+          "file": "desktop/helper/drawing/draw.ts",
+          "quote": "const MAX_TRIES = 5;",
+          "line": 19
+        },
+        {
+          "file": "desktop/helper/drawing/ahead.ts",
+          "quote": "const MAX_AT_ONCE = 2;",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "id": "checker",
+      "group": "app",
+      "kind": "module",
+      "name": "Quote check",
+      "short": "Looks up every quote in the real files",
+      "basics": [],
+      "what": "Drops claims whose quote is not in the code. It proves where a claim came from, not that it is right.",
+      "how": [
+        {
+          "text": "The named file must exist inside the repository, and the quote must have at least 6 characters.",
+          "proof": {
+            "file": "desktop/helper/drawing/verify.ts",
+            "quote": "const MIN_QUOTE_CHARS = 6;",
+            "line": 18
+          }
+        },
+        {
+          "text": "Spacing may differ from the file, but the words may not.",
+          "proof": {
+            "file": "desktop/helper/drawing/verify.ts",
+            "quote": "/** Looks quotes up in the repository. Spacing may differ; the words may not. */",
+            "line": 177
+          }
+        },
+        {
+          "text": "A connection is refused if a part at either end is missing or unproven.",
+          "proof": {
+            "file": "desktop/helper/drawing/verify.ts",
+            "quote": "report(where, `connects a part that is missing or unproven (${wire.from} to ${wire.to})`);",
+            "line": 119
+          }
+        },
+        {
+          "text": "A flow is dropped if fewer than two of its steps hold up.",
+          "proof": {
+            "file": "desktop/helper/drawing/verify.ts",
+            "quote": "else report(`flow ${flow.id}`, \"fewer than two steps are backed by code\");",
+            "line": 159
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/drawing/verify.ts",
+          "quote": "/** Keeps what the code backs up. `problems` says what was wrong with the rest. */",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "group": "app",
+      "kind": "module",
+      "name": "Board updates",
+      "short": "Notices new code and brings the board up to date",
+      "basics": [
+        {
+          "label": "Runs",
+          "value": "Every 60 s, and on return to the window",
+          "proof": {
+            "file": "desktop/src/features/news/useNews.ts",
+            "quote": "const LOOK_EVERY_MS = 60_000;",
+            "line": 9
+          }
+        }
+      ],
+      "what": "Compares the code with what the board shows, updates the board if a change could matter, and tells you what changed.",
+      "how": [
+        {
+          "text": "A folder without git has no history to follow. Jigsaw offers to start git there, with a first commit.",
+          "proof": {
+            "file": "desktop/helper/drawing/news.ts",
+            "quote": "if (!branch) return isFolder(root) ? \"no git\" : null;",
+            "line": 23
+          }
+        },
+        {
+          "text": "Nothing is updated while git is halfway through something, such as a rebase.",
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "return dir && !(await isHalfway(dir)) ? (await commitOf(dir)) || null : null;",
+            "line": 44
+          }
+        },
+        {
+          "text": "In a folder, a board saved for this commit comes back first, if its quotes still fit.",
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "(known && (await stillFits(root, known.board))) ??",
+            "line": 146
+          }
+        },
+        {
+          "text": "If only docs, tests or images changed and all quotes still fit, the same board stays.",
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "return files.some(matters) ? null : stillFits(root, previous);",
+            "line": 168
+          }
+        },
+        {
+          "text": "Otherwise Claude starts from the old board and the list of changes.",
+          "proof": {
+            "file": "desktop/helper/claude/prompts.ts",
+            "quote": "Start from the changes below. Read other files only where you need them to be sure.",
+            "line": 75
+          }
+        },
+        {
+          "text": "A failed update of the same commit is not tried again for 30 minutes, unless you ask.",
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "const TRY_AGAIN_AFTER_MS = 30 * 60_000;",
+            "line": 27
+          }
+        },
+        {
+          "text": "Claude sorts new commits into changes with plain titles. If that fails, they are listed one by one.",
+          "proof": {
+            "file": "desktop/helper/drawing/changes.ts",
+            "quote": "// The commits are then listed one by one.",
+            "line": 82
+          }
+        },
+        {
+          "text": "When you open a change, Claude says how each affected part worked before and works now. If something travels differently, you can play both versions.",
+          "proof": {
+            "file": "desktop/helper/drawing/flow-pair.ts",
+            "quote": "/** How something went before a change and how it goes since. Made by Claude once, and then kept. */",
+            "line": 22
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/drawing/news.ts",
+          "quote": "/** Where the code of a project stands. If `follow` is true, its board is brought up to date with it. */",
+          "line": 15
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "group": "app",
+      "kind": "module",
+      "name": "Chat answers",
+      "short": "Answers questions and makes changes you ask for",
+      "basics": [
+        {
+          "label": "Framework",
+          "value": "Claude Agent SDK 0.3.358",
+          "proof": {
+            "file": "desktop/package.json",
+            "quote": "\"@anthropic-ai/claude-agent-sdk\": \"^0.3.358\",",
+            "line": 20
+          }
+        },
+        {
+          "label": "Model",
+          "value": "Claude Opus 5.6",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "export const MODELS = [\n{ id: \"claude-opus-5-6\", name: \"Claude Opus 5.6\" },",
+            "line": 4
+          }
+        },
+        {
+          "label": "Effort",
+          "value": "medium",
+          "proof": {
+            "file": "desktop/helper/claude/ask.ts",
+            "quote": "effort: \"medium\",",
+            "line": 50
+          }
+        },
+        {
+          "label": "Change effort",
+          "value": "high",
+          "proof": {
+            "file": "desktop/helper/claude/change.ts",
+            "quote": "effort: \"high\",",
+            "line": 94
+          }
+        },
+        {
+          "label": "At once",
+          "value": "3 changes",
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "const MAX_AT_ONCE = 3;",
+            "line": 48
+          }
+        }
+      ],
+      "what": "Runs a Claude session for each message, streams the reply and points at parts. In your own folder, it also changes and commits code.",
+      "how": [
+        {
+          "text": "The question is saved before the answer, in case the app is closed.",
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "/** Answers a question in a chat or makes its change, and keeps both. It is saved before the answer too, in case the app is closed. */",
+            "line": 61
+          }
+        },
+        {
+          "text": "Claude resumes the earlier conversation. If its own record is gone, Jigsaw repeats the saved chat to it.",
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "// Claude Code deletes its own records after a while. Ours are then read out to it instead.",
+            "line": 124
+          }
+        },
+        {
+          "text": "If the answer is about something that travels between parts, Claude offers to play it on the board.",
+          "proof": {
+            "file": "desktop/helper/claude/prompts.ts",
+            "quote": "If your answer is about something that travels between parts of the board, call offer_flow in the same go as light_up.",
+            "line": 201
+          }
+        },
+        {
+          "text": "A newly made flow has its quotes checked. After three tries, only the steps the code backs up are shown.",
+          "proof": {
+            "file": "desktop/helper/claude/flow-tools.ts",
+            "quote": "/** After this many tries, what the code does back up is shown. */\nconst MAX_TRIES = 3;",
+            "line": 9
+          }
+        },
+        {
+          "text": "In your own folder, a change you ask for starts by itself, in a copy. It waits for your yes only if there is something to decide.",
+          "proof": {
+            "file": "desktop/src/features/chat/chat-store.ts",
+            "quote": "if (startsItself(turn?.plan, work)) return void send(id, { question: MAKE_IT, board }, { make: true });",
+            "line": 219
+          }
+        },
+        {
+          "text": "A finished change goes into your folder, to undo or commit. If you edited the same lines since, nothing is written and you see which files clash.",
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "/** A finished change goes into the person's folder by itself. If it does not fit, it waits in its copy. */",
+            "line": 271
+          }
+        },
+        {
+          "text": "For a repository from GitHub it cannot edit files. It writes a prompt for your coding agent instead.",
+          "proof": {
+            "file": "desktop/helper/claude/prompts.ts",
+            "quote": "If the person wants something changed or fixed, you cannot edit files here. Write a prompt they can paste into a coding agent",
+            "line": 211
+          }
+        },
+        {
+          "text": "If nothing comes back, the chat shows an error and asks you to try again.",
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "turn.error = error ?? (empty ? \"No answer came back. Try again.\" : undefined);",
+            "line": 163
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/claude/ask.ts",
+          "quote": "/** Answers a question about a repository, streaming text and the parts it points at. */",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "id": "website",
+      "group": "site",
+      "kind": "app",
+      "name": "Website",
+      "short": "Offers the download and a demo to try",
+      "basics": [
+        {
+          "label": "Framework",
+          "value": "Vite 8",
+          "proof": {
+            "file": "marketing/package.json",
+            "quote": "\"vite\": \"^8.4.6\"",
+            "line": 20
+          }
+        },
+        {
+          "label": "Hosted on",
+          "value": "Vercel",
+          "proof": {
+            "file": "marketing/vercel.json",
+            "quote": "\"$schema\": \"https://openapi.vercel.sh/vercel.json\",",
+            "line": 2
+          }
+        }
+      ],
+      "what": "Shows Jigsaw before you install it. The demo uses the app's real screens with saved drawings and answers.",
+      "how": [
+        {
+          "text": "The demo swaps the helper program for saved data, so no Claude is needed.",
+          "proof": {
+            "file": "marketing/demo/helper.ts",
+            "quote": "/** Stands in for the app's helper program, with drawings and answers that were saved earlier. */",
+            "line": 8
+          }
+        },
+        {
+          "text": "Only the suggested questions have answers there. Any other question tells you to get the app.",
+          "proof": {
+            "file": "marketing/demo/needs-app.ts",
+            "quote": "export const ASK_IN_APP = \"Here you can only ask the suggested questions. Get the app to ask anything.\";",
+            "line": 3
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "marketing/index.html",
+          "quote": "<iframe src=\"/demo/\" title=\"Jigsaw, showing its own code\" loading=\"lazy\"></iframe>",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "id": "boards",
+      "group": "data",
+      "kind": "store",
+      "name": "Boards and chats",
+      "short": "Keeps finished boards, chats and settings",
+      "basics": [
+        {
+          "label": "Type",
+          "value": "JSON files",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "export const boardFile = (id: string) => path.join(BOARDS_DIR, `${id}.json`);",
+            "line": 16
+          }
+        },
+        {
+          "label": "Hosted on",
+          "value": "Your Mac",
+          "proof": {
+            "file": "README.md",
+            "quote": "- Boards and downloaded repositories stay on your Mac",
+            "line": 71
+          }
+        },
+        {
+          "label": "Older boards",
+          "value": "Last 8 commits of a project",
+          "proof": {
+            "file": "desktop/helper/storage/versions.ts",
+            "quote": "const MAX_KEPT = 8;",
+            "line": 8
+          }
+        }
+      ],
+      "what": "Lets a board open at once next time, without Claude. Everything stays in Jigsaw's folder on your Mac.",
+      "how": [
+        {
+          "text": "A file is written to one side and then swapped in, so a crash never leaves half a board.",
+          "proof": {
+            "file": "desktop/helper/storage/boards.ts",
+            "quote": "/** Written to one side first, so a crash never leaves half a board. */",
+            "line": 55
+          }
+        },
+        {
+          "text": "Drawing a board again deletes the boards inside it, since they describe old code.",
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "/** Once a board is drawn again, drawings of its insides describe old code. */",
+            "line": 124
+          }
+        }
+      ],
+      "rowsTitle": "Files and folders",
+      "rows": [
+        {
+          "label": "boards",
+          "what": "One file for each board",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "export const BOARDS_DIR = path.join(DATA, \"boards\");",
+            "line": 7
+          }
+        },
+        {
+          "label": "chats",
+          "what": "The conversations about a project, one file each",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "/** The conversations about a project, one file each. */",
+            "line": 11
+          }
+        },
+        {
+          "label": "versions",
+          "what": "Boards of a project at earlier commits",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "/** Boards of a project at earlier commits, a folder for each commit. */",
+            "line": 17
+          }
+        },
+        {
+          "label": "explained",
+          "what": "What Claude said about a project's changes",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "/** What Claude said about the changes of a project. */",
+            "line": 19
+          }
+        },
+        {
+          "label": "folders",
+          "what": "Where each folder you added is on this Mac",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "/** Says where a folder on this computer is. */",
+            "line": 30
+          }
+        },
+        {
+          "label": "settings.json",
+          "what": "What you chose in Settings",
+          "proof": {
+            "file": "desktop/helper/storage/paths.ts",
+            "quote": "export const SETTINGS_FILE = path.join(DATA, \"settings.json\");",
+            "line": 9
+          }
+        }
+      ],
+      "proof": [
+        {
+          "file": "desktop/helper/storage/boards.ts",
+          "quote": "await writeFile(draft, JSON.stringify(board, null, 1));",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "group": "data",
+      "kind": "store",
+      "name": "Project code",
+      "short": "The files that Claude reads and quotes",
+      "basics": [
+        {
+          "label": "Type",
+          "value": "Git repository or plain folder",
+          "proof": {
+            "file": "desktop/helper/storage/folders.ts",
+            "quote": "/** Where the code of a board is: a downloaded copy, or the person's own folder. */",
+            "line": 30
+          }
+        },
+        {
+          "label": "History",
+          "value": "20 newest commits in downloads",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "const flags = [\"--depth\", \"20\", \"-c\", \"core.symlinks=false\"];",
+            "line": 21
+          }
+        }
+      ],
+      "what": "A downloaded copy of a GitHub repository, or your own folder. Boards link back to lines in it.",
+      "how": [
+        {
+          "text": "Links to other places become plain files in a download, so it cannot point outside itself.",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "* Symlinks become plain files, so a repository cannot point outside itself.",
+            "line": 14
+          }
+        },
+        {
+          "text": "If a folder you added has moved or is gone, you get an error that names it.",
+          "proof": {
+            "file": "desktop/helper/storage/folders.ts",
+            "quote": "if (!real) throw new Error(`The folder ${folder ?? \"of this project\"} is no longer there.`);",
+            "line": 35
+          }
+        },
+        {
+          "text": "You can switch your own folder to another branch in Jigsaw. Unfinished work comes along, and git refuses if it is in the way.",
+          "proof": {
+            "file": "desktop/helper/storage/branches.ts",
+            "quote": "* Puts the folder on another branch. What is not committed comes along, and git refuses if it is in the way. The",
+            "line": 37
+          }
+        },
+        {
+          "text": "Each change made in a chat gets its own copy of your folder, with unfinished work but without secrets and what git ignores.",
+          "proof": {
+            "file": "desktop/helper/storage/copies.ts",
+            "quote": "/** Copies a folder as it is now, with unfinished work, but without secrets and what git ignores. Replaces an old copy. */",
+            "line": 35
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/storage/folders.ts",
+          "quote": "if (!isFolder(id)) return repoDir(id);",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "group": "outside",
+      "kind": "external",
+      "name": "GitHub",
+      "short": "Where repositories are downloaded from",
+      "basics": [
+        {
+          "label": "Used through",
+          "value": "GitHub CLI, or plain Git",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "await run(\"gh\", [\"repo\", \"clone\", repo, dir, \"--\", ...flags], options).catch((e) => {",
+            "line": 25
+          }
+        },
+        {
+          "label": "Time limit",
+          "value": "3 minutes per download",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "const CLONE_TIMEOUT_MS = 180_000;",
+            "line": 9
+          }
+        }
+      ],
+      "what": "Holds the repositories you add by name. Jigsaw downloads them and looks for newer commits.",
+      "how": [
+        {
+          "text": "The GitHub CLI is tried first, so private repositories work with your login.",
+          "proof": {
+            "file": "README.md",
+            "quote": "To open private repositories, you also need the [GitHub CLI](https://cli.github.com).",
+            "line": 36
+          }
+        },
+        {
+          "text": "Plain Git is used only if the GitHub CLI is not installed, not when its download fails.",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "if ((e as NodeJS.ErrnoException).code !== \"ENOENT\") throw e;",
+            "line": 26
+          }
+        },
+        {
+          "text": "If a login is needed, you are told to run gh auth login and try again.",
+          "proof": {
+            "file": "desktop/helper/storage/repository.ts",
+            "quote": "return new Error(\"GitHub asked for a login. Run `gh auth login` in a terminal, then try again.\");",
+            "line": 42
+          }
+        }
+      ],
+      "rows": [],
+      "proof": [
+        {
+          "file": "desktop/helper/storage/repository.ts",
+          "quote": "return runGit([\"clone\", ...flags, `https://github.com/${repo}.git`, dir], options);",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "group": "outside",
+      "kind": "model",
+      "name": "AI models",
+      "short": "Do the thinking behind boards and answers",
+      "basics": [
+        {
+          "label": "Models",
+          "value": "Claude Opus, Sonnet, Haiku",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "{ id: \"claude-opus-5-6\", name: \"Claude Opus 5.6\" },\n{ id: \"claude-sonnet-5-6\", name: \"Claude Sonnet 5.6\" },\n{ id: \"claude-haiku-5-5\", name: \"Claude Haiku 5.5\" },",
+            "line": 5
+          }
+        },
+        {
+          "label": "Providers",
+          "value": "The one your Claude Code uses",
+          "proof": {
+            "file": "README.md",
+            "quote": "The code Claude reads is sent to the provider your Claude Code uses",
+            "line": 73
+          }
+        }
+      ],
+      "what": "Claude Code sends them the code it reads. You can choose one model for drawing and another for chat.",
+      "how": [
+        {
+          "text": "Opus 5.6 is used unless you pick another model in Settings.",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "export const DEFAULT_MODEL = MODELS[0].id;",
+            "line": 9
+          }
+        },
+        {
+          "text": "BOARD_MODEL can set another default, for providers with their own model names.",
+          "proof": {
+            "file": "desktop/helper/storage/settings.ts",
+            "quote": "...defaults(process.env.BOARD_MODEL || undefined),",
+            "line": 15
+          }
+        }
+      ],
+      "leaf": true,
+      "rowsTitle": "Models",
+      "rows": [
+        {
+          "label": "Claude Opus 5.6",
+          "what": "The default, and the most careful",
+          "proof": {
+            "file": "desktop/shared/settings.ts",
+            "quote": "/** The models a person can pick, the most careful first. */",
+            "line": 3
+          }
+        },
+        {
+          "label": "Claude Sonnet 5.6"
+        },
+        {
+          "label": "Claude Haiku 5.5"
+        }
+      ],
+      "proof": [
+        {
+          "file": "desktop/shared/settings.ts",
+          "quote": "export const MODELS = [",
+          "line": 4
+        }
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "id": "dev_window",
+      "from": "developer",
+      "to": "window",
+      "label": "Repository, clicks and questions",
+      "proof": {
+        "file": "desktop/src/features/projects/AddProject.tsx",
+        "quote": "onSubmit={(repo) => void openProject(() => call(\"open\", { repo }))}",
+        "line": 57
+      }
+    },
+    {
+      "id": "dev_website",
+      "from": "developer",
+      "to": "website",
+      "label": "Tries the demo, downloads the app",
+      "proof": {
+        "file": "marketing/index.html",
+        "quote": "<a class=\"button\" href=\"/Jigsaw.dmg\"",
+        "line": 47
+      }
+    },
+    {
+      "id": "website_window",
+      "from": "website",
+      "to": "window",
+      "label": "Reuses the app's screens",
+      "proof": {
+        "file": "marketing/vite.config.ts",
+        "quote": "{ find: \"@\", replacement: path(\"../desktop/src\") },",
+        "line": 18
+      }
+    },
+    {
+      "id": "window_shell",
+      "from": "window",
+      "to": "shell",
+      "label": "Requests and replies",
+      "proof": {
+        "file": "desktop/src/lib/helper.ts",
+        "quote": ".then(() => invoke(\"send\", { line: JSON.stringify({ id, command, input }) }))",
+        "line": 37
+      }
+    },
+    {
+      "id": "shell_helper",
+      "from": "shell",
+      "to": "helper",
+      "label": "One message per line",
+      "proof": {
+        "file": "desktop/src-tauri/src/main.rs",
+        "quote": "writeln!(input, \"{line}\").and_then(|_| input.flush()).map_err(|e| e.to_string())",
+        "line": 54
+      }
+    },
+    {
+      "id": "helper_jobs",
+      "from": "helper",
+      "to": "jobs",
+      "label": "Board to draw",
+      "proof": {
+        "file": "desktop/helper/handlers.ts",
+        "quote": "const done = startJob(id);",
+        "line": 56
+      }
+    },
+    {
+      "id": "helper_updates",
+      "from": "helper",
+      "to": "updates",
+      "label": "Has the code changed?",
+      "proof": {
+        "file": "desktop/helper/handlers.ts",
+        "quote": "news: ({ board, follow }) => newsOf(board, follow),",
+        "line": 125
+      }
+    },
+    {
+      "id": "helper_chat",
+      "from": "helper",
+      "to": "chat",
+      "label": "Question and answer",
+      "proof": {
+        "file": "desktop/helper/handlers.ts",
+        "quote": "return await answerInChat({",
+        "line": 242
+      }
+    },
+    {
+      "id": "helper_boards",
+      "from": "helper",
+      "to": "boards",
+      "label": "Loads boards and chats",
+      "proof": {
+        "file": "desktop/helper/handlers.ts",
+        "quote": "board: await loadBoard(board),",
+        "line": 183
+      }
+    },
+    {
+      "id": "helper_code",
+      "from": "helper",
+      "to": "code",
+      "label": "Opens a quoted file",
+      "proof": {
+        "file": "desktop/helper/handlers.ts",
+        "quote": "const text = (await loadBoard(board)) && (await readInside(await codeRoot(board), path));",
+        "line": 197
+      }
+    },
+    {
+      "id": "jobs_github",
+      "from": "jobs",
+      "to": "github",
+      "label": "Downloads the repository",
+      "proof": {
+        "file": "desktop/helper/drawing/jobs.ts",
+        "quote": "const sha = await clone(repo, root);",
+        "line": 149
+      }
+    },
+    {
+      "id": "jobs_code",
+      "from": "jobs",
+      "to": "code",
+      "label": "Keeps the new copy",
+      "proof": {
+        "file": "desktop/helper/drawing/jobs.ts",
+        "quote": "await rename(root, repoDir(id));",
+        "line": 153
+      }
+    },
+    {
+      "id": "jobs_drawing",
+      "from": "jobs",
+      "to": "drawing",
+      "label": "Code to draw",
+      "proof": {
+        "file": "desktop/helper/drawing/jobs.ts",
+        "quote": "const board = await draw({ root, repo, sha, previous: await loadBoard(id), signal, report });",
+        "line": 150
+      }
+    },
+    {
+      "id": "jobs_boards",
+      "from": "jobs",
+      "to": "boards",
+      "label": "Finished board",
+      "proof": {
+        "file": "desktop/helper/drawing/jobs.ts",
+        "quote": "await saveBoard(id, board);",
+        "line": 127
+      }
+    },
+    {
+      "id": "drawing_claude",
+      "from": "drawing",
+      "to": "claude_code",
+      "label": "Rules out, board back",
+      "proof": {
+        "file": "desktop/helper/drawing/draw.ts",
+        "quote": "const messages = query({",
+        "line": 125
+      }
+    },
+    {
+      "id": "drawing_checker",
+      "from": "drawing",
+      "to": "checker",
+      "label": "Submitted board",
+      "proof": {
+        "file": "desktop/helper/drawing/draw.ts",
+        "quote": "verify(root, spec as BoardSpec),",
+        "line": 76
+      }
+    },
+    {
+      "id": "checker_code",
+      "from": "checker",
+      "to": "code",
+      "label": "Looks up quotes",
+      "proof": {
+        "file": "desktop/helper/drawing/verify.ts",
+        "quote": "private readonly read: ReadFile = (file) => readInside(root, file),",
+        "line": 182
+      }
+    },
+    {
+      "id": "claude_files",
+      "from": "claude_code",
+      "to": "code",
+      "label": "Reads files, edits only copies",
+      "proof": {
+        "file": "desktop/helper/claude/session.ts",
+        "quote": "const own = editable ? [...readTools, ...EDIT_TOOLS] : readTools;",
+        "line": 39
+      }
+    },
+    {
+      "id": "claude_models",
+      "from": "claude_code",
+      "to": "models",
+      "label": "Code and instructions",
+      "proof": {
+        "file": "README.md",
+        "quote": "The code Claude reads is sent to the provider your Claude Code uses",
+        "line": 73
+      }
+    },
+    {
+      "id": "chat_claude",
+      "from": "chat",
+      "to": "claude_code",
+      "label": "Question and board",
+      "proof": {
+        "file": "desktop/helper/claude/ask.ts",
+        "quote": "const messages = query({\nprompt: messageWith(question, files),",
+        "line": 35
+      }
+    },
+    {
+      "id": "chat_boards",
+      "from": "chat",
+      "to": "boards",
+      "label": "Saves the chat",
+      "proof": {
+        "file": "desktop/helper/claude/chat.ts",
+        "quote": "await saveChat(boardId, chat);",
+        "line": 122
+      }
+    },
+    {
+      "id": "chat_checker",
+      "from": "chat",
+      "to": "checker",
+      "label": "Flow made for an answer",
+      "proof": {
+        "file": "desktop/helper/claude/flow-tools.ts",
+        "quote": "const { flow, problems } = await verifyFlow(root, board, spec);",
+        "line": 53
+      }
+    },
+    {
+      "id": "chat_code",
+      "from": "chat",
+      "to": "code",
+      "label": "Makes a copy, puts finished changes back",
+      "proof": {
+        "file": "desktop/helper/claude/chat.ts",
+        "quote": "await keepCopy(root, dir);",
+        "line": 274
+      }
+    },
+    {
+      "id": "updates_github",
+      "from": "updates",
+      "to": "github",
+      "label": "Newest commit?",
+      "proof": {
+        "file": "desktop/helper/drawing/update.ts",
+        "quote": "if (!isFolder(root)) return latestCommit(repoOf(root));",
+        "line": 42
+      }
+    },
+    {
+      "id": "updates_code",
+      "from": "updates",
+      "to": "code",
+      "label": "Compares commits",
+      "proof": {
+        "file": "desktop/helper/drawing/update.ts",
+        "quote": "changedSince(root, previous.sha),",
+        "line": 142
+      }
+    },
+    {
+      "id": "updates_checker",
+      "from": "updates",
+      "to": "checker",
+      "label": "Do the old quotes still fit?",
+      "proof": {
+        "file": "desktop/helper/drawing/update.ts",
+        "quote": "const { board, problems } = await verify(root, old);",
+        "line": 162
+      }
+    },
+    {
+      "id": "updates_drawing",
+      "from": "updates",
+      "to": "drawing",
+      "label": "Old board and changes",
+      "proof": {
+        "file": "desktop/helper/drawing/update.ts",
+        "quote": "(await draw({ root, repo: repoOf(id), sha, previous, changed: changed ?? undefined, signal, report }));",
+        "line": 148
+      }
+    },
+    {
+      "id": "updates_claude",
+      "from": "updates",
+      "to": "claude_code",
+      "label": "Changes to sort and explain",
+      "proof": {
+        "file": "desktop/helper/claude/submit.ts",
+        "quote": "const messages = query({\nprompt: task.prompt,",
+        "line": 48
+      }
+    },
+    {
+      "id": "updates_boards",
+      "from": "updates",
+      "to": "boards",
+      "label": "Updated board",
+      "proof": {
+        "file": "desktop/helper/drawing/update.ts",
+        "quote": "await saveBoard(id, { ...board, sha });",
+        "line": 150
+      }
+    },
+    {
+      "id": "shell_website",
+      "from": "shell",
+      "to": "website",
+      "label": "Is there a newer Jigsaw?",
+      "proof": {
+        "file": "desktop/src-tauri/tauri.conf.json",
+        "quote": "\"endpoints\": [\"https://getjigsaw.vercel.app/update.json\"],",
+        "line": 45
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "draw_repository",
+      "title": "A repository becomes a board",
+      "steps": [
+        {
+          "title": "A developer adds a repository",
+          "text": "The developer types a GitHub repository, and the window sends it to the helper program.",
+          "focus": ["developer", "window", "shell", "helper"],
+          "moves": [
+            {
+              "wire": "dev_window",
+              "label": "owner/name"
+            },
+            {
+              "wire": "window_shell",
+              "label": "open this repository"
+            },
+            {
+              "wire": "shell_helper",
+              "label": "open this repository"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/src/features/projects/AddProject.tsx",
+            "quote": "onSubmit={(repo) => void openProject(() => call(\"open\", { repo }))}",
+            "line": 57
+          }
+        },
+        {
+          "title": "Jigsaw downloads the code",
+          "text": "There is no board yet, so a drawing job starts and downloads the repository from GitHub.",
+          "focus": ["helper", "jobs", "github", "boards"],
+          "moves": [
+            {
+              "wire": "helper_boards",
+              "label": "board for this repository?"
+            },
+            {
+              "wire": "helper_boards",
+              "back": true,
+              "label": "none yet"
+            },
+            {
+              "wire": "helper_jobs",
+              "label": "draw it"
+            },
+            {
+              "wire": "jobs_github",
+              "label": "download request"
+            },
+            {
+              "wire": "jobs_github",
+              "back": true,
+              "label": "code"
+            }
+          ],
+          "lines": [
+            {
+              "part": "jobs",
+              "text": "Downloading",
+              "after": 3
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "report(\"downloading\", 0);\nconst sha = await clone(repo, root);",
+            "line": 148
+          }
+        },
+        {
+          "title": "Claude reads the code",
+          "text": "Claude Code gets the drawing rules, then searches and opens files. It can read, but not change anything.",
+          "focus": ["drawing", "claude_code", "code", "models", "jobs"],
+          "moves": [
+            {
+              "wire": "jobs_drawing",
+              "label": "code to draw"
+            },
+            {
+              "wire": "drawing_claude",
+              "label": "rules and request"
+            },
+            {
+              "wire": "claude_files",
+              "label": "search and read"
+            },
+            {
+              "wire": "claude_files",
+              "back": true,
+              "label": "file contents"
+            },
+            {
+              "wire": "claude_models",
+              "label": "code and instructions"
+            },
+            {
+              "wire": "claude_models",
+              "back": true,
+              "label": "board"
+            }
+          ],
+          "lines": [
+            {
+              "part": "claude_code",
+              "text": "Read only",
+              "after": 2
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "system: inside ? DRAW_INSIDE : DRAW_REPOSITORY,",
+            "line": 131
+          }
+        },
+        {
+          "title": "Every quote is looked up",
+          "text": "Claude submits a board, and each quote in it is searched for in the real files.",
+          "focus": ["claude_code", "drawing", "checker", "code"],
+          "moves": [
+            {
+              "wire": "drawing_claude",
+              "back": true,
+              "label": "submitted board"
+            },
+            {
+              "wire": "drawing_checker",
+              "label": "board to check"
+            },
+            {
+              "wire": "checker_code",
+              "label": "is this quote there?"
+            },
+            {
+              "wire": "checker_code",
+              "back": true,
+              "label": "found",
+              "tone": "good"
+            },
+            {
+              "wire": "drawing_checker",
+              "back": true,
+              "label": "no problems",
+              "tone": "good"
+            }
+          ],
+          "lines": [
+            {
+              "part": "drawing",
+              "text": "Accepted",
+              "after": 5,
+              "tone": "good"
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "return { content: [{ type: \"text\", text: \"Accepted. You are finished.\" }] };",
+            "line": 94
+          }
+        },
+        {
+          "title": "The board is saved",
+          "text": "The board is saved on the Mac, together with the copy of the code it was drawn from.",
+          "focus": ["drawing", "jobs", "boards", "code"],
+          "moves": [
+            {
+              "wire": "jobs_drawing",
+              "back": true,
+              "label": "accepted board",
+              "tone": "good"
+            },
+            {
+              "wire": "jobs_boards",
+              "label": "finished board"
+            },
+            {
+              "wire": "jobs_code",
+              "label": "new copy of the code"
+            }
+          ],
+          "lines": [
+            {
+              "part": "boards",
+              "text": "Board saved",
+              "after": 2,
+              "tone": "good"
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/jobs.ts",
+            "quote": "await keep(id, await withChanges(board, root), signal);",
+            "line": 151
+          }
+        },
+        {
+          "title": "The insides of its parts wait in line",
+          "text": "The board can be used now. Meanwhile the insides of its parts line up, and two are drawn at once.",
+          "focus": ["helper", "jobs", "drawing"],
+          "moves": [
+            {
+              "wire": "helper_jobs",
+              "label": "insides to draw",
+              "count": 4
+            },
+            {
+              "wire": "jobs_drawing",
+              "label": "first inside"
+            },
+            {
+              "wire": "jobs_drawing",
+              "label": "second inside",
+              "together": true
+            }
+          ],
+          "lines": [],
+          "fills": [
+            {
+              "part": "jobs",
+              "what": "waiting insides",
+              "to": 4,
+              "after": 1
+            },
+            {
+              "part": "jobs",
+              "what": "waiting insides",
+              "to": 2,
+              "after": 3
+            },
+            {
+              "part": "drawing",
+              "what": "being drawn",
+              "to": 2,
+              "limit": 2,
+              "after": 3
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "const MAX_AT_ONCE = 2;",
+            "line": 9
+          }
+        },
+        {
+          "title": "The line gets shorter",
+          "text": "Each finished inside is saved and makes room for the next one in line.",
+          "focus": ["jobs", "drawing", "boards"],
+          "moves": [
+            {
+              "wire": "jobs_drawing",
+              "back": true,
+              "label": "finished insides",
+              "tone": "good",
+              "count": 2
+            },
+            {
+              "wire": "jobs_boards",
+              "label": "finished insides",
+              "count": 2
+            },
+            {
+              "wire": "jobs_drawing",
+              "label": "next insides",
+              "count": 2
+            }
+          ],
+          "lines": [],
+          "fills": [
+            {
+              "part": "drawing",
+              "what": "being drawn",
+              "to": 0,
+              "limit": 2,
+              "after": 1
+            },
+            {
+              "part": "jobs",
+              "what": "waiting insides",
+              "to": 0,
+              "after": 3
+            },
+            {
+              "part": "drawing",
+              "what": "being drawn",
+              "to": 2,
+              "limit": 2,
+              "after": 3
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/ahead.ts",
+            "quote": "while (waiting.length && drawnAhead().length < MAX_AT_ONCE) {\nconst id = waiting.shift()!;",
+            "line": 80
+          }
+        },
+        {
+          "title": "The developer explores how it works",
+          "text": "The window loads the board, and the developer plays its flows and opens its parts.",
+          "focus": ["boards", "helper", "window", "developer", "shell"],
+          "moves": [
+            {
+              "wire": "helper_boards",
+              "back": true,
+              "label": "saved board"
+            },
+            {
+              "wire": "shell_helper",
+              "back": true,
+              "label": "board"
+            },
+            {
+              "wire": "window_shell",
+              "back": true,
+              "label": "board"
+            },
+            {
+              "wire": "dev_window",
+              "back": true,
+              "label": "board to explore",
+              "tone": "good"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/src/features/board/useBoard.ts",
+            "quote": "const next = await call(\"status\", { board: id });",
+            "line": 27
+          }
+        }
+      ]
+    },
+    {
+      "id": "claim_refused",
+      "title": "A claim is not in the code",
+      "steps": [
+        {
+          "title": "Claude submits a board",
+          "text": "One claim on the submitted board comes with a quote that does not match the file.",
+          "focus": ["claude_code", "drawing"],
+          "moves": [
+            {
+              "wire": "drawing_claude",
+              "back": true,
+              "label": "submitted board"
+            }
+          ],
+          "lines": [
+            {
+              "part": "drawing",
+              "text": "Checking",
+              "after": 1
+            }
+          ],
+          "fills": [
+            {
+              "part": "drawing",
+              "what": "tries",
+              "to": 1,
+              "limit": 5,
+              "after": 1
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "result.tries++;\nenter(\"checking\");",
+            "line": 73
+          }
+        },
+        {
+          "title": "The quote is not found",
+          "text": "The check reads the named file and cannot find those words, so the claim is reported.",
+          "focus": ["drawing", "checker", "code"],
+          "moves": [
+            {
+              "wire": "drawing_checker",
+              "label": "board to check"
+            },
+            {
+              "wire": "checker_code",
+              "label": "is this quote there?"
+            },
+            {
+              "wire": "checker_code",
+              "back": true,
+              "label": "not found",
+              "tone": "bad"
+            }
+          ],
+          "lines": [
+            {
+              "part": "checker",
+              "text": "Quote not found",
+              "after": 3,
+              "tone": "bad"
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/verify.ts",
+            "quote": "report(where, `the quote was not found in ${file}`);",
+            "line": 195
+          }
+        },
+        {
+          "title": "Claude gets the list of problems",
+          "text": "The board is refused, and Claude is told which claims to fix.",
+          "focus": ["checker", "drawing", "claude_code"],
+          "moves": [
+            {
+              "wire": "drawing_checker",
+              "back": true,
+              "label": "problems",
+              "tone": "bad"
+            },
+            {
+              "wire": "drawing_claude",
+              "label": "not accepted yet",
+              "tone": "bad"
+            }
+          ],
+          "lines": [
+            {
+              "part": "drawing",
+              "text": "Fixing",
+              "after": 1
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "return { content: [{ type: \"text\", text: `Not accepted yet:\\n- ${problems}` }], isError: true };",
+            "line": 98
+          }
+        },
+        {
+          "title": "Claude reads again and resubmits",
+          "text": "Claude goes back to the code and submits the whole board again, up to five times in all.",
+          "focus": ["claude_code", "code", "drawing"],
+          "moves": [
+            {
+              "wire": "claude_files",
+              "label": "read again"
+            },
+            {
+              "wire": "claude_files",
+              "back": true,
+              "label": "file contents"
+            },
+            {
+              "wire": "drawing_claude",
+              "back": true,
+              "label": "corrected board"
+            }
+          ],
+          "lines": [],
+          "fills": [
+            {
+              "part": "drawing",
+              "what": "tries",
+              "to": 2,
+              "limit": 5,
+              "after": 3
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "const MAX_TRIES = 5;",
+            "line": 19
+          }
+        },
+        {
+          "title": "Only proven claims are kept",
+          "text": "If problems remain after the last try, the best board is saved without the claims that failed.",
+          "focus": ["drawing", "jobs", "boards"],
+          "moves": [
+            {
+              "wire": "jobs_drawing",
+              "back": true,
+              "label": "best board"
+            },
+            {
+              "wire": "jobs_boards",
+              "label": "proven claims only"
+            }
+          ],
+          "lines": [
+            {
+              "part": "drawing",
+              "text": "Unproven claims dropped",
+              "after": 0
+            }
+          ],
+          "fills": [
+            {
+              "part": "drawing",
+              "what": "tries",
+              "to": 5,
+              "limit": 5,
+              "after": 0,
+              "tone": "bad"
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/draw.ts",
+            "quote": "const drawn = { ...board, repo, sha, madeAt: new Date().toISOString(), dropped: problems.length };",
+            "line": 160
+          }
+        }
+      ]
+    },
+    {
+      "id": "code_changes",
+      "title": "The code in a folder changes",
+      "steps": [
+        {
+          "title": "The window asks for news",
+          "text": "The window asks whether the code has changed once a minute, and whenever the developer comes back to it.",
+          "focus": ["window", "shell", "helper", "updates"],
+          "moves": [
+            {
+              "wire": "window_shell",
+              "label": "any news?"
+            },
+            {
+              "wire": "shell_helper",
+              "label": "any news?"
+            },
+            {
+              "wire": "helper_updates",
+              "label": "any news?"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/src/features/news/useNews.ts",
+            "quote": "const next = await call(\"news\", { board, follow }).catch(() => null);",
+            "line": 27
+          }
+        },
+        {
+          "title": "A new commit is found",
+          "text": "The folder is on another commit than the board, so Jigsaw lists the files that differ.",
+          "focus": ["updates", "code"],
+          "moves": [
+            {
+              "wire": "updates_code",
+              "label": "what differs?"
+            },
+            {
+              "wire": "updates_code",
+              "back": true,
+              "label": "changed files"
+            }
+          ],
+          "lines": [
+            {
+              "part": "updates",
+              "text": "Board is behind",
+              "after": 2
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "const behind = newest !== board.sha && !failed(root, newest);",
+            "line": 55
+          }
+        },
+        {
+          "title": "Program code changed, so Claude is needed",
+          "text": "Changes to docs, tests or images alone could keep the board. This one touches the program itself.",
+          "focus": ["updates", "drawing"],
+          "moves": [
+            {
+              "wire": "updates_drawing",
+              "label": "old board and changes"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "return files.some(matters) ? null : stillFits(root, previous);",
+            "line": 168
+          }
+        },
+        {
+          "title": "Claude changes only what is wrong",
+          "text": "Claude starts from the old board and the changes, and leaves everything that is still right.",
+          "focus": ["drawing", "claude_code", "code"],
+          "moves": [
+            {
+              "wire": "drawing_claude",
+              "label": "old board and changes"
+            },
+            {
+              "wire": "claude_files",
+              "label": "read where needed"
+            },
+            {
+              "wire": "drawing_claude",
+              "back": true,
+              "label": "updated board"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/helper/claude/prompts.ts",
+            "quote": "People know this board, so change only what the new code makes wrong or incomplete.",
+            "line": 74
+          }
+        },
+        {
+          "title": "The board matches the code again",
+          "text": "The updated board is saved with the new commit, ready for the window to show.",
+          "focus": ["drawing", "updates", "boards"],
+          "moves": [
+            {
+              "wire": "updates_drawing",
+              "back": true,
+              "label": "checked board",
+              "tone": "good"
+            },
+            {
+              "wire": "updates_boards",
+              "label": "updated board"
+            }
+          ],
+          "lines": [
+            {
+              "part": "boards",
+              "text": "Up to date",
+              "after": 2,
+              "tone": "good"
+            }
+          ],
+          "proof": {
+            "file": "desktop/helper/drawing/update.ts",
+            "quote": "await saveBoard(id, { ...board, sha });",
+            "line": 150
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask_question",
+      "title": "A developer asks a question",
+      "steps": [
+        {
+          "title": "The developer types a question",
+          "text": "The question goes to the helper program with the board and the part that is open.",
+          "focus": ["developer", "window", "shell", "helper"],
+          "moves": [
+            {
+              "wire": "dev_window",
+              "label": "question"
+            },
+            {
+              "wire": "window_shell",
+              "label": "question and open part"
+            },
+            {
+              "wire": "shell_helper",
+              "label": "question and open part"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/src/features/chat/chat-store.ts",
+            "quote": "const request = streamAnswer({ ...sent, board, chat: id, make, cut }, receive);",
+            "line": 195
+          }
+        },
+        {
+          "title": "The question is saved first",
+          "text": "The chat is saved before Claude starts, so closing the app does not lose the question.",
+          "focus": ["helper", "chat", "boards"],
+          "moves": [
+            {
+              "wire": "helper_chat",
+              "label": "question"
+            },
+            {
+              "wire": "chat_boards",
+              "label": "question, no answer yet"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/helper/claude/chat.ts",
+            "quote": "await saveChat(boardId, chat);",
+            "line": 122
+          }
+        },
+        {
+          "title": "Claude reads the code to answer",
+          "text": "Claude gets the board as a starting point, and reads the code before it answers.",
+          "focus": ["chat", "claude_code", "code"],
+          "moves": [
+            {
+              "wire": "chat_claude",
+              "label": "question and board"
+            },
+            {
+              "wire": "claude_files",
+              "label": "search and read"
+            },
+            {
+              "wire": "claude_files",
+              "back": true,
+              "label": "file contents"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/helper/claude/prompts.ts",
+            "quote": "Read the code before answering; the board below is a starting point, not a source.",
+            "line": 197
+          }
+        },
+        {
+          "title": "The answer appears as it is written",
+          "text": "Text streams into the chat, and the camera moves to the parts the answer is about.",
+          "focus": ["claude_code", "chat", "helper", "window", "developer", "shell"],
+          "moves": [
+            {
+              "wire": "chat_claude",
+              "back": true,
+              "label": "answer and parts"
+            },
+            {
+              "wire": "helper_chat",
+              "back": true,
+              "label": "answer, bit by bit"
+            },
+            {
+              "wire": "shell_helper",
+              "back": true,
+              "label": "answer, bit by bit"
+            },
+            {
+              "wire": "window_shell",
+              "back": true,
+              "label": "answer, bit by bit"
+            },
+            {
+              "wire": "dev_window",
+              "back": true,
+              "label": "answer",
+              "tone": "good"
+            }
+          ],
+          "lines": [],
+          "proof": {
+            "file": "desktop/src/features/chat/chat-store.ts",
+            "quote": "screen!.highlight(event.parts);",
+            "line": 191
+          }
+        }
+      ]
+    }
+  ],
+  "questions": [
+    "How does Jigsaw check what Claude claims?",
+    "What can Claude read, and what is kept from it?"
+  ],
+  "repo": "jigsaw",
+  "sha": "827abdb209f34f713efeb69ea8136a775e7ce37b",
+  "madeAt": "2026-12-31T00:43:25.682Z",
+  "dropped": 0,
+  "arrangedAs": {
+    "groups": [
+      {
+        "id": "you"
+      },
+      {
+        "id": "app"
+      },
+      {
+        "id": "site"
+      },
+      {
+        "id": "data"
+      },
+      {
+        "id": "outside"
+      }
+    ],
+    "parts": [
+      {
+        "id": "developer",
+        "group": "you"
+      },
+      {
+        "id": "claude_code",
+        "group": "you"
+      },
+      {
+        "id": "window",
+        "group": "app"
+      },
+      {
+        "id": "shell",
+        "group": "app"
+      },
+      {
+        "id": "helper",
+        "group": "app"
+      },
+      {
+        "id": "jobs",
+        "group": "app"
+      },
+      {
+        "id": "drawing",
+        "group": "app"
+      },
+      {
+        "id": "checker",
+        "group": "app"
+      },
+      {
+        "id": "updates",
+        "group": "app"
+      },
+      {
+        "id": "chat",
+        "group": "app"
+      },
+      {
+        "id": "website",
+        "group": "site"
+      },
+      {
+        "id": "boards",
+        "group": "data"
+      },
+      {
+        "id": "code",
+        "group": "data"
+      },
+      {
+        "id": "github",
+        "group": "outside"
+      },
+      {
+        "id": "models",
+        "group": "outside"
+      }
+    ],
+    "wires": [
+      {
+        "id": "dev_window",
+        "from": "developer",
+        "to": "window"
+      },
+      {
+        "id": "dev_website",
+        "from": "developer",
+        "to": "website"
+      },
+      {
+        "id": "website_window",
+        "from": "website",
+        "to": "window"
+      },
+      {
+        "id": "window_shell",
+        "from": "window",
+        "to": "shell"
+      },
+      {
+        "id": "shell_helper",
+        "from": "shell",
+        "to": "helper"
+      },
+      {
+        "id": "helper_jobs",
+        "from": "helper",
+        "to": "jobs"
+      },
+      {
+        "id": "helper_updates",
+        "from": "helper",
+        "to": "updates"
+      },
+      {
+        "id": "helper_chat",
+        "from": "helper",
+        "to": "chat"
+      },
+      {
+        "id": "helper_boards",
+        "from": "helper",
+        "to": "boards"
+      },
+      {
+        "id": "helper_code",
+        "from": "helper",
+        "to": "code"
+      },
+      {
+        "id": "jobs_github",
+        "from": "jobs",
+        "to": "github"
+      },
+      {
+        "id": "jobs_code",
+        "from": "jobs",
+        "to": "code"
+      },
+      {
+        "id": "jobs_drawing",
+        "from": "jobs",
+        "to": "drawing"
+      },
+      {
+        "id": "jobs_boards",
+        "from": "jobs",
+        "to": "boards"
+      },
+      {
+        "id": "drawing_claude",
+        "from": "drawing",
+        "to": "claude_code"
+      },
+      {
+        "id": "drawing_checker",
+        "from": "drawing",
+        "to": "checker"
+      },
+      {
+        "id": "checker_code",
+        "from": "checker",
+        "to": "code"
+      },
+      {
+        "id": "claude_files",
+        "from": "claude_code",
+        "to": "code"
+      },
+      {
+        "id": "claude_models",
+        "from": "claude_code",
+        "to": "models"
+      },
+      {
+        "id": "chat_claude",
+        "from": "chat",
+        "to": "claude_code"
+      },
+      {
+        "id": "chat_boards",
+        "from": "chat",
+        "to": "boards"
+      },
+      {
+        "id": "chat_checker",
+        "from": "chat",
+        "to": "checker"
+      },
+      {
+        "id": "updates_github",
+        "from": "updates",
+        "to": "github"
+      },
+      {
+        "id": "updates_code",
+        "from": "updates",
+        "to": "code"
+      },
+      {
+        "id": "updates_checker",
+        "from": "updates",
+        "to": "checker"
+      },
+      {
+        "id": "updates_drawing",
+        "from": "updates",
+        "to": "drawing"
+      },
+      {
+        "id": "updates_claude",
+        "from": "updates",
+        "to": "claude_code"
+      },
+      {
+        "id": "updates_boards",
+        "from": "updates",
+        "to": "boards"
+      }
+    ],
+    "flows": [
+      {
+        "steps": [
+          {
+            "moves": [
+              {
+                "wire": "dev_window"
+              },
+              {
+                "wire": "window_shell"
+              },
+              {
+                "wire": "shell_helper"
+              }
+            ]
+          },
+          {
+            "moves": [
+              {
+                "wire": "helper_boards"
+              },
+              {
+                "wire": "helper_boards",
+                "back": true
+              },
+              {
+                "wire": "helper_jobs"
+              },
+              {
+                "wire": "jobs_github"
+              },
+              {
+                "wire": "jobs_github",
+                "back": true
+              }
+            ]
+          },
+          {
+            "moves": [
+              {
+                "wire": "jobs_drawing"
+              },
+              {
+                "wire": "drawing_claude"
+              },
+              {
+                "wire": "claude_files"
+              },
+              {
+                "wire": "claude_files",
+                "back": true
+              },
+              {
+                "wire": "claude_models"
+              },
+              {
+                "wire": "claude_models",
+                "back": true
+              }
+            ]
+          },
+          {
+            "moves": [
+              {
+                "wire": "drawing_claude",
+                "back": true
+              },
+              {
+                "wire": "drawing_checker"
+              },
+              {
+                "wire": "checker_code"
+              },
+              {
+                "wire": "checker_code",
+                "back": true
+              },
+              {
+                "wire": "drawing_checker",
+                "back": true
+              }
+            ]
+          },
+          {
+            "moves": [
+              {
+                "wire": "jobs_drawing",
+                "back": true
+              },
+              {
+                "wire": "jobs_boards"
+              },
+              {
+                "wire": "jobs_code"
+              }
+            ]
+          },
+          {
+            "moves": [
+              {
+                "wire": "helper_boards",
+                "back": true
+              },
+              {
+                "wire": "shell_helper",
+                "back": true
+              },
+              {
+                "wire": "window_shell",
+                "back": true
+              },
+              {
+                "wire": "dev_window",
+                "back": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

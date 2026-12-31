@@ -4,3 +4,4 @@ desktop/src-tauri/target
 desktop/src-tauri/gen
 desktop/src-tauri/binaries
 .vercel
+desktop/evals/results
