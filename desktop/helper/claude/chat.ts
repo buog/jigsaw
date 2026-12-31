@@ -5,6 +5,7 @@ import { insideId, isFolder, isInside, projectName, rootId } from "../../shared/
 import {
   goesOn,
   newChatId,
+  STOPPED,
   subjectOf,
   toCommit,
   type Chat,
@@ -24,7 +25,7 @@ import { loadAllAttached, saveAttached } from "../storage/attached";
 import { loadChat, saveChat } from "../storage/chats";
 import { ask } from "./ask";
 import { change } from "./change";
-import { makeRequest } from "./prompts";
+import { CUT_CHANGE, cutAnswer, makeRequest } from "./prompts";
 
 type Question = {
   boardId: string;
@@ -38,6 +39,8 @@ type Question = {
   whole?: boolean;
   /** Has the planned change made. "again" starts over from the code as it is now. */
   make?: true | "again";
+  /** Sent while Claude was at work, which stopped for it. */
+  cut?: boolean;
   abort: AbortController;
   emit(event: AskEvent): void;
 };
@@ -59,14 +62,16 @@ export function asItIs(project: string, chat: Chat): Chat {
 export async function answerInChat(asked: Question): Promise<Turn> {
   const { boardId, board, chatId, question, files: attached = [], part, abort, emit } = asked;
   const found = await loadChat(boardId, chatId);
-  const known = found && asItIs(rootId(boardId), found);
+  const asIs = found && asItIs(rootId(boardId), found);
+  const wasAt = asked.cut && asIs ? cutIn(asIs) : undefined;
+  const known = wasAt?.chat ?? asIs;
   const earlier = known?.turns ?? [];
   const turn: Turn = {
     question,
     ...(attached.length ? { files: attached.map(({ id, name, type }) => ({ id, name, type })) } : {}),
     about: subjectOf(boardId, board, asked),
     answer: "",
-    error: "Stopped",
+    error: STOPPED,
   };
   const chat: Chat = {
     ...known,
@@ -110,7 +115,7 @@ export async function answerInChat(asked: Question): Promise<Turn> {
   try {
     await saveAttached(boardId, chatId, attached);
     if (makes) {
-      await makeChange(asked, chat, turn, earlier, receive);
+      await makeChange(asked, chat, turn, earlier, wasAt ? CUT_CHANGE : "", receive);
       // A plan that is turned down ends as undone too, but not in a turn.
       if (chat.work?.state === "undone") turn.unchanged = true;
     } else {
@@ -118,7 +123,8 @@ export async function answerInChat(asked: Question): Promise<Turn> {
       const root = await codeRoot(boardId);
       // Claude Code deletes its own records after a while. Ours are then read out to it instead.
       const session = await stillThere(chat.session, root);
-      const prompt = `${session ? "" : retell(earlier)}${introduce(boardId, board, asked)}${question}`;
+      const note = wasAt ? cutAnswer(wasAt.seen, wasAt.proposed) : "";
+      const prompt = `${session ? "" : retell(earlier)}${note}${introduce(boardId, board, asked)}${question}`;
       const canChange = isFolder(boardId) && !board.map;
       const all = session ? attached : [...(await sentIn(boardId, chatId, earlier)), ...attached];
       const about = {
@@ -151,13 +157,30 @@ export async function answerInChat(asked: Question): Promise<Turn> {
     error = errorMessage(e);
   }
   if (turn.offer || turn.flow) turn.place = { id: boardId, names: await namesTo(boardId) };
-  if (abort.signal.aborted) error = "Stopped";
+  if (abort.signal.aborted) error = STOPPED;
   if (steps.size) turn.steps = [...steps];
   const empty = !turn.answer && !turn.flow && !turn.plan && !turn.made;
   turn.error = error ?? (empty ? "No answer came back. Try again." : undefined);
   await catchUp(makes ? "past" : "all");
   await saveChat(boardId, chat);
   return turn;
+}
+
+/** What Claude was at when a message made it stop, and the chat to go on with. Undefined if it was done already. */
+function cutIn(chat: Chat) {
+  const last = chat.turns.at(-1);
+  // Only a change that was begun has a copy.
+  const begun = !!chat.work?.copy;
+  const proposed = !!last?.plan && chat.work?.state === "planned" && !begun;
+  if (!last || (last.error !== STOPPED && !proposed)) return undefined;
+  const turns = [...chat.turns.slice(0, -1), { ...last, error: undefined }];
+  // Stopped before it had changed a file, it still goes on.
+  const work = chat.work && begun && chat.work.state === "planned" ? { state: "stopped" as const } : {};
+  return {
+    chat: { ...chat, turns, ...(chat.work ? { work: { ...chat.work, ...work } } : {}) },
+    seen: last.answer,
+    proposed,
+  };
 }
 
 /** How many files from earlier in a chat to send again. */
@@ -176,6 +199,8 @@ async function makeChange(
   chat: Chat,
   turn: Turn,
   earlier: Turn[],
+  /** Goes before the message. */
+  note: string,
   receive: (event: AskEvent) => void,
 ) {
   const { boardId, board, chatId, question, files: attached = [], make, abort, emit } = asked;
@@ -208,10 +233,10 @@ async function makeChange(
     const session = same ? await stillThere(chat.workSession, dir) : undefined;
     const plan = earlier.findLast((one) => one.plan)?.plan ?? { ...work, what: "" };
     const request = session
-      ? `${introduce(boardId, board, asked)}${question}`
+      ? `${note}${introduce(boardId, board, asked)}${question}`
       : make
         ? makeRequest(plan, retell(earlier, ""), oldPatch)
-        : `${retell(earlier)}${introduce(boardId, board, asked)}${question}`;
+        : `${retell(earlier)}${note}${introduce(boardId, board, asked)}${question}`;
     try {
       const onDifferences = (title: string, differences: Work["differences"]) => {
         chat.title = title;

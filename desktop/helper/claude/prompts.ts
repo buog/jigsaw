@@ -232,6 +232,23 @@ YOU MADE IT BEFORE, on older code that has changed since. Make it again on the c
 ${oldPatch}`
     : ""
 }`;
+/** The most of an answer that was cut off to repeat, counted from its end. */
+const MAX_SEEN_CHARS = 2000;
+/** Goes before a message that Claude stopped for while it was answering. */
+export const cutAnswer = (seen: string, proposed: boolean) =>
+  `I sent this while you were still at work on my last message, and you stopped for it.${
+    seen ? ` This is what I saw of your answer: "${seen.slice(-MAX_SEEN_CHARS)}".` : ""
+  }${
+    proposed
+      ? " The change you proposed has not started. Unless I say otherwise now, propose it again, with what I say now in it."
+      : ""
+  } Respond to this first. Then finish what you were at, unless it no longer matters, and do not repeat what I saw.
+
+`;
+/** The same while it was making a change. */
+export const CUT_CHANGE = `I sent this while you were still making the change, and you stopped for it. Some files may be changed already. First respond to this in one or two short sentences, before you call any tool. Then go on until the whole change is done, with what I say now in it, also if I only ask something. Call show_steps with all of its steps, and submit_change at the end. Only if I no longer want the change: put every file back as it was, and do not call submit_change.
+
+`;
 export const describeBoard = (board: Board) => `THE BOARD
 ${board.summary}
 Groups:

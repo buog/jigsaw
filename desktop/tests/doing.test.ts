@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { tookSoFar, whileDoing } from "../src/features/chat/doing";
+import { tookSoFar, whileDoing, wroteSoFar } from "../src/features/chat/doing";
 
 it("says what goes on now, and for how long", () => {
   expect(["Read jobs.ts", "Changed a.ts", "Reading the code"].map(whileDoing)).toEqual([
@@ -12,4 +12,7 @@ it("says what goes on now, and for how long", () => {
     "18s",
     "2m 5s",
   ]);
+});
+it("says how much was written so far", () => {
+  expect([850, 1234, 12_040].map(wroteSoFar)).toEqual(["850 tokens", "1.2k tokens", "12.0k tokens"]);
 });

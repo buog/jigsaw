@@ -4,6 +4,7 @@ import {
   startsItself,
   goesOn,
   newChatId,
+  STOPPED,
   subjectOf,
   withWork,
   type ChatSummary,
@@ -16,6 +17,7 @@ import type { AskEvent, Question } from "@shared/protocol";
 import { call, streamAnswer } from "@/lib/helper";
 import { notify } from "@/lib/notify";
 import { MAKE_IT } from "./make-it";
+import { together, type Waiting } from "./waiting";
 
 /** What a question can be about: the board on screen, with the part that is open on it. */
 export type OnScreen = {
@@ -32,23 +34,14 @@ export type OnScreen = {
   /** Lets go of everything that stands out. */
   showBoard(): void;
 };
-/** A turn, with what Claude is doing, since when, and the edits it made while it works on it. */
-export type LiveTurn = Turn & { doing?: string; startedAt?: number; edits?: FileDiff[] };
-/** A message that waits until Claude is done with the one before it. */
-type Waiting = {
-  question: string;
-  files?: AttachedFile[];
-  about?: string;
-  part?: string;
-  group?: string;
-  whole?: boolean;
-  board: string;
-};
+/** A turn, with what Claude is doing, since when, the tokens it wrote and the edits it made while it works on it. */
+export type LiveTurn = Turn & { doing?: string; startedAt?: number; tokens?: number; edits?: FileDiff[] };
 /** What was typed and added but not sent. */
 export type Draft = { text: string; files: AttachedFile[] };
 export type OpenChat = {
   turns: LiveTurn[];
   busy: boolean;
+  /** Sent while Claude was at work, which is stopping for them. */
   waiting: Waiting[];
   title?: string;
   work?: Work;
@@ -139,12 +132,20 @@ export function createChats(project: string) {
       whole: whole || undefined,
       board,
     };
-    if (state.chats[id]?.busy) return change(id, ({ waiting }) => ({ waiting: [...waiting, message] }));
+    if (state.chats[id]?.busy) {
+      change(id, ({ waiting }) => ({ waiting: [...waiting, message] }));
+      // Claude looks at it now, and then goes on with what it was at.
+      return stops.get(id)?.();
+    }
     set({ openId: id });
-    void send(id, message, make);
+    void send(id, message, { make });
   }
 
-  async function send(id: string, { about, board, ...sent }: Waiting, make?: Question["make"]) {
+  async function send(
+    id: string,
+    { about, board, ...sent }: Waiting,
+    { make, cut }: Pick<Question, "make" | "cut"> = {},
+  ) {
     const { question, files } = sent;
     const making = !!make || goesOn(state.chats[id]?.work);
     change(id, ({ turns }) => ({
@@ -157,7 +158,7 @@ export function createChats(project: string) {
           about,
           answer: "",
           startedAt: Date.now(),
-          doing: making ? "Getting a copy ready" : "Reading the code",
+          doing: cut ? "Reading your message" : making ? "Getting a copy ready" : "Reading the code",
         },
       ],
     }));
@@ -175,6 +176,7 @@ export function createChats(project: string) {
         changeLast(id, (t) => ({ ...t, checklist: event.checklist, doing: undefined }));
       if (event.type === "text")
         changeLast(id, (t) => ({ ...t, answer: t.answer + event.text, doing: undefined }));
+      if (event.type === "tokens") changeLast(id, (t) => ({ ...t, tokens: event.written }));
       if (event.type === "title") change(id, () => ({ title: event.title }));
       if (event.type === "plan") changeLast(id, (t) => ({ ...t, plan: event.plan }));
       if (event.type === "work") {
@@ -190,7 +192,7 @@ export function createChats(project: string) {
       }
       if (event.type === "flow") screen!.showFlow(event.flow);
     }
-    const request = streamAnswer({ ...sent, board, chat: id, make }, receive);
+    const request = streamAnswer({ ...sent, board, chat: id, make, cut }, receive);
     stops.set(id, request.stop);
     let turn: Turn | undefined;
     try {
@@ -207,12 +209,15 @@ export function createChats(project: string) {
     void refresh().catch(() => {});
 
     const { waiting, work, title } = state.chats[id];
-    if (startsItself(turn?.plan, work)) return void send(id, { question: MAKE_IT, board }, true);
+    // Before a change starts, as they may be about that.
     if (waiting.length) {
-      change(id, () => ({ waiting: waiting.slice(1) }));
-      return void send(id, waiting[0]);
+      const { next, rest } = together(waiting);
+      change(id, () => ({ waiting: rest }));
+      if (turn?.error === STOPPED) changeLast(id, (t) => ({ ...t, error: undefined }));
+      return void send(id, next, { cut: true });
     }
-    if (turn?.error === "Stopped") return;
+    if (startsItself(turn?.plan, work)) return void send(id, { question: MAKE_IT, board }, { make: true });
+    if (turn?.error === STOPPED) return;
     notify(
       title ?? question,
       turn?.error
@@ -297,8 +302,6 @@ export function createChats(project: string) {
       changed(id, await call("push", { board: project, chat: id, copy })),
     showWork,
     stop: (id: string) => stops.get(id)?.(),
-    dropWaiting: (id: string, at: number) =>
-      change(id, ({ waiting }) => ({ waiting: waiting.filter((_, i) => i !== at) })),
     /** The parts of the board on screen, to point at. */
     parts: () => screen?.board.parts ?? NO_PARTS,
     draft,

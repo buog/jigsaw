@@ -36,13 +36,18 @@ beforeEach(async () => {
 });
 
 const code = () => readFile(path.join(root, "main.ts"), "utf8");
-async function put(chatId: string, question: string, make?: true | "again") {
+async function put(
+  chatId: string,
+  question: string,
+  make?: true | "again",
+  { cut, abort = new AbortController() }: { cut?: boolean; abort?: AbortController } = {},
+) {
   const { answerInChat } = await import("../helper/claude/chat");
   const events: AskEvent[] = [];
   const emit = (event: AskEvent) => void events.push(event);
   const turn = await answerInChat({
-    ...{ boardId: project, board, chatId, question, make, emit },
-    abort: new AbortController(),
+    ...{ boardId: project, board, chatId, question, make, cut, emit },
+    abort,
   });
   return { turn, states: events.flatMap((e) => (e.type === "work" ? e.work.state : [])) };
 }
@@ -182,4 +187,72 @@ it("is over when there was nothing to change, and keeps what there is when it br
   expect(turn.checklist?.done).toBe(1);
   expect(turn.unchanged).toBeUndefined();
   expect(states.at(-1)).toBe("stopped");
+});
+
+/** Claude at work until the person sends something else. */
+const cutsOff = (mock: typeof ask, abort: AbortController, file?: string) =>
+  mock.mockImplementationOnce(async function* ({ dir }) {
+    yield { type: "session", id: "s" };
+    yield { type: "text", text: "It starts" };
+    if (file) await writeFile(path.join(dir, "main.ts"), file);
+    abort.abort();
+    throw new Error("Aborted");
+  });
+
+it("responds to a message sent during an answer, and knows how far it was", async () => {
+  const { loadChat } = await import("../helper/storage/chats");
+  const abort = new AbortController();
+  cutsOff(ask, abort);
+  expect((await put("cut-ask", "How does it start?", undefined, { abort })).turn.error).toBe("Stopped");
+  ask.mockImplementationOnce(async function* () {
+    yield { type: "text", text: "No problem." };
+  });
+  await put("cut-ask", "Never mind", undefined, { cut: true });
+  const { question } = ask.mock.calls[1][0];
+  expect(question).toContain('what I saw of your answer: "It starts"');
+  expect(question).toMatch(/Never mind$/);
+  expect((await loadChat(project, "cut-ask"))!.turns.map(({ error }) => error)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
+it.each([
+  ["before", undefined],
+  ["after", "start()\nstart()\n"],
+])("goes on with a change when a message comes %s the first edit", async (_, file) => {
+  const chat = `cut-${file ? "after" : "before"}`;
+  const abort = new AbortController();
+  await planIt(chat);
+  cutsOff(change, abort, file);
+  await put(chat, "Make the change", true, { abort });
+  expect(await code()).toBe("start()\n");
+
+  writes("start()\nstart()\nstop()\n");
+  const { states } = await put(chat, "Stop it too", undefined, { cut: true });
+  expect(states.at(-1)).toBe("kept");
+  expect(change.mock.calls[1][0].request).toMatch(/still making the change[^]*Stop it too$/);
+  expect(change.mock.calls[1][0].dir).toBe(change.mock.calls[0][0].dir);
+  expect(await code()).toBe("start()\nstart()\nstop()\n");
+});
+
+it("asks for a proposal again if it had not started when a message came", async () => {
+  await planIt("cut-plan");
+  ask.mockImplementationOnce(async function* () {
+    yield { type: "plan", plan };
+  });
+  await put("cut-plan", "And stop it", undefined, { cut: true });
+  expect(ask.mock.calls[1][0].question).toContain("propose it again");
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("starts nothing by itself after the person pressed Stop", async () => {
+  const abort = new AbortController();
+  cutsOff(ask, abort);
+  await put("stopped", "How does it start?", undefined, { abort });
+  ask.mockImplementationOnce(async function* () {
+    yield { type: "text", text: "Fine." };
+  });
+  await put("stopped", "Something else");
+  expect(ask.mock.calls[1][0].question).toBe("Something else");
 });

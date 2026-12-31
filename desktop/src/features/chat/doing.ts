@@ -9,3 +9,7 @@ export function tookSoFar(startedAt: number, now: number) {
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
+
+/** How much Claude has written so far: "850 tokens", "1.2k tokens". */
+export const wroteSoFar = (tokens: number) =>
+  `${tokens < 1000 ? tokens : `${(tokens / 1000).toFixed(1)}k`} tokens`;

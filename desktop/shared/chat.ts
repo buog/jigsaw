@@ -16,6 +16,8 @@ export type Plan = {
 export type Checklist = { steps: string[]; done: number };
 /** Whether a change is made without asking again. Two that touch the same lines are sorted out when they are put into the folder. */
 export const startsItself = (plan?: Plan, work?: Work) => !!plan && !plan.decide && work?.state === "planned";
+/** The error of a turn that was ended early, by the person or by closing the app. */
+export const STOPPED = "Stopped";
 /** One question and its answer. */
 export type Turn = {
   question: string;

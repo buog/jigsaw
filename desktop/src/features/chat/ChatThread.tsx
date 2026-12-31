@@ -1,4 +1,4 @@
-import { ArrowDown, X } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Turn } from "@shared/chat";
 import { insideId } from "@shared/board-id";
@@ -85,6 +85,7 @@ export function ChatThread({ chats, onShow }: Props) {
               chat={openId}
               turn={turn}
               live={busy && i === turns.length - 1}
+              last={i === turns.length - 1}
               // This comes from a button, or by itself. Nobody typed it.
               unasked={turn.question === MAKE_IT}
               // Said once, until the subject changes.
@@ -120,16 +121,9 @@ export function ChatThread({ chats, onShow }: Props) {
               store={store}
             />
           )}
-          {openId &&
-            waiting.map(({ question, files }, i) => (
-              <div key={i} className="ml-auto flex max-w-[85%] items-center gap-1">
-                <IconButton icon={X} label="Do not send" onClick={() => store.dropWaiting(openId, i)} />
-                <div className="min-w-0 rounded-lg border border-dashed px-3 py-1.5 text-muted-foreground">
-                  {files && <AttachedFiles project={board} chat={null} files={files} className="py-1" />}
-                  <p className="whitespace-pre-wrap">{question}</p>
-                </div>
-              </div>
-            ))}
+          {waiting.map(({ question, files }, i) => (
+            <Message key={i} board={board} chat={null} question={question} files={files} />
+          ))}
         </div>
       </div>
       {moreBelow && (
@@ -151,31 +145,38 @@ export function ChatThread({ chats, onShow }: Props) {
 const aboutBefore = (turns: LiveTurn[], at: number) =>
   turns.slice(0, at).findLast(({ question }) => question !== MAKE_IT)?.about;
 
+type MessageProps = Pick<Turn, "question" | "files" | "about"> & { board: string; chat: string | null };
+
+function Message({ board, chat, question, files, about }: MessageProps) {
+  return (
+    <div className="ml-auto w-fit max-w-[85%] space-y-1">
+      {about && <p className="truncate text-right text-[12px] text-muted-foreground">{about}</p>}
+      {files && <AttachedFiles project={board} chat={chat} files={files} className="justify-end pb-1" />}
+      <p className="ml-auto w-fit rounded-lg bg-muted px-3 py-1.5 whitespace-pre-wrap select-text">
+        {question}
+      </p>
+    </div>
+  );
+}
+
 type TurnProps = {
   board: string;
   chat: string | null;
   turn: LiveTurn;
   live: boolean;
+  last: boolean;
   unasked: boolean;
   about?: string;
   children?: ReactNode;
 };
 
-function ChatTurn({ board, chat, turn, live, unasked, about, children }: TurnProps) {
+function ChatTurn({ board, chat, turn, live, last, unasked, about, children }: TurnProps) {
   return (
     <section className="space-y-2">
       {!unasked && (
-        <div className="ml-auto w-fit max-w-[85%] space-y-1">
-          {about && <p className="truncate text-right text-[12px] text-muted-foreground">{about}</p>}
-          {turn.files && (
-            <AttachedFiles project={board} chat={chat} files={turn.files} className="justify-end pb-1" />
-          )}
-          <p className="ml-auto w-fit rounded-lg bg-muted px-3 py-1.5 whitespace-pre-wrap select-text">
-            {turn.question}
-          </p>
-        </div>
+        <Message board={board} chat={chat} question={turn.question} files={turn.files} about={about} />
       )}
-      <Steps steps={turn.steps} checklist={turn.checklist} live={live} />
+      <Steps steps={turn.steps} checklist={turn.checklist} live={live} last={last} />
       {live && turn.edits && <Edits edits={turn.edits} />}
       {turn.plan && (
         <div className="rounded-lg border px-3 py-2 select-text">
@@ -190,6 +191,7 @@ function ChatTurn({ board, chat, turn, live, unasked, about, children }: TurnPro
           doing={turn.doing ?? (turn.answer ? "Writing" : "Working")}
           steps={turn.steps}
           startedAt={turn.startedAt}
+          tokens={turn.tokens}
         />
       )}
       {children}

@@ -1,17 +1,21 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PuzzlePieces } from "../drawing/PuzzlePieces";
-import { tookSoFar, whileDoing } from "./doing";
+import { tookSoFar, whileDoing, wroteSoFar } from "./doing";
 
-type Props = { doing: string; steps?: string[]; startedAt: number };
+type Props = { doing: string; steps?: string[]; startedAt: number; tokens?: number };
 
-/** Shows that Claude is at work: with what, and for how long. It opens into what it did so far. */
-export function LiveLine({ doing, steps = [], startedAt }: Props) {
+/** Shows that Claude is at work: with what, for how long, and how much it wrote. It opens into what it did so far. */
+export function LiveLine({ doing, steps = [], startedAt, tokens }: Props) {
+  // A screen reader need not hear the numbers.
   const label = (
     <>
       <PuzzlePieces className="size-4 shrink-0" />
       <span className="animate-shimmer truncate">{whileDoing(doing)}</span>
-      <Seconds since={startedAt} />
+      <span aria-hidden="true" className="shrink-0 tabular-nums">
+        <Seconds since={startedAt} />
+        {!!tokens && ` · ${wroteSoFar(tokens)}`}
+      </span>
     </>
   );
   const line = "flex w-fit max-w-full items-center gap-2 text-[13px] text-muted-foreground";
@@ -35,16 +39,12 @@ export function LiveLine({ doing, steps = [], startedAt }: Props) {
   );
 }
 
-/** Counts by itself, so that the rest is not drawn again each second. A screen reader need not hear it. */
+/** Counts by itself, so that the rest is not drawn again each second. */
 function Seconds({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return (
-    <span aria-hidden="true" className="shrink-0 tabular-nums">
-      {tookSoFar(since, now)}
-    </span>
-  );
+  return tookSoFar(since, now);
 }

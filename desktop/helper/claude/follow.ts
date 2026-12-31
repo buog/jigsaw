@@ -75,6 +75,9 @@ export async function* follow(
   shown: AskEvent[],
 ): AsyncGenerator<AskEvent> {
   let started = false;
+  let written = 0;
+  /** What was written before the message that is coming in, as each message counts from zero. */
+  let writtenBefore = 0;
   for await (const message of messages) {
     if (message.type === "system" && message.subtype === "init")
       yield { type: "session", id: message.session_id };
@@ -87,6 +90,11 @@ export async function* follow(
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
         started = true;
         yield { type: "text", text: event.delta.text };
+      }
+      if (event.type === "message_start") writtenBefore = written;
+      if (event.type === "message_delta") {
+        written = writtenBefore + event.usage.output_tokens;
+        yield { type: "tokens", written };
       }
     }
     for (const file of filesReadIn(root, message))

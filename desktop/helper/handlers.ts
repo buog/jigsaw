@@ -214,7 +214,10 @@ export const handlers: Handlers = {
   commit: commitWork,
   push: pushWork,
 
-  async ask({ board: boardId, chat: chatId, question, files = [], part, group, whole, make }, { id, emit }) {
+  async ask(
+    { board: boardId, chat: chatId, question, files = [], part, group, whole, make, cut },
+    { id, emit },
+  ) {
     const board = await loadBoard(boardId);
     if (!board) throw new Error("This board no longer exists.");
     const problem = attachedProblem(files);
@@ -232,6 +235,7 @@ export const handlers: Handlers = {
         group: board.groups.find((g) => g.id === group),
         whole,
         make,
+        cut,
         abort,
         emit,
       });

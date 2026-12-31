@@ -129,6 +129,8 @@ export type Question = {
   whole?: boolean;
   /** Has the planned change made. "again" starts over from the code as it is now. */
   make?: true | "again";
+  /** Sent while Claude was at work, which stopped for it. */
+  cut?: boolean;
 };
 /** A change from a chat: the one in this copy, or else the latest. */
 export type WhichChange = { board: string; chat: string; copy?: string };
@@ -157,4 +159,6 @@ export type AskEvent =
   /** Plays this now. */
   | { type: "flow"; flow: Flow }
   | { type: "text"; text: string }
+  /** How many tokens Claude has written so far for this answer, without those it read. */
+  | { type: "tokens"; written: number }
   | { type: "error"; message: string };
