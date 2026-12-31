@@ -59,6 +59,10 @@ export function ChatThread({ chats, onShow }: Props) {
     setMoreBelow(!following.current && fromEnd(now) > 0);
   }
   useLayoutEffect(toEnd, [turns.length, waiting.length]);
+  // The line that says what Claude does makes way for how it ended. For a moment the text is shorter, which moves it up.
+  useLayoutEffect(() => {
+    if (following.current) toEnd();
+  }, [busy]);
   useEffect(() => {
     // Also sees a wider panel, a taller box to type in, and code that opens in an answer.
     const sizes = new ResizeObserver(() => following.current && toEnd());

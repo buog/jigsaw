@@ -13,7 +13,13 @@ export function useChats(project: string) {
   const { chats } = state;
   // Whatever Claude is busy with says so, also a question.
   const all = useMemo(
-    () => state.all.map((chat) => (chats[chat.id]?.busy ? { ...chat, work: "making" as const } : chat)),
+    () =>
+      state.all.map((chat) => {
+        const { busy, stopping } = chats[chat.id] ?? {};
+        if (busy) return { ...chat, work: "making" as const };
+        // It is about to be.
+        return stopping && chat.work === "making" ? { ...chat, work: "stopped" as const } : chat;
+      }),
     [state.all, chats],
   );
   return { ...state, all, store, project, chat: (state.openId && state.chats[state.openId]) || NONE };

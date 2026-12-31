@@ -16,6 +16,7 @@ import { historyTools } from "./history-tools";
 import { messageWith } from "./message";
 import { answerPrompt, describeBoard } from "./prompts";
 import { sessionIn } from "./session";
+import { untilStopped } from "./stopping";
 
 type Question = {
   root: string;
@@ -39,29 +40,35 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
   const shown: AskEvent[] = [];
   const emit = (event: AskEvent) => void shown.push(event);
   const { answerWith } = await loadSettings();
-  const messages = query({
-    prompt: messageWith(question, files),
-    options: {
-      ...(await sessionIn({
-        root,
-        model: answerWith,
-        system: `${answerPrompt(canChange, !!trying)}\n\n${describeBoard(board)}`,
-        tools: [
-          lightUpTool(board, emit),
-          ...historyTools(root, emit),
-          // A table map has no flows.
-          ...(board.map ? [] : flowTools(root, board, emit)),
-          ...(canChange ? [planTool(board, emit), commitTool(root, toCommit, emit)] : []),
-          ...(canChange ? [trying ? checkTool(trying) : askToCheckTool(emit)] : []),
-        ],
-        abort,
-      })),
-      effort: "medium",
-      maxTurns: 60,
-      includePartialMessages: true,
-      resume: session,
-    },
+  const setup = await sessionIn({
+    root,
+    model: answerWith,
+    system: `${answerPrompt(canChange, !!trying)}\n\n${describeBoard(board)}`,
+    tools: [
+      lightUpTool(board, emit),
+      ...historyTools(root, emit),
+      // A table map has no flows.
+      ...(board.map ? [] : flowTools(root, board, emit)),
+      ...(canChange ? [planTool(board, emit), commitTool(root, toCommit, emit)] : []),
+      ...(canChange ? [trying ? checkTool(trying) : askToCheckTool(emit)] : []),
+    ],
+    abort,
   });
+  const messages = untilStopped(
+    (kill) =>
+      query({
+        prompt: messageWith(question, files),
+        options: {
+          ...setup,
+          abortController: kill,
+          effort: "medium",
+          maxTurns: 60,
+          includePartialMessages: true,
+          resume: session,
+        },
+      }),
+    abort.signal,
+  );
   let planned = false;
   for await (const event of follow(messages, root, shown)) {
     // A proposal says it all. Claude likes to add that there is one.

@@ -19,6 +19,7 @@ import { follow, said, stepsTool } from "./follow";
 import { messageWith } from "./message";
 import { describeBoard, changePrompt } from "./prompts";
 import { sessionIn } from "./session";
+import { untilStopped } from "./stopping";
 
 /** After this many tries, what the code does back up is shown. */
 const MAX_TRIES = 3;
@@ -85,27 +86,33 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
     },
   );
   const { answerWith } = await loadSettings();
-  const messages = query({
-    prompt: messageWith(request, attached),
-    options: {
-      ...(await sessionIn({
-        root: dir,
-        model: answerWith,
-        system: `${changePrompt(!!trying)}\n\n${describeBoard(board)}`,
-        tools: [
-          showSteps,
-          remove,
-          trying ? checkTool(trying, task.onTests) : askToCheckTool((event) => shown.push(event)),
-          finish,
-        ],
-        abort,
-        editable: true,
-      })),
-      effort: "high",
-      maxTurns: 200,
-      includePartialMessages: true,
-      resume: session,
-    },
+  const setup = await sessionIn({
+    root: dir,
+    model: answerWith,
+    system: `${changePrompt(!!trying)}\n\n${describeBoard(board)}`,
+    tools: [
+      showSteps,
+      remove,
+      trying ? checkTool(trying, task.onTests) : askToCheckTool((event) => shown.push(event)),
+      finish,
+    ],
+    abort,
+    editable: true,
   });
+  const messages = untilStopped(
+    (kill) =>
+      query({
+        prompt: messageWith(request, attached),
+        options: {
+          ...setup,
+          abortController: kill,
+          effort: "high",
+          maxTurns: 200,
+          includePartialMessages: true,
+          resume: session,
+        },
+      }),
+    abort.signal,
+  );
   yield* follow(messages, dir, shown);
 }

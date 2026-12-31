@@ -42,6 +42,8 @@ export type Draft = { text: string; files: AttachedFile[] };
 export type OpenChat = {
   turns: LiveTurn[];
   busy: boolean;
+  /** Stopped by the person. It looks so at once, and what is sent now goes out when Claude has let go. */
+  stopping?: boolean;
   /** Sent while Claude was at work, which is stopping for them. */
   waiting: Waiting[];
   title?: string;
@@ -134,7 +136,7 @@ export function createChats(project: string) {
       whole: whole || undefined,
       board,
     };
-    if (state.chats[id]?.busy) {
+    if (state.chats[id]?.busy || state.chats[id]?.stopping) {
       change(id, ({ waiting }) => ({ waiting: [...waiting, message] }));
       // Claude looks at it now, and then goes on with what it was at.
       return stops.get(id)?.();
@@ -166,6 +168,8 @@ export function createChats(project: string) {
     }));
     let lit = "";
     function receive(event: AskEvent) {
+      // Where its change stands still matters.
+      if (state.chats[id].stopping && event.type !== "work") return;
       if (event.type === "progress")
         changeLast(id, (t) => ({
           ...t,
@@ -206,7 +210,8 @@ export function createChats(project: string) {
       changeLast(id, (t) => ({ ...t, doing: undefined, error: errorMessage(e) }));
     }
     stops.delete(id);
-    change(id, () => ({ busy: false }));
+    const { stopping } = state.chats[id];
+    change(id, () => ({ busy: false, stopping: false }));
     // An answer about something else must not bring back a change from before it.
     if (turn?.plan || turn?.made) showWork(id);
     void refresh().catch(() => {});
@@ -216,9 +221,11 @@ export function createChats(project: string) {
     if (waiting.length) {
       const { next, rest } = together(waiting);
       change(id, () => ({ waiting: rest }));
-      if (turn?.error === STOPPED) changeLast(id, (t) => ({ ...t, error: undefined }));
-      return void send(id, next, { cut: true });
+      if (turn?.error === STOPPED && !stopping) changeLast(id, (t) => ({ ...t, error: undefined }));
+      // After Stop, Claude does not go on with what it was at.
+      return void send(id, next, { cut: !stopping });
     }
+    if (stopping) return;
     if (startsItself(turn?.plan, work)) return void send(id, { question: MAKE_IT, board }, { make: true });
     if (turn?.error === STOPPED) return;
     notify(
@@ -229,6 +236,15 @@ export function createChats(project: string) {
           ? SAYS[work.state]
           : "Claude answered",
     );
+  }
+
+  /** Ends an answer. It takes Claude a moment to let go, which the person need not wait for. */
+  function stop(id: string) {
+    const end = stops.get(id);
+    if (!end) return;
+    end();
+    changeLast(id, (t) => ({ ...t, doing: undefined, error: STOPPED }));
+    change(id, () => ({ busy: false, stopping: true }));
   }
 
   /** Shows a new state in the list at once, before it is read again. */
@@ -323,7 +339,7 @@ export function createChats(project: string) {
     push: async (id: string, copy?: string) =>
       changed(id, await call("push", { board: project, chat: id, copy })),
     showWork,
-    stop: (id: string) => stops.get(id)?.(),
+    stop,
     /** The parts of the board on screen, to point at. */
     parts: () => screen?.board.parts ?? NO_PARTS,
     draft,
