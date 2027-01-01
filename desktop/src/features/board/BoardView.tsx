@@ -121,6 +121,12 @@ export function BoardView(props: Props) {
     else leave(1);
   }
 
+  /** Lets go of what is open, and after that leaves the part this is the inside of. */
+  function clickAway(isOutside: boolean) {
+    if (controls.focused) controls.goBack();
+    else if (isOutside) leave(1);
+  }
+
   /** Selects what was clicked, or lets go of it, with the panel there to explain it. */
   function explain(isSelected: boolean, toggle: () => void) {
     panel.onTab("details");
@@ -183,7 +189,7 @@ export function BoardView(props: Props) {
             onSelectGroup={(clicked) => {
               explain(clicked === state.group, () => controls.toggleGroup(clicked));
             }}
-            onClickAway={() => controls.focused && controls.goBack()}
+            onClickAway={clickAway}
             onOpen={open}
             onStop={stop}
             onLeave={leave}

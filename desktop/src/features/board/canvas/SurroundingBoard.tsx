@@ -50,6 +50,7 @@ export function SurroundingBoard({ surrounding, paths, title, onLeave }: Props) 
           ))}
       </div>
       <div
+        data-open-panel
         className="absolute flex items-start gap-1.5 rounded-2xl border bg-background px-7 pt-3 text-[13px] font-medium whitespace-nowrap"
         style={boxStyle(layout.parts[openPart])}
       >

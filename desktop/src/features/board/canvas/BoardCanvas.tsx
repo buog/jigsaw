@@ -52,8 +52,8 @@ type Props = {
   onStop(partId: string): void;
   /** Go out this many levels, to the part that was clicked there. */
   onLeave(levels: number, part: string): void;
-  /** Empty space was clicked. */
-  onClickAway(): void;
+  /** Empty space was clicked, in the open panel or outside it. */
+  onClickAway(outside: boolean): void;
   onStep(step: number): void;
   onEnd(): void;
 };
