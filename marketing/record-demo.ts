@@ -1,6 +1,7 @@
 /**
- * Saves a project from the app for the demo on the website: its board, the insides that are drawn, the files they
- * quote, and real answers to the questions the board suggests. Asking them uses Claude.
+ * Saves a project from the app for the demo on the website: its board, the insides that are drawn, and real answers to
+ * the questions the board suggests. Asking them uses Claude. The files they quote are only saved if they are not on
+ * GitHub, where the demo gets them otherwise.
  *
  *   bun marketing/record-demo.ts <helper program> <data folder> <board id> <id in projects.ts>
  */
@@ -84,6 +85,7 @@ await Promise.all(
     // Quotes on a board are checked, but an answer can have a wrong path in it. That needs correcting by hand.
     const text = await call("file", { board: root, path: file }).catch(() => null);
     if (text === null) return console.warn(`Not in the code, so correct it in demo.json: ${file}`);
+    if (boards[0].board.repo.includes("/")) return;
     const to = join(out, "files", `${file}.txt`);
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, text);
