@@ -3,7 +3,8 @@ import type { Board } from "@shared/board";
 import type { Change } from "@shared/changes";
 import { ListRow } from "@/components/ListRow";
 import { Section } from "@/components/Section";
-import { byPeriod } from "@/lib/day";
+import { agoOf, byPeriod, momentOf } from "@/lib/day";
+import { useNow } from "@/lib/useNow";
 import { ChangeLink } from "./ChangeLink";
 import { ChangeDetails } from "./ChangeDetails";
 import type { Comparison } from "./useComparison";
@@ -25,7 +26,8 @@ type Props = {
 /** What was committed or merged, newest first and by when it was, with what is new on top. One of them can be open. */
 export function ChangeList(props: Props) {
   const { fresh, earlier, boardId, site, board, comparison, onCompare, onClose } = props;
-  const groups = [...(fresh.length ? [{ title: "New", items: fresh }] : []), ...byPeriod(earlier)];
+  const now = useNow();
+  const groups = [...(fresh.length ? [{ title: "New", items: fresh }] : []), ...byPeriod(earlier, now)];
   if (!groups.length) return null;
   return (
     <div className="space-y-4">
@@ -46,7 +48,16 @@ export function ChangeList(props: Props) {
                       title={change.commits?.join("\n")}
                       onClick={() => (open ? onClose() : onCompare(sha, parts))}
                     >
-                      <span className="min-w-0 flex-1 wrap-break-word">{change.title}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block wrap-break-word">{change.title}</span>
+                        <time
+                          className="text-[11px] text-muted-foreground"
+                          dateTime={change.at}
+                          title={momentOf(change.at)}
+                        >
+                          {agoOf(change.at, now)}
+                        </time>
+                      </span>
                     </ListRow>
                     <ChangeLink board={boardId} change={change} online={!!site && !change.local} />
                   </div>
