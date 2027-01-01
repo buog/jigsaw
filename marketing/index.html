@@ -60,25 +60,18 @@
     <main>
       <figure>
         <div class="wide">
-          <h2 class="live">Try it right here. Click any part.</h2>
-          <div id="picker" class="live" role="group" aria-label="Project to look at"></div>
+          <h2>
+            <span class="live">Try it right here. Click any part.</span>
+            <span class="recorded">See how they work inside.</span>
+          </h2>
+          <div id="picker" role="group" aria-label="Project to look at"></div>
           <div class="window">
             <iframe id="demo" src="/demo/" title="Jigsaw, showing its own code" loading="lazy"></iframe>
           </div>
-          <img
-            class="still"
-            src="./flow.gif"
-            width="900"
-            height="711"
-            loading="lazy"
-            alt="A flow playing across a board, one step at a time"
-          />
+          <video id="recording" class="recorded" muted loop playsinline preload="none"></video>
           <figcaption>
-            <span id="about" class="live"
-              >This is the real app, showing its own code. The drawing and the answers were saved
-              earlier.</span
-            >
-            <span class="recorded">Jigsaw, showing its own code.</span>
+            <span id="about">This is the real app, showing its own code.</span>
+            <span class="recorded">On a computer you can click through it yourself.</span>
           </figcaption>
         </div>
       </figure>

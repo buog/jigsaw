@@ -154,7 +154,24 @@ figure h2 {
 #picker:empty {
   display: none;
 }
+#picker :is(svg, img),
+#about svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+#about a:has(svg) {
+  white-space: nowrap;
+}
+#about svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.1em;
+}
 #picker button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   padding: 10px 18px;
   border: 0;
   clip-path: polygon(0 6%, 100% 0, 98% 100%, 2% 94%);
@@ -186,7 +203,6 @@ iframe {
   height: 100%;
   border: 0;
 }
-.still,
 .recorded {
   display: none;
 }
@@ -325,18 +341,21 @@ footer .wide {
     font-size: 20px;
   }
   .window,
-  #picker,
   .live {
     display: none;
   }
-  .still,
   .recorded {
     display: block;
   }
-  .still {
+  #recording {
     width: 100%;
-    height: auto;
-    border-radius: 10px;
+    max-width: 430px;
+    aspect-ratio: 390 / 560;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px #fff3;
+  }
+  figcaption .recorded {
+    margin-top: 10px;
   }
   .wide {
     width: calc(100% - 40px);

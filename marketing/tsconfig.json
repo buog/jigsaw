@@ -7,5 +7,5 @@
       "@shared/*": ["../desktop/shared/*"]
     }
   },
-  "include": ["demo", "src", "record-demo.ts", "vite.config.ts"]
+  "include": ["demo", "src", "record-demo.ts", "record-phone.ts", "vite.config.ts"]
 }
