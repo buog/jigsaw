@@ -30,6 +30,7 @@ import { catchUp, goToBranch, newsOf, openChange } from "./drawing/news";
 import {
   deleteBoards,
   drawnInside,
+  isDamaged,
   listRepositories,
   loadBoard,
   outerBoards,
@@ -65,6 +66,9 @@ function drawNow(id: string) {
   if (!isInside(id)) void done.then(() => drawPartsOf(id)).catch(() => {});
 }
 
+/** Also true for a damaged one, which is only drawn again when a person says so. */
+const hasBoard = async (id: string) => !!(await loadBoard(id)) || (await isDamaged(id));
+
 const answering = new Map<number, AbortController>();
 
 export const handlers: Handlers = {
@@ -73,13 +77,13 @@ export const handlers: Handlers = {
   async open({ repo }) {
     const id = parseRepo(repo);
     if (!id) throw new Error("Enter a GitHub repository, such as vercel/swr or its link.");
-    if (!(await loadBoard(id))) drawNow(id);
+    if (!(await hasBoard(id))) drawNow(id);
     return id;
   },
 
   async openFolder({ path }) {
     const id = await addFolder(path);
-    if (!(await loadBoard(id))) drawNow(id);
+    if (!(await hasBoard(id))) drawNow(id);
     return id;
   },
 
@@ -117,7 +121,7 @@ export const handlers: Handlers = {
     if (again && !known?.map) drawNow(board);
     else if (known) dismissFailure(board);
     // After a failure, show why and let the person decide whether to try again.
-    else if (getJob(board)?.state !== "failed") drawNow(board);
+    else if (getJob(board)?.state !== "failed" && !(await isDamaged(board))) drawNow(board);
     return null;
   },
 
@@ -185,13 +189,16 @@ export const handlers: Handlers = {
   async progress({ board }) {
     // The board is saved before its job ends, so look at the job first.
     const job = getJob(board);
-    return { job, drawn: (await loadBoard(board)) !== null };
+    return { job, drawn: await hasBoard(board) };
   },
 
   async status({ board }) {
+    const job = getJob(board);
+    const found = await loadBoard(board);
     return {
-      job: getJob(board),
-      board: await loadBoard(board),
+      job,
+      board: found,
+      damaged: !found && (await isDamaged(board)),
       outer: await outerBoards(board),
       drawnInside: await drawnInside(board),
       drawingInside: drawingInside(board),

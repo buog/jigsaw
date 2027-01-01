@@ -49,6 +49,12 @@ export function useNavigation() {
 }
 export type Navigation = ReturnType<typeof useNavigation>;
 
+/** Forgets where the person left off, so the window opens on the home screen next. */
+export function startAtHome() {
+  sessionStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(PROJECT_KEY);
+}
+
 /** Opens where the person left off. The very first time, that is the home screen. */
 function restore(): History {
   const saved = read<History>(sessionStorage, STORAGE_KEY);

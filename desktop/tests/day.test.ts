@@ -5,7 +5,7 @@ const at = (year: number, month: number, day: number) => ({
   at: new Date(year, month - 1, day, 9).toISOString(),
 });
 const titles = (now: Date, ...items: { at: string }[]) =>
-  byPeriod(items, now).map(({ title, items }) => `${title} ${items.length}`);
+  byPeriod(items, now).map((group) => `${group.title} ${group.items.length}`);
 
 it("puts things under the day, the week or the month they are from", () => {
   const wednesday = new Date(2026, 11, 30, 12);

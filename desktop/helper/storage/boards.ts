@@ -1,8 +1,9 @@
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { Board } from "../../shared/board";
-import { ALL_TABLES, isBoardId, isInside, parentOf } from "../../shared/board-id";
+import { ALL_TABLES, isBoardId, isInside, parentOf, projectName, repoOf } from "../../shared/board-id";
 import { namedAfterPart } from "../../shared/inside";
 import type { BoardSummary, OuterBoard } from "../../shared/protocol";
+import { isBoard } from "../../shared/saved-board";
 import type { PartTables } from "../../shared/tables";
 import { codeRoot, folderOf } from "./folders";
 import { BOARDS_DIR, boardFile } from "./paths";
@@ -45,12 +46,22 @@ export async function tablesOf(id: string, partId: string): Promise<PartTables |
 }
 
 async function savedBoard(id: string): Promise<Board | null> {
+  const saved = await readBoard(id);
+  return saved === "damaged" ? null : saved;
+}
+
+/** Null if it was never drawn. */
+async function readBoard(id: string): Promise<Board | "damaged" | null> {
   try {
-    return JSON.parse(await readFile(boardFile(id), "utf8")) as Board;
-  } catch {
-    return null;
+    const saved: unknown = JSON.parse(await readFile(boardFile(id), "utf8"));
+    return isBoard(saved) ? saved : "damaged";
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? null : "damaged";
   }
 }
+
+/** Whether a board was drawn but cannot be read. Drawing it again costs usage, so the person is asked first. */
+export const isDamaged = async (id: string) => isBoardId(id) && (await readBoard(id)) === "damaged";
 
 /** Written to one side first, so a crash never leaves half a board. */
 export async function saveBoard(id: string, board: Board) {
@@ -65,12 +76,26 @@ export async function listRepositories(): Promise<BoardSummary[]> {
   const all = await Promise.all(
     ids.map(async (id) => {
       const board = await loadBoard(id);
-      if (!board) return null;
+      if (!board) return damagedProject(id);
       const { repo, name, summary, madeAt } = board;
       return { id, repo, name, summary, madeAt, folder: await folderOf(id) };
     }),
   );
   return all.filter((b) => b !== null).sort((a, b) => b.madeAt.localeCompare(a.madeAt));
+}
+
+/** Stays in the list, so that it can be drawn again or removed. */
+async function damagedProject(id: string): Promise<BoardSummary | null> {
+  const file = await stat(boardFile(id)).catch(() => null);
+  if (!file || !isBoardId(id)) return null;
+  return {
+    id,
+    repo: repoOf(id),
+    name: projectName(id),
+    summary: "The saved board is damaged.",
+    madeAt: file.mtime.toISOString(),
+    folder: await folderOf(id),
+  };
 }
 
 /** The boards this one is inside of, nearest first. */

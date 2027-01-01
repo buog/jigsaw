@@ -3,7 +3,7 @@ import { pathTo } from "../navigation/path";
 import type { OnScreen } from "../chat/chat-store";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardView } from "./BoardView";
-import { DrawingFailed, DrawingInProgress } from "../drawing/DrawingPage";
+import { BoardDamaged, DrawingFailed, DrawingInProgress } from "../drawing/DrawingPage";
 import { useDrawings } from "../drawing/useDrawings";
 import type { ProjectNews } from "../news/useNews";
 import type { PanelState } from "./SidePanel";
@@ -27,10 +27,11 @@ type Props = {
 /** One board, whether it is ready, still being drawn, or failed. */
 export function BoardScreen(props: Props) {
   const { id, navigation, onScreen, panel, news, resume, roomBelow, covered } = props;
-  const { board, outer, drawnInside, drawingInside, job, error } = useBoard(id, news.updating);
+  const { board, damaged, outer, drawnInside, drawingInside, job, error } = useBoard(id, news.updating);
   const drawings = useDrawings();
   const { names } = navigation.place;
   const name = names[names.length - 1];
+  const redraw = () => void drawings.redraw({ id, names });
   const path = pathTo(names, (level) => navigation.goToLevel(level));
 
   if (board)
@@ -56,9 +57,11 @@ export function BoardScreen(props: Props) {
     <div className="relative h-full">
       <TitleBar navigation={navigation} crumbs={path} empty={covered} showsDrawing />
       {error ? (
-        <DrawingFailed name={name} reason={error} onRetry={() => void drawings.redraw({ id, names })} />
+        <DrawingFailed name={name} reason={error} onRetry={redraw} />
+      ) : job ? (
+        <DrawingInProgress boardId={id} name={name} job={job} />
       ) : (
-        job && <DrawingInProgress boardId={id} name={name} job={job} />
+        damaged && <BoardDamaged name={name} onDraw={redraw} />
       )}
     </div>
   );

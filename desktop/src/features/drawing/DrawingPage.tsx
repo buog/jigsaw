@@ -38,6 +38,21 @@ export function DrawingFailed({ name, reason, onRetry }: { name: string; reason:
   );
 }
 
+/** Asks first, since drawing uses the person's Claude usage. */
+export function BoardDamaged({ name, onDraw }: { name: string; onDraw(): void }) {
+  return (
+    <Centered>
+      <p className="font-medium">Could not open {name}</p>
+      <p role="alert" className="text-muted-foreground">
+        The saved board is damaged. Claude can draw it again, which uses your Claude usage.
+      </p>
+      <Button size="sm" onClick={onDraw}>
+        Draw again
+      </Button>
+    </Centered>
+  );
+}
+
 const Centered = ({ children }: { children: ReactNode }) => (
   <main className="flex h-full flex-col items-center justify-center text-center animate-in fade-in">
     <div className="w-[380px] max-w-[calc(100%-32px)] space-y-3">{children}</div>
