@@ -348,7 +348,7 @@ function introduce(boardId: string, board: Board, { part, group, whole }: Pointe
 const MAX_RETOLD_CHARS = 20_000;
 
 /** What was said before, for a Claude that was not there. */
-export function retell(turns: Turn[], next = "My next question:\n\n") {
+function retell(turns: Turn[], next = "My next question:\n\n") {
   if (!turns.length) return "";
   const said = turns.map(
     ({ question, files, about, answer, offer, next: asked, plan }) =>

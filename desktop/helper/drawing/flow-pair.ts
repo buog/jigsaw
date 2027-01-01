@@ -1,5 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import type { Board, Flow } from "../../shared/board";
 import type { Change } from "../../shared/changes";
 import { parseDiff, type FileDiff } from "../../shared/diff";
@@ -12,27 +10,20 @@ import {
 import { COMPARE_FLOWS, compareRequest } from "../claude/prompts";
 import { askFor } from "../claude/submit";
 import { cut, fileAt, MAX_PATCH_CHARS } from "../storage/commits";
+import { readJson, writeJson } from "../storage/json-file";
 import { explainedFile } from "../storage/paths";
 import { explain, find, nameOf, readChange } from "./explain";
 import { brokenFlowPair } from "./rules";
+import { shareWork } from "./share-work";
 import { verifyFlow } from "./verify";
 
-const working = new Map<string, Promise<FlowPair>>();
-
 /** How something went before a change and how it goes since. Made by Claude once, and then kept. */
-export function flowPairOf(boardId: string, sha: string): Promise<FlowPair> {
-  const key = `${boardId} ${sha}`;
-  const started = working.get(key) ?? work(boardId, sha).finally(() => working.delete(key));
-  working.set(key, started);
-  return started;
-}
+export const flowPairOf = shareWork(work);
 
 async function work(boardId: string, sha: string) {
   const [board, change] = await find(boardId, sha);
   const file = explainedFile(boardId, `${nameOf(change)}-flows`);
-  const kept = await readFile(file, "utf8")
-    .then((text) => JSON.parse(text) as FlowPair)
-    .catch(() => null);
+  const kept = await readJson<FlowPair>(file);
   // The board may have been drawn again since, with other parts.
   if (kept && fits(board, kept.before) && fits(board, kept.now)) return kept;
 
@@ -40,8 +31,7 @@ async function work(boardId: string, sha: string) {
   if (!watch) throw new Error("There is nothing to watch in this change.");
   const { root, patch } = await readChange(boardId, board, change);
   const pair = await askClaude({ root, board, change, patch, title: watch, differences });
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify(pair));
+  await writeJson(file, pair);
   return pair;
 }
 

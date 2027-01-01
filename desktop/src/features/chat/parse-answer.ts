@@ -4,9 +4,9 @@ export type Inline =
   | { type: "reference"; file: string; line: number }
   | { type: "link"; text: string; url: string };
 /** Code between fences. The language is what was written after the first one. */
-export type Fence = { type: "fence"; text: string; language?: string };
+type Fence = { type: "fence"; text: string; language?: string };
 /** An item can hold code of its own, and go on after it. */
-export type Item = { depth: number; content: Inline[]; more?: (Fence | Paragraph)[] };
+type Item = { depth: number; content: Inline[]; more?: (Fence | Paragraph)[] };
 type Paragraph = { type: "paragraph"; content: Inline[] };
 export type Block =
   | Paragraph

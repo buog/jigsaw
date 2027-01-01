@@ -48,7 +48,7 @@ export type Turn = {
   place?: Place;
   error?: string;
 };
-export type Place = { id: string; names: string[] };
+type Place = { id: string; names: string[] };
 
 /** A change to the code from a chat. Claude makes it in a copy, and it goes into the person's folder once it is done. */
 export type Work = {

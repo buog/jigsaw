@@ -1,5 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import type { z } from "zod";
 import type { Board } from "../../shared/board";
 import { rootId } from "../../shared/board-id";
@@ -12,19 +10,14 @@ import { askFor } from "../claude/submit";
 import { loadBoard } from "../storage/boards";
 import { changedIn, cut, filesAddedIn, MAX_PATCH_CHARS } from "../storage/commits";
 import { codeRoot } from "../storage/folders";
+import { readJson, writeJson } from "../storage/json-file";
 import { explainedFile } from "../storage/paths";
 import { changesOf } from "./changes";
 import { brokenDifferences, brokenWatch, mayBeWatched } from "./rules";
-
-const working = new Map<string, Promise<Explained>>();
+import { shareWork } from "./share-work";
 
 /** What a change made different on a board, part by part. Worked out by Claude once, and then kept. */
-export function explain(boardId: string, sha: string): Promise<Explained> {
-  const key = `${boardId} ${sha}`;
-  const started = working.get(key) ?? work(boardId, sha).finally(() => working.delete(key));
-  working.set(key, started);
-  return started;
-}
+export const explain = shareWork(work);
 
 /** The code of a change. Files that the board quotes come first. */
 export async function changedCode(boardId: string, sha: string): Promise<string> {
@@ -39,9 +32,7 @@ type Kept = { version: number } & Explained;
 async function work(boardId: string, sha: string): Promise<Explained> {
   const [board, change] = await find(boardId, sha);
   const file = explainedFile(boardId, nameOf(change));
-  const kept = await readFile(file, "utf8")
-    .then((text) => JSON.parse(text) as Kept)
-    .catch(() => null);
+  const kept = await readJson<Kept>(file);
   // The board may have been drawn again since, with other parts.
   const fits = kept?.version === VERSION && kept.differences.every(({ part }) => has(board, part));
   if (fits) return { differences: kept.differences, watch: kept.watch };
@@ -53,8 +44,7 @@ async function work(boardId: string, sha: string): Promise<Explained> {
     .filter((p) => !["person", "model"].includes(p.kind) && p.proof.every(({ file: f }) => made.has(f)))
     .map(({ id }) => id);
   const explained = patch ? await askClaude({ root, board, change, patch, newParts }) : { differences: [] };
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify({ version: VERSION, ...explained } satisfies Kept));
+  await writeJson(file, { version: VERSION, ...explained } satisfies Kept);
   return explained;
 }
 /** A change of several commits can still grow. */
