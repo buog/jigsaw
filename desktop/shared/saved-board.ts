@@ -13,6 +13,7 @@ const SavedBoard = z.object({
   name: z.string(),
   summary: z.string(),
   questions: z.array(z.string()),
+  map: z.enum(["main", "all"]).optional(),
   groups: z.array(z.object({ id: z.string(), label: z.string() })),
   parts: z.array(
     z.object({
@@ -43,6 +44,7 @@ const SavedBoard = z.object({
           focus: z.array(z.string()),
           moves: z.array(z.object({ wire: z.string(), label: z.string() })),
           lines: z.array(z.object({ part: z.string(), text: z.string(), after: z.number() })),
+          fills: z.array(z.object({ part: z.string(), to: z.number(), after: z.number() })).optional(),
           proof: Found,
         }),
       ),
@@ -51,4 +53,26 @@ const SavedBoard = z.object({
 });
 
 /** Whether this is a whole board, and not one that was damaged on disk. */
-export const isBoard = (saved: unknown): saved is Board => SavedBoard.safeParse(saved).success;
+export function isBoard(saved: unknown): saved is Board {
+  const { data } = SavedBoard.safeParse(saved);
+  return !!data && fitsTogether(data);
+}
+
+/** Whether everything that is pointed at is there. A wire to a part that is missing has no place to go. */
+function fitsTogether({ map, groups, parts, wires, flows }: z.infer<typeof SavedBoard>) {
+  const groupIds = new Set(groups.map(({ id }) => id));
+  const partIds = new Set(parts.map(({ id }) => id));
+  const wireIds = new Set(wires.map(({ id }) => id));
+  const steps = flows.flatMap((flow) => flow.steps);
+  return (
+    // The tables on a map need no group.
+    (!!map || parts.every(({ group }) => groupIds.has(group))) &&
+    wires.every(({ from, to }) => partIds.has(from) && partIds.has(to)) &&
+    steps.every(
+      ({ focus, moves, lines, fills = [] }) =>
+        focus.every((part) => partIds.has(part)) &&
+        moves.every(({ wire }) => wireIds.has(wire)) &&
+        [...lines, ...fills].every(({ part }) => partIds.has(part)),
+    )
+  );
+}

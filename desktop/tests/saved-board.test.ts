@@ -36,6 +36,22 @@ it("turns down what would break the window", () => {
   expect(isBoard({ ...board, flows: null })).toBe(false);
   expect([null, "board", []].map(isBoard)).toEqual([false, false, false]);
 });
+it("turns down a board that points at something that is not there", () => {
+  const [wire] = board.wires;
+  const [flow] = board.flows;
+  const withStep = (change: object) => ({
+    ...board,
+    flows: [{ ...flow, steps: [{ ...flow.steps[0], ...change }] }],
+  });
+  expect(isBoard({ ...board, groups: board.groups.slice(1) })).toBe(false);
+  expect(isBoard({ ...board, groups: [], map: "main" })).toBe(true);
+  expect(isBoard({ ...board, wires: [...board.wires, { ...wire, id: "lost", to: "nowhere" }] })).toBe(false);
+  expect(isBoard(withStep({}))).toBe(true);
+  expect(isBoard(withStep({ focus: ["nowhere"] }))).toBe(false);
+  expect(isBoard(withStep({ moves: [{ wire: "gone", label: "x" }] }))).toBe(false);
+  expect(isBoard(withStep({ lines: [{ part: "nowhere", text: "x", after: 0 }] }))).toBe(false);
+  expect(isBoard(withStep({ fills: [{ part: "nowhere", what: "jobs", to: 1, after: 0 }] }))).toBe(false);
+});
 it.each(['{"name": "Sh', JSON.stringify({ name: "Shop" })])(
   "says that a board is damaged, and does not draw it unasked: %s",
   async (text) => {
