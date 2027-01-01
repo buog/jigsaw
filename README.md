@@ -31,7 +31,7 @@ These pictures show Jigsaw, drawn by Jigsaw.
 
 You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or an Anthropic API key. Jigsaw runs on [Claude Code](https://claude.com/claude-code). On first launch you sign in with your Claude plan, and the app gets Claude Code if you do not have it yet. To use an API key, add it in Settings.
 
-1. [Download Jigsaw](https://getjigsaw.vercel.app/Jigsaw.dmg) and drag it to Applications.
+1. [Download Jigsaw](https://jigsaw.town/Jigsaw.dmg) and drag it to Applications.
 2. Open it and choose a folder, or open a repository from GitHub, such as `owner/name`.
 
 To open private repositories, you also need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.

@@ -3,7 +3,7 @@ import { OLDER_LOGOS } from "@/features/brands/older-logos";
 
 /** The projects people can look at on the website. What `record-demo.ts` saved of each is in `public/data/<id>`. */
 export type Project = {
-  /** Also in links to it, such as getjigsaw.vercel.app/?see=jigsaw. */
+  /** Also in links to it, such as jigsaw.town/?see=jigsaw. */
   id: string;
   name: string;
   /** Where its code is, if everyone can see it. Its license has to come with the files that are shown. */

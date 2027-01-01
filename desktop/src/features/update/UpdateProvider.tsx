@@ -51,7 +51,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
             {problem}
           </p>
           <p className="mt-2 text-muted-foreground select-text">
-            You can also download the new version from getjigsaw.vercel.app. Your boards stay.
+            You can also download the new version from jigsaw.town. Your boards stay.
           </p>
         </Modal>
       )}
