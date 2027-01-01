@@ -1,0 +1,36 @@
+name: The app has a problem
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Found a way to read or change files it should not? Please [report it privately](https://github.com/buog/jigsaw/security/advisories/new) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: And what you expected. A screenshot helps. Leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Jigsaw version or commit
+      description: In the menu bar, Jigsaw > About Jigsaw.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+    validations:
+      required: true

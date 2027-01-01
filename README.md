@@ -33,7 +33,7 @@ You need a Mac with Apple silicon, macOS 12 or later, and a paid Claude plan or 
 1. [Download Jigsaw](https://getjigsaw.vercel.app/Jigsaw.dmg) and drag it to Applications.
 2. Open it and choose a folder, or open a repository from GitHub, such as `owner/name`.
 
-To open private repositories, you also need the [GitHub CLI](https://cli.github.com).
+To open private repositories, you also need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
 When a new version is out, an Update Jigsaw button appears at the top right. It installs the version and opens Jigsaw again, and your boards stay.
 
@@ -41,8 +41,8 @@ When a new version is out, an Update Jigsaw button appears at the top right. It 
 
 This needs:
 
-- [Node](https://nodejs.org) 22 or later, [Bun](https://bun.sh) and [Rust](https://rustup.rs) 1.90 or later
-- Git
+- [Node](https://nodejs.org) 22.12 or later, [Bun](https://bun.sh) and [Rust](https://rustup.rs) 1.90 or later
+- Git, and Apple's command line tools (`xcode-select --install`)
 
 ```bash
 git clone https://github.com/buog/jigsaw.git
@@ -88,7 +88,7 @@ React window  ⇄  Rust shell  ⇄  helper program  ⇄  Claude Code
 
 The app is in `desktop/`, and its website is in `marketing/`.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the code and how to change it. Bug reports are welcome, above all about boards that are wrong.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the code and how to change it. [Bug reports](https://github.com/buog/jigsaw/issues/new/choose) are welcome, above all about boards that are wrong. Report security problems [privately](SECURITY.md).
 
 ## License
 

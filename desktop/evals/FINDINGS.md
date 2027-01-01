@@ -1,6 +1,6 @@
 # Jigsaw's chat beside Claude Code: findings
 
-30 December 2026. Claude Opus 5.6 and Claude Code 2.1.352 on both sides, with the same effort, except that Jigsaw plans a change at medium before making it at high.
+A record of one day, 30 December 2026. Jigsaw has changed since: gaps 1 to 9 below are fixed. Claude Opus 5.6 and Claude Code 2.1.352 on both sides, with the same effort, except that Jigsaw plans a change at medium before making it at high.
 
 **In short:** where Jigsaw can look up what was asked, its answers are at least as good, shorter and clearer. It loses every time on git history and running tests, which it cannot do, and by a little on how it reports a finished change.
 
