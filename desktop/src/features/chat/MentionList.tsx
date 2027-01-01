@@ -1,6 +1,6 @@
-import { cn } from "cn";
 import { File } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Option } from "@/components/Option";
 import { PartIcon } from "../board/PartIcon";
 import { mentionText, type Mention } from "./mention";
 
@@ -44,30 +44,10 @@ export function MentionList({ id, mentions, at, onPick }: Props) {
 type RowProps = { id: string; mention: Mention; current: boolean; onPick(mention: Mention): void };
 
 function Row({ id, mention, current, onPick }: RowProps) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (current) row.current?.scrollIntoView({ block: "nearest" });
-  }, [current]);
   const text = mentionText(mention);
   const name = "file" in mention ? text.slice(text.lastIndexOf("/") + 1) : text;
   return (
-    <div
-      ref={row}
-      id={id}
-      role="option"
-      tabIndex={-1}
-      aria-selected={current}
-      title={text}
-      className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
-        current && "bg-accent",
-      )}
-      // Before the click, which would take the keyboard away from the box.
-      onMouseDown={(e) => {
-        e.preventDefault();
-        onPick(mention);
-      }}
-    >
+    <Option id={id} current={current} title={text} onPick={() => onPick(mention)}>
       {"part" in mention ? (
         <PartIcon part={mention.part} />
       ) : (
@@ -77,6 +57,6 @@ function Row({ id, mention, current, onPick }: RowProps) {
       <span className="min-w-0 truncate text-[12px] text-muted-foreground">
         {"part" in mention ? mention.part.what : text.slice(0, -name.length - 1)}
       </span>
-    </div>
+    </Option>
   );
 }

@@ -2,6 +2,7 @@ import type { AttachedFile } from "./attached";
 import type { Board, Flow, Job } from "./board";
 import type { Branches, News } from "./changes";
 import type { FileDiff } from "./diff";
+import type { DrawnParts } from "./drawn-parts";
 import type { Explained, FlowPair } from "./explanation";
 import type {
   Chat,
@@ -51,6 +52,8 @@ export type Commands = {
   switchBranch: { input: { board: string; branch: string }; output: null };
   progress: { input: { board: string }; output: Progress };
   status: { input: { board: string }; output: BoardStatus };
+  /** The parts of every board of the project that is drawn, to find one. */
+  parts: { input: { board: string }; output: DrawnParts[] };
   /** Opens a change on GitHub: its pull request, its commit, or all commits after `since`. */
   openChange: { input: { board: string; sha: string; pr?: number; since?: string }; output: null };
   /** The paths of all files, without private and ignored ones, to point at one in a message. */

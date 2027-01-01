@@ -12,7 +12,7 @@ type Props = Omit<ComponentProps<typeof Button>, "children" | "aria-label" | "si
 
 /**
  * A button that is only an icon. All of them share one size.
- * Chevrons move between places, a magnifier looks inside a part, a double chevron tucks a panel away.
+ * Chevrons move between places, a magnifier looks inside a part or finds something, a double chevron tucks a panel away.
  * Extra props reach the button, so it can be a menu trigger.
  */
 export function IconButton({ icon: Icon, label, shortcut, filled, className, ...props }: Props) {

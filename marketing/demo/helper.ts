@@ -1,5 +1,6 @@
 import { insideId, projectName } from "@shared/board-id";
 import type { Chat } from "@shared/chat";
+import { drawnParts } from "@shared/drawn-parts";
 import type { AskEvent, Command, Input, Output } from "@shared/protocol";
 import { defaults } from "@shared/settings";
 import type { DemoData } from "./data";
@@ -44,6 +45,7 @@ const answers: Answers = {
     if (again || !known) throw new Error(NEEDS_APP);
     return null;
   },
+  parts: async () => drawnParts((await demo).boards),
   progress: async () => ({ drawn: true }),
   ahead: async () => null,
   news: async () => null,

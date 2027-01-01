@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { attachedProblem } from "../shared/attached";
 import { isBoardId, isFolder, isInside, parseRepo, rootId } from "../shared/board-id";
+import { drawnParts } from "../shared/drawn-parts";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
 import { answerInChat, asItIs, isMaking } from "./claude/chat";
@@ -39,6 +40,7 @@ import {
 import { branchesOf } from "./storage/branches";
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { loadAttached } from "./storage/attached";
+import { drawnBoards } from "./storage/drawn-boards";
 import { closeChat, deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
@@ -205,6 +207,8 @@ export const handlers: Handlers = {
       drawingAhead: isDrawingAhead(),
     };
   },
+
+  parts: async ({ board }) => drawnParts(await drawnBoards(rootId(board))),
 
   async files({ board }) {
     if (!(await loadBoard(board))) return [];

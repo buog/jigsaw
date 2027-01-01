@@ -1,7 +1,7 @@
 import { IconButton } from "@/components/IconButton";
 import { RightPanelIcon } from "@/components/PanelIcon";
 import { cn } from "cn";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Board } from "@shared/board";
 import { ALL_TABLES, insideId, isInside } from "@shared/board-id";
@@ -13,6 +13,8 @@ import { useShortcuts } from "@/lib/useShortcuts";
 import type { OnScreen } from "../chat/chat-store";
 import { useDrawAhead } from "../drawing/useDrawAhead";
 import { useDrawings } from "../drawing/useDrawings";
+import { FindDialog } from "../find/FindDialog";
+import type { FoundPart } from "../find/find-parts";
 import { placeInside } from "../navigation/history";
 import type { Crumb } from "../navigation/path";
 import { useSettings } from "../settings/useSettings";
@@ -67,6 +69,7 @@ export function BoardView(props: Props) {
     covered,
   } = props;
   const [arrival] = useState(props.resume ?? navigation.place.target);
+  const [finding, setFinding] = useState(false);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
   const drawings = useDrawings();
@@ -135,6 +138,19 @@ export function BoardView(props: Props) {
     if (!(panel.hidden && isSelected)) toggle();
   }
 
+  /** Opens a part that was found, here or on the board it is on. */
+  function goToFound({ id: on, names, part }: FoundPart) {
+    setFinding(false);
+    panel.onTab("details");
+    panel.onHide(false);
+    if (on === id) controls.select(part.id);
+    else void drawings.open({ id: on, names, target: part.id });
+  }
+  function lookInsideFound({ part, ...place }: FoundPart) {
+    setFinding(false);
+    void drawings.open(placeInside(place, part));
+  }
+
   /** Goes to the whole project, where what is new is listed. */
   function showNews() {
     panel.onTab("changes");
@@ -151,6 +167,7 @@ export function BoardView(props: Props) {
   const { step } = state;
   useShortcuts({
     escape: stepOut,
+    "cmd+f": () => setFinding(true),
     space: board.flows.length ? controls.togglePlay : undefined,
     arrowleft: told && step > 0 ? () => controls.goToStep(step - 1) : undefined,
     arrowright: told && step < told.steps.length - 1 ? () => controls.goToStep(step + 1) : undefined,
@@ -203,6 +220,7 @@ export function BoardView(props: Props) {
           crumbs={[...outside, { ...here, onSelect: controls.showBoard }, ...controls.path]}
         >
           <NewsButton news={news} onShow={showNews} />
+          <IconButton icon={Search} label="Find a part" shortcut="⌘F" onClick={() => setFinding(true)} />
           <ActionMenu
             icon={MoreHorizontal}
             label="More"
@@ -248,6 +266,14 @@ export function BoardView(props: Props) {
           onStop={stop}
           onOpenTable={openTable}
           onOpenAllTables={openAllTables}
+        />
+      )}
+      {finding && (
+        <FindDialog
+          here={{ id, names: navigation.place.names, parts: board.parts }}
+          onPick={goToFound}
+          onLookInside={lookInsideFound}
+          onClose={() => setFinding(false)}
         />
       )}
       {readPart && (
