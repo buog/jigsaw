@@ -29,15 +29,18 @@ function logo(path?: string) {
   return svg;
 }
 
+/** The code of the project on GitHub. */
+const repository = link("", "");
+repository.className = "repository";
+
 function describe({ id, name, from }: Project) {
-  const code = link(" its code", from?.code ?? "");
-  code.prepend(logo(siGithub.path));
   const saved = "The drawing and the answers were saved earlier.";
+  repository.hidden = !from;
   if (!from) return about.replaceChildren(`This is the real app, showing its own code. ${saved}`);
+  repository.href = from.code;
+  repository.replaceChildren(logo(siGithub.path), new URL(from.code).pathname.slice(1));
   about.replaceChildren(
     `This is the real app, showing the code of ${name}. ${saved} Jigsaw is not connected to ${from.maker}. See `,
-    code,
-    " and ",
     link(`its license (${from.license})`, `/data/${id}/LICENSE.txt`),
     ".",
   );
@@ -91,11 +94,11 @@ narrow.addEventListener("change", () => {
 });
 
 const first = projectIn(location.search);
-if (PROJECTS.length > 1) picker.replaceChildren(...buttons);
-if (first !== PROJECTS[0]) {
+if (PROJECTS.length > 1) picker.replaceChildren(...buttons, repository);
+if (new URLSearchParams(location.search).has("see")) {
   // Whoever follows a link to a project came to see that.
   if (!narrow.matches) demo.loading = "eager";
-  demo.src = demoOf(first);
+  if (first !== PROJECTS[0]) demo.src = demoOf(first);
   (narrow.matches ? recording : demo).scrollIntoView({ block: "center", behavior: "instant" });
 }
 show(first);

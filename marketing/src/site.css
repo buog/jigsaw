@@ -154,19 +154,20 @@ figure h2 {
 #picker:empty {
   display: none;
 }
-#picker :is(svg, img),
-#about svg {
+#picker :is(svg, img) {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
-#about a:has(svg) {
-  white-space: nowrap;
+.repository {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  font-weight: 600;
 }
-#about svg {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.1em;
+.repository[hidden] {
+  display: none;
 }
 #picker button {
   display: flex;
@@ -346,6 +347,11 @@ footer .wide {
   }
   .recorded {
     display: block;
+  }
+  /* On a line of its own, below the buttons. */
+  .repository {
+    flex-basis: 100%;
+    margin: 6px 0 0;
   }
   #recording {
     width: 100%;
