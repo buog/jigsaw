@@ -28,7 +28,7 @@ export function surround(inner: Box, outers: OuterBoard[]): Surrounding[] {
 }
 
 /** Grows one card and pushes everything else out of its way, keeping the arrangement. */
-export function expandPart(placement: Placement, part: string, size: { w: number; h: number }): Placement {
+function expandPart(placement: Placement, part: string, size: { w: number; h: number }): Placement {
   const card = placement.parts[part];
   const mapX = stretch(card.x, card.w, Math.max(size.w, card.w));
   const mapY = stretch(card.y, card.h, Math.max(size.h, card.h));

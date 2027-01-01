@@ -3,7 +3,7 @@ import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
 import { MenuItem } from "./MenuItem";
 
-export type MenuAction = { label: string; onSelect(): void };
+type MenuAction = { label: string; onSelect(): void };
 type Props = { icon: LucideIcon; label: string; actions: MenuAction[]; className?: string };
 
 /** An icon button that opens a list of actions. */

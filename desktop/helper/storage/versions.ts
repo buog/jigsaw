@@ -1,9 +1,10 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Board } from "../../shared/board";
 import { isBoard } from "../../shared/saved-board";
 import { boardsInside, loadBoard } from "./boards";
 import { isCommit } from "./commits";
+import { writeJson } from "./json-file";
 import { explainedDir, versionsDir } from "./paths";
 
 const MAX_KEPT = 8;
@@ -14,10 +15,9 @@ export async function keepVersion(root: string) {
   if (!board || !isCommit(board.sha)) return;
   const dir = path.join(versionsDir(root), board.sha);
   await rm(dir, { recursive: true, force: true });
-  await mkdir(dir, { recursive: true });
   const insides = (await boardsInside(root)).filter((inside) => inside.board.sha === board.sha);
   for (const { id, board: kept } of [{ id: root, board }, ...insides])
-    await writeFile(path.join(dir, `${id}.json`), JSON.stringify(kept));
+    await writeJson(path.join(dir, `${id}.json`), kept);
   await forgetOldest(root);
 }
 

@@ -1,10 +1,9 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
 import type { Board } from "../../shared/board";
 import { isFolder } from "../../shared/board-id";
 import type { Change } from "../../shared/changes";
 import { groupCommits, type Group } from "../claude/group-commits";
 import { filesIn, recentCommits } from "../storage/commits";
+import { readJson, writeJson } from "../storage/json-file";
 import { unpushed } from "../storage/local-git";
 import { groupsFile } from "../storage/paths";
 import { changesOn } from "./quoted";
@@ -26,10 +25,7 @@ async function commitsOf(root: string, board: Board, dir: string): Promise<Chang
   );
 }
 
-const loadGroups = (root: string): Promise<Group[]> =>
-  readFile(groupsFile(root), "utf8")
-    .then((text) => JSON.parse(text) as Group[])
-    .catch(() => []);
+const loadGroups = async (root: string) => (await readJson<Group[]>(groupsFile(root))) ?? [];
 
 /** The group that starts at this place in the list. The history may end, or have moved on, halfway through one. */
 const groupAt = (commits: Change[], at: number, groups: Group[]) =>
@@ -37,7 +33,7 @@ const groupAt = (commits: Change[], at: number, groups: Group[]) =>
     shas.every((sha, i) => (at + i < commits.length ? commits[at + i].sha === sha : i > 0)),
   );
 
-export function grouped(commits: Change[], groups: Group[]): Change[] {
+function grouped(commits: Change[], groups: Group[]): Change[] {
   const changes: Change[] = [];
   for (let at = 0; at < commits.length;) {
     const group = groupAt(commits, at, groups);
@@ -101,13 +97,5 @@ async function sort(root: string, board: Board, dir: string, changes: Change[]) 
   );
   const found = await groupCommits(dir, board.summary, await Promise.all(toSort));
   // A later group wins, so those made before stay for when an older commit is checked out.
-  await saveGroups(root, [...(await loadGroups(root)), ...found.toReversed()].slice(-MAX_GROUPS));
-}
-
-/** Written to one side first, so a crash never leaves half a file. */
-async function saveGroups(root: string, groups: Group[]) {
-  const file = groupsFile(root);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(`${file}.tmp`, JSON.stringify(groups));
-  await rename(`${file}.tmp`, file);
+  await writeJson(groupsFile(root), [...(await loadGroups(root)), ...found.toReversed()].slice(-MAX_GROUPS));
 }

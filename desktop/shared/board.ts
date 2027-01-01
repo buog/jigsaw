@@ -13,7 +13,7 @@ const Tone = z.enum(["normal", "good", "bad"]);
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/);
 
 /** The most boxes a card has room for. */
-export const MAX_BOXES = 10;
+const MAX_BOXES = 10;
 /** How full a part is after something happened, shown as little boxes on its card. */
 const Fill = z.object({
   part: z.string(),

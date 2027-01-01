@@ -18,7 +18,7 @@ export const insideId = (id: string, partId: string) => `${id}~${partId}`;
 
 /** A backstop. Boards normally end sooner, at parts that say they have no inside worth drawing (`leaf`). */
 const MAX_LEVELS = 8;
-export const levelOf = (id: string) => id.split("~").length;
+const levelOf = (id: string) => id.split("~").length;
 export const canGoDeeper = (id: string) => levelOf(id) < MAX_LEVELS;
 
 const FOLDER = "_folder--";

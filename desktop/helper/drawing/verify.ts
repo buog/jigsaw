@@ -64,7 +64,7 @@ async function verifyParts(
 }
 
 /** Each line of an explanation needs its own proof. */
-export const verifyHow = (
+const verifyHow = (
   how: NonNullable<BoardSpec["parts"][number]["how"]>,
   where: string,
   quotes: QuoteFinder,
@@ -87,7 +87,7 @@ async function keepProven<T extends { proof: Quote }>(
 }
 
 /** A row keeps its explanation only if the code backs it up. */
-export function verifyRows(
+function verifyRows(
   rows: BoardSpec["parts"][number]["rows"],
   where: string,
   quotes: QuoteFinder,

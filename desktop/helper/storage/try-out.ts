@@ -23,7 +23,7 @@ const MAX_SAID_CHARS = 20_000;
 /** Folders that git ignores and a project still cannot run without. Whatever else is ignored stays out. */
 const NEEDED = ["node_modules", ".venv", "venv", "vendor", ".bundle", "target", "_build", "deps"];
 
-export type Tried = { ok: boolean; said: string };
+type Tried = { ok: boolean; said: string };
 export type TryOut = {
   /** Runs a command on the code as it is now. */
   run(command: string, folder?: string): Promise<Tried>;

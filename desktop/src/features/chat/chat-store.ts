@@ -366,7 +366,7 @@ export const SAYS: Record<Work["state"], string> = {
 
 /** Names the change of a chat where the board otherwise expects a commit. */
 const PREFIX = "chat:";
-export const chatChange = (id: string) => PREFIX + id;
+const chatChange = (id: string) => PREFIX + id;
 export const chatOfChange = (change: string) =>
   change.startsWith(PREFIX) ? change.slice(PREFIX.length) : null;
 

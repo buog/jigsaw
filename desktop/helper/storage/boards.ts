@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, stat } from "node:fs/promises";
 import type { Board } from "../../shared/board";
 import { ALL_TABLES, isBoardId, isInside, parentOf, projectName, repoOf } from "../../shared/board-id";
 import { namedAfterPart } from "../../shared/inside";
@@ -6,6 +6,7 @@ import type { BoardSummary, OuterBoard } from "../../shared/protocol";
 import { isBoard } from "../../shared/saved-board";
 import type { PartTables } from "../../shared/tables";
 import { codeRoot, folderOf } from "./folders";
+import { writeJson } from "./json-file";
 import { BOARDS_DIR, boardFile } from "./paths";
 import { tableMapOf } from "./tables";
 
@@ -63,13 +64,7 @@ async function readBoard(id: string): Promise<Board | "damaged" | null> {
 /** Whether a board was drawn but cannot be read. Drawing it again costs usage, so the person is asked first. */
 export const isDamaged = async (id: string) => isBoardId(id) && (await readBoard(id)) === "damaged";
 
-/** Written to one side first, so a crash never leaves half a board. */
-export async function saveBoard(id: string, board: Board) {
-  await mkdir(BOARDS_DIR, { recursive: true });
-  const draft = `${boardFile(id)}.tmp`;
-  await writeFile(draft, JSON.stringify(board, null, 1));
-  await rename(draft, boardFile(id));
-}
+export const saveBoard = (id: string, board: Board) => writeJson(boardFile(id), board);
 
 export async function listRepositories(): Promise<BoardSummary[]> {
   const ids = (await savedIds()).filter((id) => !isInside(id));
