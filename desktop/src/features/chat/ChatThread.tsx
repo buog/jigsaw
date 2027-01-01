@@ -19,6 +19,7 @@ import { NextStep } from "./NextStep";
 import { ShowFlow } from "./ShowFlow";
 import { Steps } from "./Steps";
 import { MAKE_IT } from "./make-it";
+import { useReaderScrolls } from "./useReaderScrolls";
 import type { LiveTurn } from "./chat-store";
 import type { Chats } from "./useChats";
 import { WorkCard } from "./WorkCard";
@@ -44,6 +45,7 @@ export function ChatThread({ chats, onShow }: Props) {
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const last = useRef<Place>({ top: 0, height: 0, view: 0 });
+  const byReader = useReaderScrolls(scroller);
   const [moreBelow, setMoreBelow] = useState(false);
 
   function toEnd() {
@@ -57,7 +59,7 @@ export function ChatThread({ chats, onShow }: Props) {
     const box = scroller.current;
     if (!box) return;
     const now = placeOf(box);
-    following.current = stillFollows(following.current, now, last.current);
+    following.current = stillFollows(following.current, now, last.current, byReader());
     last.current = now;
     setMoreBelow(!following.current && fromEnd(now) > 0);
   }
