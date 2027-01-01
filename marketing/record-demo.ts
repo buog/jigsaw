@@ -2,7 +2,7 @@
  * Saves a project from the app for the demo on the website: its board, the insides that are drawn, the files they
  * quote, and real answers to the questions the board suggests. Asking them uses Claude.
  *
- *   bun marketing/record-demo.ts <helper program> <data folder> <board id>
+ *   bun marketing/record-demo.ts <helper program> <data folder> <board id> <id in projects.ts>
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -15,8 +15,9 @@ import { newChatId } from "@shared/chat";
 import type { AskEvent, Command, Input, Output, Reply } from "@shared/protocol";
 import type { DemoData } from "./demo/data";
 
-const [program, data, root] = process.argv.slice(2);
-if (!program || !data || !root) throw new Error("Give the helper program, the data folder and the board id.");
+const [program, data, root, project] = process.argv.slice(2);
+if (!program || !data || !root || !project)
+  throw new Error("Give the helper program, the data folder, the board id and what to call it in the demo.");
 
 const helper = spawn(program, {
   env: { ...process.env, BOARD_DATA: data },
@@ -55,7 +56,9 @@ async function answer(question: string): Promise<DemoData["answers"][number]> {
   const turn = await call("ask", { board: root, chat: newChatId(), question }, (event) => {
     if (event.type === "highlight") event.parts.forEach((part) => highlight.add(part));
   });
-  return { question, highlight: [...highlight], turn };
+  // A flow that still has to be made cannot be made on the website, so it is not offered.
+  const offer = turn.flow && turn.offer;
+  return { question, highlight: [...highlight], turn: { ...turn, offer, next: undefined } };
 }
 
 /** Every file a board or an answer points at. */
@@ -72,17 +75,26 @@ const files = filesIn(
   answers.map((a) => a.turn.answer),
 );
 
-const out = fileURLToPath(new URL("./public/data", import.meta.url));
+const out = fileURLToPath(new URL(`./public/data/${project}`, import.meta.url));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "demo.json"), JSON.stringify({ boards, answers } satisfies DemoData));
 await Promise.all(
   files.map(async (file) => {
-    const text = await call("file", { board: root, path: file });
+    // Quotes on a board are checked, but an answer can have a wrong path in it. That needs correcting by hand.
+    const text = await call("file", { board: root, path: file }).catch(() => null);
+    if (text === null) return console.warn(`Not in the code, so correct it in demo.json: ${file}`);
     const to = join(out, "files", `${file}.txt`);
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, text);
   }),
 );
+// Whoever shows someone's code has to show its license as well, with the notice some have beside it.
+const names = ["LICENSE", "LICENSE.md", "LICENSE.txt", "license.md"];
+const licenses = await Promise.all(names.map((path) => call("file", { board: root, path }).catch(() => "")));
+const license = licenses.find(Boolean);
+if (!license) throw new Error(`${root} has no license, so its code cannot be shown.`);
+const notice = await call("file", { board: root, path: "NOTICE" }).catch(() => "");
+writeFileSync(join(out, "LICENSE.txt"), [license, notice].filter(Boolean).join("\n\n"));
 console.log(`${boards.length} boards, ${answers.length} answers, ${files.length} files`);
 helper.stdin.end();

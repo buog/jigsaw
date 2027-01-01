@@ -4,13 +4,15 @@ import type { AskEvent, Command, Input, Output } from "@shared/protocol";
 import { defaults } from "@shared/settings";
 import type { DemoData } from "./data";
 import { ASK_IN_APP, NEEDS_APP } from "./needs-app";
+import { projectIn } from "./projects";
 
 /** Stands in for the app's helper program, with drawings and answers that were saved earlier. */
 
 const WORD_MS = 18;
 
+const folder = `/data/${projectIn(location.search).id}`;
 const load = async (path: string) => {
-  const reply = await fetch(`/data/${path}`);
+  const reply = await fetch(`${folder}/${path}`);
   if (!reply.ok) throw new Error(NEEDS_APP);
   return reply;
 };
