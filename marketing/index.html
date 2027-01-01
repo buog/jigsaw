@@ -60,20 +60,19 @@
     <main>
       <figure>
         <div class="wide">
-          <h2>
-            <span class="live">Try it right here. Click any part.</span>
-            <span class="recorded">See how they work inside.</span>
-          </h2>
+          <div class="heading">
+            <h2>
+              <span class="live">Try it right here. Click any part.</span>
+              <span class="recorded">See how they work inside.</span>
+            </h2>
+            <a id="repository" hidden></a>
+          </div>
           <div id="picker" role="group" aria-label="Project to look at"></div>
           <div class="window">
             <iframe id="demo" src="/demo/" title="Jigsaw, showing its own code" loading="lazy"></iframe>
           </div>
           <video id="recording" class="recorded" muted loop playsinline preload="none"></video>
-          <figcaption>
-            <a id="repository" hidden></a>
-            <span id="about">This is the real app, showing its own code.</span>
-            <span class="recorded">On a computer you can click through it yourself.</span>
-          </figcaption>
+          <figcaption class="recorded">On a computer you can click through it yourself.</figcaption>
         </div>
       </figure>
 

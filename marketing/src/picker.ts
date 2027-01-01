@@ -10,14 +10,10 @@ import { PROJECTS, projectIn, type Project } from "../demo/projects";
 const demo = document.querySelector<HTMLIFrameElement>("#demo")!;
 const recording = document.querySelector<HTMLVideoElement>("#recording")!;
 const picker = document.querySelector<HTMLElement>("#picker")!;
-const about = document.querySelector<HTMLElement>("#about")!;
 /** As in site.css. */
 const narrow = matchMedia("(max-width: 900px)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const demoOf = ({ id }: Project) => `/demo/?see=${id}`;
-
-const link = (text: string, href: string) =>
-  Object.assign(document.createElement("a"), { textContent: text, href });
 
 function logo(path?: string) {
   if (!path) return Object.assign(new Image(), { src: icon, alt: "" });
@@ -32,17 +28,11 @@ function logo(path?: string) {
 /** The code of the project on GitHub. */
 const repository = document.querySelector<HTMLAnchorElement>("#repository")!;
 
-function describe({ id, name, from }: Project) {
-  const saved = "The drawing and the answers were saved earlier.";
-  repository.hidden = !from;
-  if (!from) return about.replaceChildren(`This is the real app, showing its own code. ${saved}`);
-  repository.href = from.code;
-  repository.replaceChildren(logo(siGithub.path), new URL(from.code).pathname.slice(1));
-  about.replaceChildren(
-    `This is the real app, showing the code of ${name}. ${saved} Jigsaw is not connected to ${from.maker}. See `,
-    link(`its license (${from.license})`, `/data/${id}/LICENSE.txt`),
-    ".",
-  );
+function linkTo(code?: string) {
+  repository.hidden = !code;
+  if (!code) return;
+  repository.href = code;
+  repository.replaceChildren(logo(siGithub.path), new URL(code).pathname.slice(1));
 }
 
 let shown = PROJECTS[0];
@@ -64,8 +54,8 @@ const buttons = PROJECTS.map((project) => {
 
 function show(project: Project) {
   buttons.forEach((button, i) => (button.ariaPressed = String(PROJECTS[i] === project)));
-  demo.title = project.from ? `Jigsaw, showing the code of ${project.name}` : "Jigsaw, showing its own code";
-  describe(project);
+  demo.title = `Jigsaw, showing the code of ${project.name}`;
+  linkTo(project.code);
   shown = project;
   playRecording();
 }

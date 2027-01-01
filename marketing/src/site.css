@@ -140,8 +140,16 @@ figure {
   background: var(--ink);
   color: #fff;
 }
-figure h2 {
+/* The link to the code is on the right, or below where there is no room. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
   margin-bottom: 28px;
+}
+figure h2 {
   font-size: clamp(24px, 2.4vw, 34px);
   line-height: 1.1;
 }
@@ -163,9 +171,6 @@ figure h2 {
   display: flex;
   align-items: center;
   gap: 9px;
-  width: fit-content;
-  margin-bottom: 10px;
-  font-size: 18px;
   font-weight: 600;
   color: #fff;
 }
@@ -362,9 +367,6 @@ footer .wide {
     aspect-ratio: 390 / 560;
     border-radius: 12px;
     box-shadow: 0 0 0 1px #fff3;
-  }
-  figcaption .recorded {
-    margin-top: 10px;
   }
   .wide {
     width: calc(100% - 40px);
