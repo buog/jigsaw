@@ -73,6 +73,7 @@ export function useBoard(
 
   return {
     board: status?.board ?? null,
+    damaged: !!status?.damaged,
     drawnInside: status?.drawnInside ?? NO_PARTS,
     drawingInside: status?.drawingInside ?? NO_PARTS,
     outer: status?.outer ?? NO_OUTER,

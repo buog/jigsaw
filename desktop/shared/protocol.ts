@@ -132,6 +132,8 @@ export type BoardStatus = {
   /** Set while the board is being drawn, and after that failed. A redraw keeps the old board beside it. */
   job?: Job;
   board?: Board | null;
+  /** There is a saved board, but it cannot be read. */
+  damaged?: boolean;
   /** Parts whose insides are already drawn. */
   drawnInside?: string[];
   /** Parts whose insides are being drawn right now. */

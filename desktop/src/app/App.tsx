@@ -6,8 +6,15 @@ import { ProjectScreen } from "@/features/projects/ProjectScreen";
 import { SettingsProvider } from "@/features/settings/SettingsProvider";
 import { UpdateProvider } from "@/features/update/UpdateProvider";
 import { rootId } from "@shared/board-id";
+import { Recovery } from "./Recovery";
 
-export function App() {
+export const App = () => (
+  <Recovery>
+    <Screens />
+  </Recovery>
+);
+
+function Screens() {
   const navigation = useNavigation();
   const { id } = navigation.place;
   return (

@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Board } from "../../shared/board";
+import { isBoard } from "../../shared/saved-board";
 import { boardsInside, loadBoard } from "./boards";
 import { isCommit } from "./commits";
 import { explainedDir, versionsDir } from "./paths";
@@ -27,10 +28,11 @@ export async function versionAt(root: string, sha: string): Promise<{ id: string
   const names = (await readdir(dir).catch(() => [] as string[])).filter((name) => name.endsWith(".json"));
   const ids = names.map((name) => name.slice(0, -".json".length)).sort((a, b) => a.length - b.length);
   return Promise.all(
-    ids.map(async (id) => ({
-      id,
-      board: JSON.parse(await readFile(path.join(dir, `${id}.json`), "utf8")) as Board,
-    })),
+    ids.map(async (id) => {
+      const board: unknown = JSON.parse(await readFile(path.join(dir, `${id}.json`), "utf8"));
+      if (!isBoard(board)) throw new Error("This version is damaged.");
+      return { id, board };
+    }),
   ).catch(() => []);
 }
 

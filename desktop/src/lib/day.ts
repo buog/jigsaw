@@ -51,5 +51,5 @@ export function byPeriod<T extends { at: string }>(items: T[], now = new Date())
     const title = periodOf(item.at, now);
     groups.set(title, [...(groups.get(title) ?? []), item]);
   }
-  return [...groups].map(([title, items]) => ({ title, items }));
+  return [...groups].map(([title, within]) => ({ title, items: within }));
 }
