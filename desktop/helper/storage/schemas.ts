@@ -26,7 +26,10 @@ export function schemasOf(root: string): Promise<Schema[]> {
   const known = recent.get(root);
   if (known && Date.now() - known.at < KEEP_MS) return known.schemas;
   const schemas = readSchemas(root);
-  recent.set(root, { at: Date.now(), schemas });
+  const look = { at: Date.now(), schemas };
+  recent.set(root, look);
+  // It holds the text of every SQL file, which can be a lot to keep in memory for nothing.
+  setTimeout(() => recent.get(root) === look && recent.delete(root), KEEP_MS).unref();
   return schemas;
 }
 

@@ -3,6 +3,7 @@ import {
   bringIntoView,
   outOfSight,
   refitCamera,
+  sameCamera,
   screenOrigin,
   type Camera,
   type Viewport,
@@ -62,4 +63,11 @@ it("knows when the board was moved out of sight", () => {
   expect(outOfSight({ x: 1600, y: 400, scale: 1 }, board, before)).toBe(true);
   // Only behind what floats at the bottom.
   expect(outOfSight({ x: 500, y: -350, scale: 1 }, board, before)).toBe(true);
+});
+
+it("knows when the camera has arrived, so the board can stop drawing", () => {
+  const goal = { x: 500, y: 400, scale: 0.5 };
+  expect(sameCamera({ ...goal, x: 500.1 }, goal, before)).toBe(true);
+  expect(sameCamera({ ...goal, x: 501 }, goal, before)).toBe(false);
+  expect(sameCamera({ ...goal, scale: 0.501 }, goal, before)).toBe(false);
 });
