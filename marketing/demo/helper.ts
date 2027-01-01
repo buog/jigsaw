@@ -3,6 +3,7 @@ import type { Chat } from "@shared/chat";
 import { drawnParts } from "@shared/drawn-parts";
 import type { AskEvent, Command, Input, Output } from "@shared/protocol";
 import { defaults } from "@shared/settings";
+import { toShare } from "@shared/shared-board";
 import type { DemoData } from "./data";
 import { ASK_IN_APP, NEEDS_APP } from "./needs-app";
 import { projectIn } from "./projects";
@@ -66,6 +67,11 @@ const answers: Answers = {
   account: async () => null,
   apiKey: async () => null,
   setup: async () => ({ installed: true, signedIn: true }),
+  async share({ board: id }) {
+    const inside = (one: { id: string }) => one.id === id || one.id.startsWith(`${id}~`);
+    const boards = (await demo).boards.filter((one) => inside(one) && !one.board.map);
+    return toShare(boards.map((one) => ({ inside: one.id.slice(id.length + 1), board: one.board })));
+  },
   async openLink({ url }) {
     window.open(url, "_blank", "noopener");
     return null;

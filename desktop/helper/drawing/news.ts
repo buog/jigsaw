@@ -1,4 +1,4 @@
-import { isFolder, repoOf, rootId } from "../../shared/board-id";
+import { isFolder, isShared, repoOf, rootId } from "../../shared/board-id";
 import type { Change, News } from "../../shared/changes";
 import { changePage, githubPage } from "../../shared/github";
 import { loadBoard } from "../storage/boards";
@@ -16,6 +16,7 @@ import { followCode, newestCommit, tryAgain } from "./update";
 /** Where the code of a project stands. If `follow` is true, its board is brought up to date with it. */
 export async function newsOf(onScreen: string, follow: boolean): Promise<News | "no git" | null> {
   const root = rootId(onScreen);
+  if (isShared(root)) return null;
   const newest = await newestCommit(root);
   if (follow && newest) await followCode(onScreen, newest);
   const [board, dir] = await Promise.all([loadBoard(root), codeRoot(root).catch(() => null)]);

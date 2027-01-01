@@ -23,7 +23,7 @@ import { MentionList } from "./MentionList";
 import { isLongPaste, readFile, textFile } from "./read-file";
 import { SubjectTag } from "./SubjectTag";
 import type { Chats } from "./useChats";
-import { useDroppedFiles } from "./useDroppedFiles";
+import { useDroppedFiles } from "@/lib/useDroppedFiles";
 import { useMention } from "./useMention";
 
 type Props = { chats: Chats; inputRef: RefObject<HTMLTextAreaElement | null> };

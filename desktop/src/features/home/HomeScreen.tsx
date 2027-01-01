@@ -1,5 +1,5 @@
 import { Settings } from "lucide-react";
-import { projectName } from "@shared/board-id";
+import { isShared, projectName } from "@shared/board-id";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { ListRow } from "@/components/ListRow";
@@ -47,6 +47,7 @@ export function HomeScreen({ navigation }: { navigation: Navigation }) {
                         <span className="text-muted-foreground">{repo.slice(0, -name.length)}</span>
                       )}
                       <span className="font-medium">{name}</span>
+                      {isShared(id) && <span className="ml-2 text-muted-foreground">Shared</span>}
                     </ListRow>
                   </li>
                 );

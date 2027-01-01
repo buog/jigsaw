@@ -5,6 +5,7 @@ mod update;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
@@ -62,6 +63,20 @@ async fn choose_folder(window: WebviewWindow) -> Option<String> {
     Some(folder.to_string_lossy().into_owned())
 }
 
+/// Asks where to save a picture, and saves it there. False if the person cancels.
+#[tauri::command]
+async fn save_picture(window: WebviewWindow, request: Request<'_>) -> Result<bool, String> {
+    let InvokeBody::Raw(picture) = request.body() else {
+        return Err("There is no picture to save.".into());
+    };
+    let name = request.headers().get("name").and_then(|name| name.to_str().ok()).unwrap_or("board.png");
+    let picker = window.dialog().file().set_parent(&window).set_file_name(name).add_filter("Picture", &["png"]);
+    let Some(place) = picker.blocking_save_file() else { return Ok(false) };
+    let place = place.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(place, picture).map_err(|e| format!("Could not save the picture: {e}"))?;
+    Ok(true)
+}
+
 /// Shows a message of the Mac, for when Claude is done and the person is in another app.
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
@@ -77,6 +92,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             send,
             choose_folder,
+            save_picture,
             notify,
             update::new_version,
             update::install_update

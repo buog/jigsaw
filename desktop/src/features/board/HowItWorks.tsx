@@ -25,9 +25,11 @@ function RuleRow({ boardId, number, rule }: { boardId: string; number: number; r
       <button
         type="button"
         aria-expanded={open}
-        title={open ? "Hide the code" : "Show the code"}
+        title={!rule.proof.file ? undefined : open ? "Hide the code" : "Show the code"}
+        // A shared board comes without its code.
+        disabled={!rule.proof.file}
         onClick={() => setOpen(!open)}
-        className="flex w-full gap-2 rounded-md px-2 py-1 text-left leading-[19px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full gap-2 rounded-md px-2 py-1 text-left leading-[19px] outline-none enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{number}</span>
         <span className="min-w-0">{rule.text}</span>

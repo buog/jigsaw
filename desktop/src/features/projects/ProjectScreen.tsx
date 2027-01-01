@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_QUESTIONS } from "@shared/board";
-import { projectName, rootId } from "@shared/board-id";
+import { isShared, projectName, rootId } from "@shared/board-id";
 import type { Turn } from "@shared/chat";
 import { useHidden } from "@/lib/useHidden";
 import { usePanelWidth } from "@/lib/usePanelWidth";
@@ -82,7 +82,7 @@ export function ProjectScreen({ id, navigation }: { id: string; navigation: Navi
           onScreen={arrive}
           news={news}
           resume={onScreen?.id === id ? onScreen.part?.id : undefined}
-          roomBelow={roomFor(chatSizing.size, windowHeight)}
+          roomBelow={isShared(id) ? 0 : roomFor(chatSizing.size, windowHeight)}
           covered={chatSizing.size === "full"}
           panel={{
             chats: chats.all,
@@ -95,8 +95,8 @@ export function ProjectScreen({ id, navigation }: { id: string; navigation: Navi
             sizing: panelSizing,
           }}
         />
-        {/* There is nothing to talk about until a project is drawn. */}
-        {last && (
+        {/* There is nothing to talk about until a project is drawn, and no code to ask about in a shared one. */}
+        {last && !isShared(id) && (
           <ChatLayer
             chats={chats}
             sizing={chatSizing}

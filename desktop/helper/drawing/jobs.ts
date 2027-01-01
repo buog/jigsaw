@@ -1,6 +1,6 @@
 import { rename, rm } from "node:fs/promises";
 import type { Board, Job, Stage } from "../../shared/board";
-import { canGoDeeper, isFolder, isInside, parentOf, repoOf, rootId } from "../../shared/board-id";
+import { canGoDeeper, isFolder, isInside, isShared, parentOf, repoOf, rootId } from "../../shared/board-id";
 import { errorMessage } from "../../shared/errors";
 import { forgetInside, loadBoard, saveBoard } from "../storage/boards";
 import { codeRoot, commitOf } from "../storage/folders";
@@ -53,6 +53,7 @@ export function cancelJob(id: string) {
 
 /** Starts drawing because a person asked, and ends when that does. Does nothing if this board is already being drawn. */
 export function startJob(id: string): Promise<unknown> {
+  if (isShared(id)) throw new Error("This board came in a picture, so there is no code to draw it from.");
   const parent = parentOf(id);
   if (parent && !canGoDeeper(parent.board)) throw new Error("This is as deep as boards go.");
   const known = runs.get(id);

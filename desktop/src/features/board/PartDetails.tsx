@@ -72,7 +72,7 @@ export function PartDetails({
           <Facts facts={basics} />
         </Section>
       )}
-      {(canLookInside(boardId, part) || !!tables?.length) && (
+      {(canLookInside(boardId, part) || drawn || !!tables?.length) && (
         <Button
           variant="outline"
           size="sm"

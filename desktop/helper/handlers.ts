@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { attachedProblem } from "../shared/attached";
-import { isBoardId, isFolder, isInside, parseRepo, rootId } from "../shared/board-id";
+import { isBoardId, isFolder, isInside, isShared, parseRepo, rootId } from "../shared/board-id";
 import { drawnParts } from "../shared/drawn-parts";
 import type { AskEvent, Command, Input, Output } from "../shared/protocol";
 import { findAccount } from "./claude/account";
@@ -41,6 +41,7 @@ import { branchesOf } from "./storage/branches";
 import { loadKey, removeKey, saveKey } from "./storage/api-key";
 import { loadAttached } from "./storage/attached";
 import { drawnBoards } from "./storage/drawn-boards";
+import { addShared, boardsToShare } from "./storage/shared-boards";
 import { closeChat, deleteChats, listChats, loadChat } from "./storage/chats";
 import { addFolder, codeRoot, forgetFolder } from "./storage/folders";
 import { newRepoDir, repoDir, updateRepoDir } from "./storage/paths";
@@ -88,6 +89,13 @@ export const handlers: Handlers = {
     if (!(await hasBoard(id))) drawNow(id);
     return id;
   },
+
+  async share({ board }) {
+    if (!isBoardId(board)) throw new Error("There is no such board.");
+    return boardsToShare(board);
+  },
+
+  openShared: ({ shared }) => addShared(shared),
 
   async remove({ board }) {
     if (!isBoardId(board)) throw new Error("There is no such project.");
@@ -268,6 +276,7 @@ export const handlers: Handlers = {
   ) {
     const board = await loadBoard(boardId);
     if (!board) throw new Error("This board no longer exists.");
+    if (isShared(boardId)) throw new Error("This board came in a picture, so there is no code to ask about.");
     const problem = attachedProblem(files);
     if (problem) throw new Error(problem);
     const abort = new AbortController();
