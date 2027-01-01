@@ -11,6 +11,8 @@ sessionStorage.clear();
 localStorage.setItem("chat-history-hidden", "yes");
 // So the board stays in view above an answer.
 localStorage.setItem("chat-size", "half");
+// Most visitors only look, so nothing is said about keys.
+localStorage.setItem("hints", "null");
 localStorage.setItem("project", JSON.stringify(projectPlace(id)));
 
 // The board moves when you scroll on it. On the website that would trap the page, so it only does after a click on it,

@@ -15,6 +15,8 @@ import { useDrawAhead } from "../drawing/useDrawAhead";
 import { useDrawings } from "../drawing/useDrawings";
 import { FindDialog } from "../find/FindDialog";
 import type { FoundPart } from "../find/find-parts";
+import { Hint } from "../hints/Hint";
+import { useHints } from "../hints/useHints";
 import { placeInside } from "../navigation/history";
 import type { Crumb } from "../navigation/path";
 import { useSettings } from "../settings/useSettings";
@@ -30,6 +32,7 @@ import { findPart, opens } from "./model";
 import { SidePanel, type PanelState } from "./SidePanel";
 import { FlowPlayer, PLAYER_ROOM } from "./story/FlowPlayer";
 import { useBoardControls } from "./useBoardControls";
+import { partTowards, type Direction } from "./walk";
 
 type Props = {
   id: string;
@@ -98,7 +101,14 @@ export function BoardView(props: Props) {
     return () => onScreen(null);
   }, [id, board, selected, group, highlight, compare, showFlow, showBoard, onScreen]);
 
+  const { hint, used } = useHints({
+    telling: !!told,
+    selected: !!selected,
+    hasInside: !!selected && drawnInside.includes(selected.id),
+  });
+
   function open(partId: string) {
+    used("inside");
     const part = findPart(board, partId);
     if (part) void drawings.open(placeInside(navigation.place, part));
   }
@@ -138,6 +148,23 @@ export function BoardView(props: Props) {
     if (!(panel.hidden && isSelected)) toggle();
   }
 
+  /** Goes to the next part with the keyboard. */
+  function walk(direction: Direction) {
+    used("walk");
+    const next = partTowards(board, state.selected, direction);
+    if (!next) return;
+    panel.onTab("details");
+    controls.select(next);
+  }
+  function find() {
+    used("find");
+    setFinding(true);
+  }
+  function goToStep(step: number) {
+    used("steps");
+    controls.goToStep(step);
+  }
+
   /** Opens a part that was found, here or on the board it is on. */
   function goToFound({ id: on, names, part }: FoundPart) {
     setFinding(false);
@@ -167,10 +194,15 @@ export function BoardView(props: Props) {
   const { step } = state;
   useShortcuts({
     escape: stepOut,
-    "cmd+f": () => setFinding(true),
+    "cmd+f": find,
+    "cmd+enter": selected && opens(id, selected, drawnInside) ? () => open(selected.id) : undefined,
+    "alt+arrowleft": () => walk("left"),
+    "alt+arrowright": () => walk("right"),
+    "alt+arrowup": () => walk("up"),
+    "alt+arrowdown": () => walk("down"),
     space: board.flows.length ? controls.togglePlay : undefined,
-    arrowleft: told && step > 0 ? () => controls.goToStep(step - 1) : undefined,
-    arrowright: told && step < told.steps.length - 1 ? () => controls.goToStep(step + 1) : undefined,
+    arrowleft: told && step > 0 ? () => goToStep(step - 1) : undefined,
+    arrowright: told && step < told.steps.length - 1 ? () => goToStep(step + 1) : undefined,
   });
 
   return (
@@ -220,7 +252,7 @@ export function BoardView(props: Props) {
           crumbs={[...outside, { ...here, onSelect: controls.showBoard }, ...controls.path]}
         >
           <NewsButton news={news} onShow={showNews} />
-          <IconButton icon={Search} label="Find a part" shortcut="⌘F" onClick={() => setFinding(true)} />
+          <IconButton icon={Search} label="Find a part" shortcut="⌘F" onClick={find} />
           <ActionMenu
             icon={MoreHorizontal}
             label="More"
@@ -237,6 +269,7 @@ export function BoardView(props: Props) {
             onClick={() => panel.onHide(!panel.hidden)}
           />
         </TitleBar>
+        {hint && !covered && <Hint id={hint} />}
         {told && (
           <FlowPlayer
             roomBelow={roomBelow}
