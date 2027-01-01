@@ -30,8 +30,7 @@ function logo(path?: string) {
 }
 
 /** The code of the project on GitHub. */
-const repository = link("", "");
-repository.className = "repository";
+const repository = document.querySelector<HTMLAnchorElement>("#repository")!;
 
 function describe({ id, name, from }: Project) {
   const saved = "The drawing and the answers were saved earlier.";
@@ -94,7 +93,7 @@ narrow.addEventListener("change", () => {
 });
 
 const first = projectIn(location.search);
-if (PROJECTS.length > 1) picker.replaceChildren(...buttons, repository);
+if (PROJECTS.length > 1) picker.replaceChildren(...buttons);
 if (new URLSearchParams(location.search).has("see")) {
   // Whoever follows a link to a project came to see that.
   if (!narrow.matches) demo.loading = "eager";

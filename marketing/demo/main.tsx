@@ -9,6 +9,8 @@ const id = await projectId;
 sessionStorage.clear();
 // The window is small here, so the chat has no list beside it.
 localStorage.setItem("chat-history-hidden", "yes");
+// So the board stays in view above an answer.
+localStorage.setItem("chat-size", "half");
 localStorage.setItem("project", JSON.stringify(projectPlace(id)));
 
 // The board zooms when you scroll on it. On the website that would trap the page, so it only does after a click on it,
