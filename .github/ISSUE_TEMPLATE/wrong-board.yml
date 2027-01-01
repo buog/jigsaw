@@ -1,0 +1,30 @@
+name: A board is wrong
+description: Something is missing, misnamed or not true
+labels: [wrong board]
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: Repository
+      description: A link, if it is public. Otherwise say what kind of project it is.
+    validations:
+      required: true
+  - type: textarea
+    id: shows
+    attributes:
+      label: What the board shows
+      description: A screenshot helps. Leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What it should show
+      description: Point to the code that proves it, if you can.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Jigsaw version, and the model that drew it
+      description: The model is in Settings, next to Drawing.

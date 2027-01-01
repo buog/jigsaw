@@ -5,15 +5,32 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a pull request stops the checks of the one before.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Actions are given by commit, as a version can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run check
       - run: npm run build -w marketing
+      # The Rust part needs the built helper and window to compile.
+      - run: npm install --global bun@1.3.11
+      - run: npm run helper
+      - run: npm run ui:build -w desktop
+      - run: rustup toolchain install 1.90 --profile minimal --component clippy,rustfmt
+      - run: cargo +1.90 fmt --check
+        working-directory: desktop/src-tauri
+      - run: cargo +1.90 clippy --locked --all-targets -- -D warnings
+        working-directory: desktop/src-tauri

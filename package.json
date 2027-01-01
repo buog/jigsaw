@@ -4,6 +4,9 @@
   "description": "A Mac app that draws how a codebase works",
   "license": "Apache-2.0",
   "repository": "github:buog/jigsaw",
+  "engines": {
+    "node": ">=22.12"
+  },
   "workspaces": [
     "desktop",
     "marketing"
