@@ -22,8 +22,10 @@ export async function clone(repo: string, dir: string) {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_LFS_SKIP_SMUDGE: "1" };
   const options = { env, timeout: CLONE_TIMEOUT_MS };
   try {
-    await run("gh", ["repo", "clone", repo, dir, "--", ...flags], options).catch((e) => {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    await run("gh", ["repo", "clone", repo, dir, "--", ...flags], options).catch(async (e) => {
+      if (!isMissing(e) && !isSignedOut(e)) throw e;
+      // Public repositories need no login. Git wants an empty folder.
+      await rm(dir, { recursive: true, force: true });
       return runGit(["clone", ...flags, `https://github.com/${repo}.git`, dir], options);
     });
   } catch (e) {
@@ -34,11 +36,25 @@ export async function clone(repo: string, dir: string) {
   return stdout.trim();
 }
 
+const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
+
+/** The GitHub CLI stops with 4 when nobody is signed in. GitHub answers 401 to a login that expired. */
+const isSignedOut = (e: unknown) => {
+  const { code, stderr } = e as { code?: unknown; stderr?: string };
+  return code === 4 || /HTTP 401/.test(stderr ?? "");
+};
+
 function explainCloneError(repo: string, e: unknown) {
   const text = String((e as { stderr?: string }).stderr || e);
+  // Without a login, GitHub does not tell a private repository from one that does not exist.
+  if (/could not read Username/i.test(text))
+    return new Error(
+      `Could not find a public repository called ${repo}. Check the name. If it is private, install the GitHub CLI from cli.github.com, run \`gh auth login\` in a terminal, then try again.`,
+    );
   if (/not resolve to a Repository|not found/i.test(text))
     return new Error(`Could not find ${repo}. Check the name, and that your GitHub login can see it.`);
-  if (/auth|login/i.test(text))
+  // Whole phrases, as the text also has the name of the repository, such as next-auth.
+  if (/authentication (failed|required|token)|gh auth login|OAuth token|SAML enforcement/i.test(text))
     return new Error("GitHub asked for a login. Run `gh auth login` in a terminal, then try again.");
   return new Error(`Could not download ${repo}. Check your connection and try again.`);
 }
