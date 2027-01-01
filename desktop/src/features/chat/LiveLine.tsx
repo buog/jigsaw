@@ -12,9 +12,11 @@ export function LiveLine({ doing, steps = [], startedAt, tokens }: Props) {
     <>
       <PuzzlePieces className="size-4 shrink-0" />
       <span className="animate-shimmer truncate">{whileDoing(doing)}</span>
-      <span aria-hidden="true" className="shrink-0 tabular-nums">
-        <Seconds since={startedAt} />
-        {!!tokens && ` · ${wroteSoFar(tokens)}`}
+      <span aria-hidden="true" className="flex shrink-0 gap-2 tabular-nums">
+        <span>
+          <Seconds since={startedAt} />
+        </span>
+        {!!tokens && <span>{wroteSoFar(tokens)}</span>}
       </span>
     </>
   );
