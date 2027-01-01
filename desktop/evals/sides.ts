@@ -22,7 +22,7 @@ export type Reply = Measured & {
   answerAt: number | null;
   took: number;
   /** What Jigsaw showed besides text. */
-  shown?: { steps?: string[]; plan?: string; offer?: string };
+  shown?: { steps?: string[]; plan?: string; offer?: string; next?: string };
 };
 export type Side = (one: Case, folder: string) => Promise<Reply[]>;
 
@@ -68,7 +68,7 @@ export function jigsaw(drawn: Board): Side {
       const send = (question: string, make?: true) =>
         answerInChat({ boardId, board, chatId, question, make, abort: new AbortController(), emit });
       let turn = await send(ask);
-      const { plan, offer } = turn;
+      const { plan, offer, next } = turn;
       const errors = [turn.error];
       if (startsItself(plan, (await loadChat(boardId, chatId))?.work)) {
         turn = await send(MAKE_IT, true);
@@ -84,7 +84,12 @@ export function jigsaw(drawn: Board): Side {
         ...watch.result(plan ? turn.answer : measured.answer),
         ask,
         error: errors.find(Boolean),
-        shown: { steps: turn.steps, plan: plan?.title, offer },
+        shown: {
+          steps: turn.steps,
+          plan: plan?.title,
+          offer,
+          next: next && `${next.question} (${next.replies.join(" / ")})`,
+        },
       });
     }
     return replies;

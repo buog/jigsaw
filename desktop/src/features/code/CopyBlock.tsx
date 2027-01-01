@@ -1,6 +1,4 @@
-import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
-import { IconButton } from "@/components/IconButton";
+import { CopyButton } from "@/components/CopyButton";
 import { Preview } from "@/components/Preview";
 import { ColouredLine } from "./ColouredLine";
 import { useColours } from "./useColours";
@@ -17,20 +15,9 @@ type Props = {
 /** Code or other text in an answer, to read or to paste somewhere else. */
 export function CopyBlock({ text, language = "" }: Props) {
   const colours = useColours(language, text);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
   return (
     <div className="relative rounded-md border bg-muted">
-      <IconButton
-        icon={copied ? Check : Copy}
-        label={copied ? "Copied" : "Copy"}
-        className="absolute top-1 right-1"
-        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-      />
+      <CopyButton text={text} className="absolute top-1 right-1" />
       <Preview lines={PREVIEW_LINES} className="p-3 pr-9 font-mono text-[11px] leading-[18px]">
         <pre className="font-[inherit] whitespace-pre-wrap">
           {text.split("\n").map((line, i) => {

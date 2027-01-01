@@ -22,7 +22,7 @@ import { cut, MAX_PATCH_CHARS } from "../storage/commits";
 import { codeRoot } from "../storage/folders";
 import { outerBoards } from "../storage/boards";
 import { loadAllAttached, saveAttached } from "../storage/attached";
-import { loadChat, saveChat } from "../storage/chats";
+import { loadChat, saveChat, updateChat } from "../storage/chats";
 import { loadSettings } from "../storage/settings";
 import { tryOut, type TryOut } from "../storage/try-out";
 import { ask } from "./ask";
@@ -48,6 +48,8 @@ type Question = {
 };
 
 const MAX_AT_ONCE = 3;
+/** How often an answer is saved while it is written. */
+const SAVE_EVERY_MS = 2000;
 /** The chats whose change is being made right now. */
 const making = new Set<string>();
 const keyOf = (boardId: string, chatId: string) => `${rootId(boardId)} ${chatId}`;
@@ -87,6 +89,17 @@ export async function answerInChat(asked: Question): Promise<Turn> {
   const steps = new Set<string>();
   let error: string | undefined;
 
+  let saving = false;
+  let savedAt = Date.now();
+  /** Keeps what there is of the answer, in case the app is closed. Its changes may have been settled meanwhile. */
+  const saveSoFar = () =>
+    updateChat(boardId, chatId, (now) => {
+      if (!now) return null;
+      const { work, past, closed } = now;
+      const sofar = { ...turn, ...(steps.size ? { steps: [...steps] } : {}) };
+      return { ...chat, work, past, closed, turns: [...earlier, sofar] };
+    });
+
   function receive(event: AskEvent) {
     if (event.type === "error") error = event.message;
     else if (event.type !== "session") emit(event);
@@ -95,6 +108,7 @@ export async function answerInChat(asked: Question): Promise<Turn> {
     if (event.type === "offer") Object.assign(turn, { offer: event.title, flow: event.flow });
     if (event.type === "flow") Object.assign(turn, { offer: undefined, flow: event.flow });
     if (event.type === "allow") turn.asksToRun = true;
+    if (event.type === "next") turn.next = event.next;
     if (event.type === "checklist") turn.checklist = event.checklist;
     if (event.type === "progress") {
       steps.add(event.text);
@@ -103,13 +117,21 @@ export async function answerInChat(asked: Question): Promise<Turn> {
         : [];
       if (parts.length) emit({ type: "highlight", parts });
     }
+    if (saving || Date.now() - savedAt < SAVE_EVERY_MS) return;
+    saving = true;
+    void saveSoFar()
+      // The next one, or the last, may work.
+      .catch(() => {})
+      .finally(() => {
+        saving = false;
+        savedAt = Date.now();
+      });
   }
 
   /** Whether this makes a change, or goes on with one. */
   const makes = !!asked.make || goesOn(chat.work);
   /** A change can be undone or committed while Claude answers. What this knows of it is then old. */
-  async function catchUp(what: "all" | "past" = "all") {
-    const now = await loadChat(boardId, chatId);
+  function catchUp(now: Chat | null, what: "all" | "past" = "all") {
     if (!now) return;
     chat.past = now.past;
     if (what === "all") chat.work = now.work;
@@ -146,27 +168,33 @@ export async function answerInChat(asked: Question): Promise<Turn> {
         if (event.type === "session") chat.session = event.id;
         if (event.type !== "plan") continue;
         turn.plan = event.plan;
-        await catchUp();
         const { title, parts } = event.plan;
         const place = { id: boardId, names: await namesTo(boardId) };
-        // The one before stays where it was made, to undo or commit it.
-        if (chat.work?.files && !goesOn(chat.work)) chat.past = [...(chat.past ?? []), chat.work];
-        chat.work = { state: "planned", title, parts, place, differences: [], files: 0 };
-        chat.title = title;
-        emit({ type: "work", work: chat.work, past: chat.past });
-        await saveChat(boardId, chat);
+        await updateChat(boardId, chatId, (now) => {
+          catchUp(now);
+          // The one before stays where it was made, to undo or commit it.
+          if (chat.work?.files && !goesOn(chat.work)) chat.past = [...(chat.past ?? []), chat.work];
+          chat.work = { state: "planned", title, parts, place, differences: [], files: 0 };
+          chat.title = title;
+          return chat;
+        });
+        emit({ type: "work", work: chat.work!, past: chat.past });
       }
     }
   } catch (e) {
     error = errorMessage(e);
   }
+  // One thing to decide at a time.
+  if (turn.offer || turn.asksToRun || turn.plan) delete turn.next;
   if (turn.offer || turn.flow) turn.place = { id: boardId, names: await namesTo(boardId) };
   if (abort.signal.aborted) error = STOPPED;
   if (steps.size) turn.steps = [...steps];
-  const empty = !turn.answer && !turn.flow && !turn.plan && !turn.made;
+  const empty = !turn.answer && !turn.next && !turn.flow && !turn.plan && !turn.made;
   turn.error = error ?? (empty ? "No answer came back. Try again." : undefined);
-  await catchUp(makes ? "past" : "all");
-  await saveChat(boardId, chat);
+  await updateChat(boardId, chatId, (now) => {
+    catchUp(now, makes ? "past" : "all");
+    return chat;
+  });
   return turn;
 }
 
@@ -323,8 +351,8 @@ const MAX_RETOLD_CHARS = 20_000;
 export function retell(turns: Turn[], next = "My next question:\n\n") {
   if (!turns.length) return "";
   const said = turns.map(
-    ({ question, files, about, answer, offer, plan }) =>
-      `Person: ${about ? `(about ${about}) ` : ""}${files ? `(with ${files.map(({ name }) => name).join(", ")}) ` : ""}${question}\nYou: ${answer}${plan ? ` (You proposed this change: ${plan.title}. ${plan.what})` : ""}${offer ? ` (You offered to show the flow "${offer}".)` : ""}`,
+    ({ question, files, about, answer, offer, next: asked, plan }) =>
+      `Person: ${about ? `(about ${about}) ` : ""}${files ? `(with ${files.map(({ name }) => name).join(", ")}) ` : ""}${question}\nYou: ${answer}${plan ? ` (You proposed this change: ${plan.title}. ${plan.what})` : ""}${offer ? ` (You offered to show the flow "${offer}".)` : ""}${asked ? ` (You asked: ${asked.question} They could pick: ${asked.replies.join(", ")}.)` : ""}`,
   );
   return `Our conversation so far:\n\n${said.join("\n\n").slice(-MAX_RETOLD_CHARS)}\n\n${next}`;
 }

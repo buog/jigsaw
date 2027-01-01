@@ -94,12 +94,67 @@ it("keeps what was offered or shown, with the board it belongs to", async () => 
   ]);
   expect(ask.mock.calls[1][0].question).toContain('offered to show the flow "A sale"');
 });
+it("keeps what Claude asked under an answer, but only one thing to decide at a time", async () => {
+  const next = { question: "Should it be darker?", replies: ["Make it darker"] };
+  answers({ type: "text", text: "It is a choice." }, { type: "next", next });
+  expect(await put("Why is it grey?", { chatId: "next" })).toMatchObject({ next });
+  answers({ type: "next", next }, { type: "offer", title: "A sale" }, { type: "text", text: "So." });
+  expect(await put("Make it darker", { chatId: "next" })).not.toHaveProperty("next");
+  expect(ask.mock.calls[1][0].question).toContain("You asked: Should it be darker?");
+  // The question can be all there is to say.
+  answers({ type: "next", next });
+  expect((await put("Change it", { chatId: "next" })).error).toBeUndefined();
+});
+it("saves an answer while it is written, without losing what was settled meanwhile", async () => {
+  const { loadChat, saveChat } = await import("../helper/storage/chats");
+  const work = { state: "kept", title: "A", parts: [], place: { id: project, names: [] }, differences: [], files: 1 }; // prettier-ignore
+  const clock = vi.spyOn(Date, "now");
+  const start = Date.now();
+  ask.mockImplementationOnce(async function* () {
+    yield { type: "session", id: "s9" };
+    const before = (await loadChat(project, "midway"))!;
+    await saveChat(project, { ...before, work: work as never });
+    clock.mockReturnValue(start + 60_000);
+    yield { type: "progress", text: "Read a.ts" };
+    yield { type: "text", text: "Half of it" };
+    await vi.waitFor(async () => {
+      const half = await loadChat(project, "midway");
+      expect(half).toMatchObject({
+        session: "s9",
+        work,
+        turns: [{ steps: ["Read a.ts"], error: "Stopped" }],
+      });
+      expect(half?.turns[0].answer).toBe("Half of it");
+    });
+    yield { type: "text", text: ", and the rest." };
+  });
+  await put("Tell me", { chatId: "midway" });
+  clock.mockRestore();
+  const done = await loadChat(project, "midway");
+  expect(done).toMatchObject({ work, turns: [{ answer: "Half of it, and the rest." }] });
+  expect(done?.turns[0].error).toBeUndefined();
+});
+it("loses nothing when a chat is changed from two sides at once", async () => {
+  const { loadChat, saveChat, updateChat } = await import("../helper/storage/chats");
+  const turn = { question: "Hi", answer: "" };
+  await saveChat(project, { id: "sides", at: "", turns: [turn] });
+  await Promise.all([
+    updateChat(project, "sides", (now) => ({ ...now!, turns: [{ ...turn, answer: "Half" }] })),
+    updateChat(project, "sides", (now) => ({ ...now!, closed: "now" })),
+    updateChat(project, "sides", (now) => ({ ...now!, title: "Hello" })),
+  ]);
+  expect(await loadChat(project, "sides")).toMatchObject({
+    turns: [{ answer: "Half" }],
+    closed: "now",
+    title: "Hello",
+  });
+});
 it("never leaves its own folder, skips broken files, and deletes chats with their project", async () => {
   const { deleteChats, listChats, loadChat, saveChat } = await import("../helper/storage/chats");
   expect(await loadChat(project, "../one")).toBeNull();
   await expect(saveChat(project, { id: "../x", at: "", turns: [] })).rejects.toThrow();
   await writeFile(path.join(data, "chats", project, "broken.json"), "{");
-  expect(await listChats(project)).toHaveLength(3);
+  expect(await listChats(project)).toHaveLength(6);
   await deleteChats(project);
   expect(await listChats(project)).toEqual([]);
 });

@@ -12,6 +12,8 @@ export type Plan = {
   /** What the person has to decide before it is made. */
   decide?: string;
 };
+/** A question under an answer, with what the person can reply at a click. */
+export type NextStep = { question: string; replies: string[] };
 /** The steps of a change in plain words, and how many of them are done. They are done in order. */
 export type Checklist = { steps: string[]; done: number };
 /** Whether a change is made without asking again. Two that touch the same lines are sorted out when they are put into the folder. */
@@ -38,6 +40,8 @@ export type Turn = {
   asksToRun?: boolean;
   /** What Claude offered to show on the board, as the title of a flow. */
   offer?: string;
+  /** What Claude needs the person to decide now. */
+  next?: NextStep;
   /** What to play on the board: made for this answer, or one it had already. */
   flow?: Flow;
   /** The board that was on screen, which the flow belongs to. */

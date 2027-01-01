@@ -32,7 +32,9 @@ export function ChatPanel(props: Props) {
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const full = size === "full";
-  useChatKeys({ panel, everywhere: full, onClose, onFocus: () => input.current?.focus() });
+  // The first Escape stops Claude, the next one closes the chat.
+  const onEscape = () => (openId && chat.busy ? store.stop(openId) : onClose());
+  useChatKeys({ panel, everywhere: full, onEscape, onFocus: () => input.current?.focus() });
 
   const title = openId ? (chat.title ?? chat.turns[0]?.question) : "New chat";
   return (
@@ -67,7 +69,12 @@ export function ChatPanel(props: Props) {
             label={full ? "Half height" : "Full height"}
             onClick={() => onSize(full ? "half" : "full")}
           />
-          <IconButton icon={X} label="Close chat" shortcut="Esc" onClick={onClose} />
+          <IconButton
+            icon={X}
+            label="Close chat"
+            shortcut={chat.busy ? undefined : "Esc"}
+            onClick={onClose}
+          />
         </header>
         {openId ? (
           <ChatThread key={openId} chats={chats} onShow={onShow} />

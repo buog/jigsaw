@@ -208,6 +208,7 @@ export function MessageBox({ chats, inputRef }: Props) {
               filled
               icon={Square}
               label="Stop"
+              shortcut="Esc"
               className="rounded-full"
               onClick={() => openId && store.stop(openId)}
             />

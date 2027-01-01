@@ -154,7 +154,7 @@ export const readable = ({ one, run, runs }: Pair) =>
       `## ${NAMES[side]}`,
       ...runs[side].replies.map(
         (r) =>
-          `**${r.ask}**\n\n${r.answer}\n\n_${round(r.took)}s, ${r.written} tokens written. Tools: ${r.tools.join(", ") || "none"}${r.shown?.offer ? `. Offered to show: ${r.shown.offer}` : ""}${r.error ? `. Error: ${r.error}` : ""}_`,
+          `**${r.ask}**\n\n${r.answer}\n\n_${round(r.took)}s, ${r.written} tokens written. Tools: ${r.tools.join(", ") || "none"}${r.shown?.offer ? `. Offered to show: ${r.shown.offer}` : ""}${r.shown?.next ? `. Asked with buttons: ${r.shown.next}` : ""}${r.error ? `. Error: ${r.error}` : ""}_`,
       ),
       ...(runs[side].diff ? [`\`\`\`diff\n${runs[side].diff}\n\`\`\``] : []),
     ]),

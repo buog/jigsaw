@@ -185,6 +185,7 @@ export function createChats(project: string) {
       if (event.type === "tokens") changeLast(id, (t) => ({ ...t, tokens: event.written }));
       if (event.type === "title") change(id, () => ({ title: event.title }));
       if (event.type === "allow") changeLast(id, (t) => ({ ...t, asksToRun: true }));
+      if (event.type === "next") changeLast(id, (t) => ({ ...t, next: event.next }));
       if (event.type === "plan") changeLast(id, (t) => ({ ...t, plan: event.plan }));
       if (event.type === "work") {
         change(id, ({ past }) => ({ work: event.work, past: event.past ?? past, title: event.work.title }));
@@ -246,6 +247,9 @@ export function createChats(project: string) {
     changeLast(id, (t) => ({ ...t, doing: undefined, error: STOPPED }));
     change(id, () => ({ busy: false, stopping: true }));
   }
+
+  /** Takes away what Claude asked under its last answer. Claude need not hear of it. */
+  const notNow = (id: string) => changeLast(id, (t) => ({ ...t, next: undefined }));
 
   /** Shows a new state in the list at once, before it is read again. */
   function listed(id: string) {
@@ -340,6 +344,7 @@ export function createChats(project: string) {
       changed(id, await call("push", { board: project, chat: id, copy })),
     showWork,
     stop,
+    notNow,
     /** The parts of the board on screen, to point at. */
     parts: () => screen?.board.parts ?? NO_PARTS,
     draft,

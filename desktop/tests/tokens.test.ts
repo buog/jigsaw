@@ -17,3 +17,17 @@ it("adds up the tokens of all messages, without those Claude read", async () => 
     if (event.type === "tokens") counts.push(event.written);
   expect(counts).toEqual([100, 250, 290]);
 });
+
+it("says what Claude searches for", async () => {
+  const uses = (name: string, input: object) =>
+    ({
+      type: "assistant",
+      message: { content: [{ type: "tool_use", name, input }] },
+    }) as unknown as SDKMessage;
+  async function* messages() {
+    yield* [uses("Grep", { pattern: "send_mail" }), uses("Glob", { pattern: "x".repeat(80) })];
+  }
+  const said: string[] = [];
+  for await (const event of follow(messages(), "/", [])) if (event.type === "progress") said.push(event.text);
+  expect(said).toEqual(["Searched for “send_mail”", `Searched for “${"x".repeat(60)}…”`]);
+});

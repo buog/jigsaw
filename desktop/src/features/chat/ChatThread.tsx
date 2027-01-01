@@ -1,8 +1,10 @@
+import { cn } from "cn";
 import { ArrowDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Turn } from "@shared/chat";
 import { insideId } from "@shared/board-id";
-import { goesOn } from "@shared/chat";
+import { goesOn, STOPPED } from "@shared/chat";
+import { CopyButton } from "@/components/CopyButton";
 import { ErrorText } from "@/components/ErrorText";
 import { IconButton } from "@/components/IconButton";
 import { AttachedFiles } from "./AttachedFiles";
@@ -13,6 +15,7 @@ import { DoneCard } from "./DoneCard";
 import { Edits } from "./Edits";
 import { fromEnd, stillFollows, type Place } from "./follow-end";
 import { LiveLine } from "./LiveLine";
+import { NextStep } from "./NextStep";
 import { ShowFlow } from "./ShowFlow";
 import { Steps } from "./Steps";
 import { MAKE_IT } from "./make-it";
@@ -113,6 +116,13 @@ export function ChatThread({ chats, onShow }: Props) {
               {turn.asksToRun && !busy && i === turns.length - 1 && (
                 <AllowRunning project={board} store={store} />
               )}
+              {openId && turn.next && !busy && i === turns.length - 1 && (
+                <NextStep
+                  next={turn.next}
+                  onReply={(reply) => store.ask(reply)}
+                  onNotNow={() => store.notNow(openId)}
+                />
+              )}
               {/* Old news as soon as something else is asked. */}
               {turn.unchanged && i === turns.length - 1 && (
                 <p className="text-muted-foreground">Nothing was changed.</p>
@@ -186,7 +196,7 @@ type TurnProps = {
 
 function ChatTurn({ board, chat, turn, live, last, unasked, about, children }: TurnProps) {
   return (
-    <section className="space-y-2">
+    <section className="group/turn space-y-2">
       {!unasked && (
         <Message board={board} chat={chat} question={turn.question} files={turn.files} about={about} />
       )}
@@ -209,7 +219,22 @@ function ChatTurn({ board, chat, turn, live, last, unasked, about, children }: T
         />
       )}
       {children}
-      {turn.error && <ErrorText>{turn.error}</ErrorText>}
+      {turn.error === STOPPED ? (
+        // The person did that, so nothing went wrong.
+        <p className="text-muted-foreground">{STOPPED}</p>
+      ) : (
+        turn.error && <ErrorText>{turn.error}</ErrorText>
+      )}
+      {turn.answer && !live && (
+        <CopyButton
+          text={turn.answer}
+          label="Copy answer"
+          className={cn(
+            "-ml-1 flex text-muted-foreground",
+            !last && "opacity-0 group-hover/turn:opacity-100 focus-visible:opacity-100",
+          )}
+        />
+      )}
     </section>
   );
 }

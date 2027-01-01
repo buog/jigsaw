@@ -11,7 +11,8 @@ export const said = (text: string, isError = false) => ({
   isError,
 });
 
-const MAX_COMMAND = 60;
+const MAX_SHOWN = 60;
+const short = (text: string) => (text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}…` : text);
 
 /** Lets Claude point at parts of the board, and say what the chat is about. */
 export function lightUpTool(board: Board, emit: (event: AskEvent) => void) {
@@ -101,13 +102,10 @@ export async function* follow(
     }
     for (const file of filesReadIn(root, message))
       yield { type: "progress", text: `Read ${path.basename(file)}` };
+    for (const what of searchesIn(message)) yield { type: "progress", text: `Searched for “${short(what)}”` };
     for (const file of filesChangedIn(root, message))
       yield { type: "progress", text: `Changed ${path.basename(file)}`, file };
-    for (const command of commandsIn(message))
-      yield {
-        type: "progress",
-        text: `Ran ${command.length > MAX_COMMAND ? `${command.slice(0, MAX_COMMAND)}…` : command}`,
-      };
+    for (const command of commandsIn(message)) yield { type: "progress", text: `Ran ${short(command)}` };
     const edit = editIn(root, message);
     if (edit) yield { type: "edit", edit };
     yield* shown.splice(0);
@@ -115,6 +113,16 @@ export async function* follow(
     if (failure) yield { type: "error", message: failure };
   }
 }
+
+/** What Claude looks for in this message, in files or in their names. */
+const searchesIn = (message: SDKMessage) =>
+  message.type !== "assistant"
+    ? []
+    : message.message.content.flatMap((block) =>
+        block.type === "tool_use" && (block.name === "Grep" || block.name === "Glob")
+          ? [String((block.input as { pattern?: unknown }).pattern)]
+          : [],
+      );
 
 /** The commands Claude runs in this message. */
 const commandsIn = (message: SDKMessage) =>

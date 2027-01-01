@@ -2,7 +2,7 @@ import { isFolder, rootId } from "../../shared/board-id";
 import { withWork, workIn, type Chat, type CommitPlan, type Work } from "../../shared/chat";
 import { errorMessage } from "../../shared/errors";
 import type { Input, Settled, WhichChange } from "../../shared/protocol";
-import { loadChat, saveChat } from "../storage/chats";
+import { loadChat, updateChat } from "../storage/chats";
 import { commitChange, commitFiles, planCommit, planFolder, push } from "../storage/commit-change";
 import { Clash, copyOf, inTurn, keepCopy, takeBack } from "../storage/copies";
 import { codeRoot } from "../storage/folders";
@@ -28,7 +28,10 @@ export async function copyOfWork({ board, chat: id, copy }: WhichChange) {
 }
 
 async function save(board: string, chat: Chat, work: Work) {
-  await saveChat(board, { ...chat, ...withWork(chat, work), at: new Date().toISOString() });
+  await updateChat(board, chat.id, (now) => {
+    const latest = now ?? chat;
+    return { ...latest, ...withWork(latest, work), at: new Date().toISOString() };
+  });
   return work;
 }
 

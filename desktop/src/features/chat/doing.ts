@@ -1,6 +1,7 @@
 const NOW: Record<string, string> = {
   Read: "Reading",
   Looked: "Looking",
+  Searched: "Searching",
   Ran: "Running",
   Changed: "Changing",
   Deleted: "Deleting",

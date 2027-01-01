@@ -3,7 +3,17 @@ import type { Board, Flow, Job } from "./board";
 import type { Branches, News } from "./changes";
 import type { FileDiff } from "./diff";
 import type { Explained, FlowPair } from "./explanation";
-import type { Chat, ChatSummary, Checklist, CommitPlan, FolderCommit, Plan, Turn, Work } from "./chat";
+import type {
+  Chat,
+  ChatSummary,
+  Checklist,
+  CommitPlan,
+  FolderCommit,
+  NextStep,
+  Plan,
+  Turn,
+  Work,
+} from "./chat";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
@@ -170,6 +180,8 @@ export type AskEvent =
   | { type: "commit"; copy?: string; folder?: FolderCommit }
   /** Asks whether to show this. Without a flow, one has to be made first. */
   | { type: "offer"; title: string; flow?: Flow }
+  /** Asks what to do next, with replies to click. */
+  | { type: "next"; next: NextStep }
   /** Asks the person to let Claude run the checks of this project. */
   | { type: "allow" }
   /** Plays this now. */

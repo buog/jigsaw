@@ -2,7 +2,7 @@ import { partsThatFill } from "../../shared/amounts";
 import type { BoardSpec, FlowSpec } from "../../shared/board";
 import { basic, isAgent, isStore, NAMES, withoutAsides } from "../../shared/basics";
 import { namesProducts, saysWhatKind } from "../../shared/databases";
-import type { Plan } from "../../shared/chat";
+import type { NextStep, Plan } from "../../shared/chat";
 import { findQuote, type FileDiff } from "../../shared/diff";
 import type { Difference, FlowPairSpec } from "../../shared/explanation";
 import { readInside } from "../storage/repository";
@@ -346,6 +346,23 @@ export function brokenPlan({ parts }: Pick<BoardSpec, "parts">, plan: Plan): str
       ? `"decide" is longer than ${MAX_PLAN_CHARS} characters`
       : [],
     plan.what.length > MAX_PLAN_CHARS ? `"what" is longer than ${MAX_PLAN_CHARS} characters` : [],
+    code ? `"${code}" names something from the code. Say it in plain words` : [],
+  ].flat();
+}
+
+const MAX_NEXT_CHARS = 100;
+const MAX_REPLY_CHARS = 24;
+/** What is wrong with a question under an answer: not one to decide at a glance, or not answered by its buttons. */
+export function brokenNext({ question, replies }: NextStep): string[] {
+  const code = [question, ...replies].find((text) => CODE_NAME.test(text));
+  const long = replies.find((reply) => reply.length > MAX_REPLY_CHARS);
+  return [
+    question.length > MAX_NEXT_CHARS ? `the question is longer than ${MAX_NEXT_CHARS} characters` : [],
+    question.trim().endsWith("?") ? [] : "it must be a question",
+    long ? `"${long}" is longer than ${MAX_REPLY_CHARS} characters, too long for a button` : [],
+    replies.some((reply) => !reply.trim()) || new Set(replies).size < replies.length
+      ? "each reply must say something else"
+      : [],
     code ? `"${code}" names something from the code. Say it in plain words` : [],
   ].flat();
 }

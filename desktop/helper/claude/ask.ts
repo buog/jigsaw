@@ -14,6 +14,7 @@ import { flowTools } from "./flow-tools";
 import { follow, lightUpTool, said } from "./follow";
 import { historyTools } from "./history-tools";
 import { messageWith } from "./message";
+import { nextTool } from "./next-tool";
 import { answerPrompt, describeBoard } from "./prompts";
 import { sessionIn } from "./session";
 import { untilStopped } from "./stopping";
@@ -46,6 +47,7 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
     system: `${answerPrompt(canChange, !!trying)}\n\n${describeBoard(board)}`,
     tools: [
       lightUpTool(board, emit),
+      nextTool(emit),
       ...historyTools(root, emit),
       // A table map has no flows.
       ...(board.map ? [] : flowTools(root, board, emit)),
