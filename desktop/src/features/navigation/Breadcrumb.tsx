@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { ProjectMenu } from "../projects/ProjectMenu";
+import { ProjectMenu } from "@/features/projects/ProjectMenu";
 import type { Crumb } from "./path";
 
 type Props = {
