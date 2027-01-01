@@ -14,6 +14,6 @@ export const DownloadButton = () => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d={siApple.path} />
     </svg>
-    Download Jigsaw for Mac
+    Download Jigsaw
   </a>
 );
