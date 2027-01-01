@@ -1,14 +1,24 @@
 import type { AttachedFile } from "@shared/attached";
 import { call } from "@/lib/helper";
 
-/** What is in the files on screen. What was just added is not saved with a chat yet, so it is only here. */
-const known = new Map<string, Promise<AttachedFile>>();
+type Kept = Promise<AttachedFile>;
 
-export const keepAttached = (file: AttachedFile) => void known.set(file.id, Promise.resolve(file));
+/** A picture can be megabytes, so only those used last stay in memory. The rest are read from disk again. */
+const MAX_KEPT = 20;
+/** Not saved with a chat yet, so they are only here. */
+const unsent = new Map<string, Kept>();
+/** Used last comes last. */
+const sent = new Map<string, Kept>();
 
-export function attachedFile(board: string, chat: string | null, id: string): Promise<AttachedFile> {
-  const file = known.get(id) ?? call("attached", { board, chat: chat ?? "", id });
-  known.set(id, file);
-  file.catch(() => known.delete(id));
+export const keepAttached = (file: AttachedFile) => void unsent.set(file.id, Promise.resolve(file));
+
+export function attachedFile(board: string, chat: string | null, id: string): Kept {
+  const file = sent.get(id) ?? unsent.get(id) ?? call("attached", { board, chat: chat ?? "", id });
+  if (!chat) return file;
+  unsent.delete(id);
+  sent.delete(id);
+  sent.set(id, file);
+  file.catch(() => sent.delete(id));
+  if (sent.size > MAX_KEPT) sent.delete(sent.keys().next().value!);
   return file;
 }

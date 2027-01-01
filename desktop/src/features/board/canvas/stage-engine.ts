@@ -7,6 +7,7 @@ import {
   fitCamera,
   outOfSight,
   refitCamera,
+  sameCamera,
   screenOrigin,
   type Camera,
   type Viewport,
@@ -29,8 +30,13 @@ const PULSE_EVERY = 0.7;
 /** After a pause, such as a covered window, carry on instead of jumping ahead. */
 const LONGEST_FRAME = 0.3;
 
+/** When nobody has touched anything for this long, the traffic at rest stops, and the computer can rest too. */
+const TRAFFIC_MS = 60_000;
+
 /** Stops just short of the end, so the last step stays the current one. */
 const END_MARGIN = 0.001;
+
+const TOUCHES = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
 
 export type Scene = {
   layout: Layout;
@@ -56,13 +62,12 @@ type Elements = { root: HTMLElement; world: HTMLElement; canvas: HTMLCanvasEleme
 type Events = { onSnapshot(s: Snapshot): void; onEnd(): void };
 
 /**
- * Runs the canvas: the camera, the clock and the moving packets, every frame and outside React.
+ * Runs the canvas: the camera, the clock and the moving packets, outside React. It draws every frame while something
+ * moves, and sleeps when nothing does.
  * The cards themselves are React; this only moves the layer they sit on.
  */
 export class StageEngine {
-  /** While something is highlighted, packets would only distract. */
-  quiet = false;
-
+  private quiet = false;
   private playing = false;
   private time = 0;
   private camera: Camera;
@@ -75,13 +80,18 @@ export class StageEngine {
   /** Set once it moved to show parts: where to go when they are let go of. Without a place, that is the whole board. */
   private wayBack: { byHand: HandPlace | null } | null = null;
   private direct = false;
+  /** Whether the camera is where it was going. */
+  private arrived = false;
   private glide = GLIDE_FRAMES;
   private view: Viewport;
   private theme: Theme;
   private pulses: Pulse[] = [];
   private nextPulse = 0;
   private lastSnapshot = "";
+  /** The next frame, or 0 while it sleeps. */
   private frame = 0;
+  private disposed = false;
+  private touchedAt = performance.now();
   private lastFrame = performance.now();
   private readonly timeline: Beat[];
   private readonly pulsePaths: Omit<Pulse, "startedAt">[];
@@ -125,6 +135,7 @@ export class StageEngine {
   }
 
   dispose() {
+    this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.cleanup.forEach((stop) => stop());
   }
@@ -133,6 +144,13 @@ export class StageEngine {
   setPlaying(playing: boolean) {
     if (playing && !this.playing && this.time >= this.total - END_MARGIN) this.time = 0;
     this.playing = playing;
+    this.wake();
+  }
+
+  /** While something is highlighted, packets would only distract. */
+  setQuiet(quiet: boolean) {
+    this.quiet = quiet;
+    this.wake();
   }
 
   private get total() {
@@ -158,6 +176,7 @@ export class StageEngine {
   /** Moves the story to the start of a step. */
   goTo(step: number) {
     this.time = this.restingTime(clamp(step, 0, this.timeline.length - 1));
+    this.wake();
   }
 
   /** Shows the whole board again. */
@@ -205,6 +224,7 @@ export class StageEngine {
   private startGlide() {
     this.glide = GLIDE_FRAMES;
     this.direct = false;
+    this.wake();
   }
 
   private listen() {
@@ -214,13 +234,27 @@ export class StageEngine {
       this.glide = GLIDE_FRAMES;
       // Measuring clears the canvas, so draw again before the window shows it empty.
       this.paint(this.timeline[beatAt(this.timeline, this.time)], performance.now() / 1000);
+      this.wake();
     });
     resize.observe(root);
-    const recolor = () => (this.theme = readTheme(root));
+    const recolor = () => {
+      this.theme = readTheme(root);
+      this.wake();
+    };
     this.dark.addEventListener("change", recolor);
+    const calm = () => this.wake();
+    this.calm.addEventListener("change", calm);
+    const touch = () => {
+      const rested = !this.hasTraffic;
+      this.touchedAt = performance.now();
+      if (rested) this.wake();
+    };
+    for (const type of TOUCHES) addEventListener(type, touch, { capture: true, passive: true });
     this.cleanup.push(
       () => resize.disconnect(),
       () => this.dark.removeEventListener("change", recolor),
+      () => this.calm.removeEventListener("change", calm),
+      () => TOUCHES.forEach((type) => removeEventListener(type, touch, { capture: true })),
       attachPanZoom(root, {
         getCamera: () => this.target ?? this.camera,
         setCamera: (camera, direct = false) => {
@@ -229,6 +263,7 @@ export class StageEngine {
           this.wayBack = null;
           this.lookingAt = [];
           this.byHand = { camera, view: this.view };
+          this.wake();
         },
       }),
     );
@@ -255,7 +290,32 @@ export class StageEngine {
     return this.calm.matches && this.scene.story ? end - 0.05 : start;
   }
 
+  /** Starts drawing again, if it slept. */
+  private wake() {
+    if (this.frame || this.disposed) return;
+    this.lastFrame = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** Whether packets travel while nothing is being told. */
+  private get hasTraffic() {
+    return (
+      !this.scene.story &&
+      !this.quiet &&
+      !this.calm.matches &&
+      this.pulsePaths.length > 0 &&
+      performance.now() - this.touchedAt < TRAFFIC_MS
+    );
+  }
+
+  /** Whether the next frame would look different from this one. */
+  private get moves() {
+    const travels = !this.quiet && this.pulses.length > 0;
+    return this.playing || !this.arrived || travels || this.hasTraffic;
+  }
+
   private tick = (now: number) => {
+    this.frame = 0;
     const elapsed = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     if (this.playing && this.scene.story) this.advance(elapsed);
@@ -263,7 +323,7 @@ export class StageEngine {
     this.moveCamera();
     this.paint(this.timeline[beat], now / 1000);
     this.report(beat);
-    this.frame = requestAnimationFrame(this.tick);
+    if (this.moves) this.frame = requestAnimationFrame(this.tick);
   };
 
   private advance(elapsed: number) {
@@ -276,11 +336,14 @@ export class StageEngine {
 
   private moveCamera() {
     const { goal } = this;
-    const smooth = (this.target || this.glide > 0) && !this.calm.matches;
+    // Each frame covers part of what is left, so it would never quite arrive by itself.
+    const smooth =
+      (this.target || this.glide > 0) && !this.calm.matches && !sameCamera(this.camera, goal, this.view);
+    this.arrived = !smooth;
     this.camera = smooth
       ? blendCameras(this.camera, goal, this.direct ? DIRECT_FOLLOW : CAMERA_FOLLOW)
       : goal;
-    if (this.glide > 0) this.glide--;
+    this.glide = this.arrived ? 0 : Math.max(0, this.glide - 1);
     const [x, y] = screenOrigin(this.camera, this.view);
     this.elements.world.style.transform = `translate(${x}px,${y}px) scale(${this.camera.scale})`;
   }
@@ -308,7 +371,7 @@ export class StageEngine {
 
   /** At rest, a little traffic shows which way things flow. */
   private updatePulses(now: number) {
-    if (now > this.nextPulse && this.pulsePaths.length) {
+    if (now > this.nextPulse && this.hasTraffic) {
       const pick = Math.floor(Math.random() * this.pulsePaths.length);
       this.pulses.push({ ...this.pulsePaths[pick], startedAt: now });
       this.nextPulse = now + PULSE_EVERY;

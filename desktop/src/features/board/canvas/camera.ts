@@ -18,6 +18,8 @@ const WORTH_ZOOMING = 1.25;
 const EDGE = 16;
 /** With less than this of the board on screen, it counts as out of sight. */
 const SLIVER = 24;
+/** Moving by less than this, in pixels on screen, changes nothing that can be seen. */
+const UNSEEN = 0.1;
 /** How much of the free space to fill, so nothing sits tight against the edges. */
 const FILL = 0.88;
 
@@ -77,6 +79,13 @@ export function outOfSight(camera: Camera, box: Box, view: Viewport) {
     top + box.h * camera.scale < view.top + SLIVER ||
     top > view.height - view.bottom - SLIVER
   );
+}
+
+/** Whether two cameras show the same, give or take less than anyone can see. */
+export function sameCamera(a: Camera, b: Camera, view: Viewport) {
+  const near = Math.abs(a.x - b.x) * b.scale < UNSEEN && Math.abs(a.y - b.y) * b.scale < UNSEEN;
+  // At the edges of the screen, zooming moves things the most.
+  return near && Math.abs(a.scale / b.scale - 1) * Math.max(view.width, view.height) < UNSEEN;
 }
 
 /** Zoom changes by ratio, so it feels even at every size. */

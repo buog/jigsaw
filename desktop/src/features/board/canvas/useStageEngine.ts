@@ -59,7 +59,7 @@ export function useStageEngine(props: Props) {
 
   useEffect(() => {
     engine.current!.setPlaying(playing);
-    engine.current!.quiet = quiet;
+    engine.current!.setQuiet(quiet);
   }, [playing, quiet, scene]);
 
   useEffect(() => engine.current!.leaveRoomBelow(roomBelow), [roomBelow, scene]);
