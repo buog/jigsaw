@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { isFolder, projectName, rootId } from "@shared/board-id";
+import { isFolder, isShared, projectName, rootId } from "@shared/board-id";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Menu } from "@/components/Menu";
 import { MenuItem } from "@/components/MenuItem";
@@ -86,9 +86,11 @@ export function ProjectMenu({ boardId, name }: Props) {
         open={removing}
         title={`Remove ${projectName(current)}?`}
         description={
-          isFolder(current)
-            ? "Its boards and chats are deleted. Your folder stays as it is."
-            : "Its boards, its chats and the downloaded copy of its code are deleted. Nothing changes on GitHub."
+          isShared(current)
+            ? "It came in a picture, and can be opened from that again."
+            : isFolder(current)
+              ? "Its boards and chats are deleted. Your folder stays as it is."
+              : "Its boards, its chats and the downloaded copy of its code are deleted. Nothing changes on GitHub."
         }
         action="Remove"
         deletes

@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+/** Who takes files now. What opened last, such as a dialog over the chat, goes first. */
+const takers: object[] = [];
+
 /** Takes files that are dropped anywhere in the window. Says whether some are held over it. */
 export function useDroppedFiles(onFiles: (files: File[]) => void) {
   const [over, setOver] = useState(false);
@@ -8,7 +11,9 @@ export function useDroppedFiles(onFiles: (files: File[]) => void) {
     latest.current = onFiles;
   });
   useEffect(() => {
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const taker = {};
+    takers.push(taker);
+    const hasFiles = (e: DragEvent) => takers.at(-1) === taker && !!e.dataTransfer?.types.includes("Files");
     const onOver = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
@@ -26,6 +31,7 @@ export function useDroppedFiles(onFiles: (files: File[]) => void) {
     addEventListener("dragleave", onLeave);
     addEventListener("drop", onDrop);
     return () => {
+      takers.splice(takers.indexOf(taker), 1);
       removeEventListener("dragover", onOver);
       removeEventListener("dragleave", onLeave);
       removeEventListener("drop", onDrop);

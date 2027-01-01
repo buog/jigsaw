@@ -1,20 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
 import { FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorMessage } from "@shared/errors";
 import { ErrorText } from "@/components/ErrorText";
 import { PromptField } from "@/components/PromptField";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/helper";
+import { useDroppedFiles } from "@/lib/useDroppedFiles";
 import { useDrawings } from "../drawing/useDrawings";
 import { projectPlace } from "../navigation/history";
+import { openPicture } from "../share/picture";
 
-/** Open a folder on this Mac, or a repository from GitHub. If it is new, Claude draws it first. */
+/** Open a folder on this Mac, or a repository from GitHub. If it is new, Claude draws it first. A picture of a board needs no drawing. */
 export function AddProject({ onOpened }: { onOpened?(): void }) {
   const drawings = useDrawings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fromGitHub, setFromGitHub] = useState(false);
+  const pictures = useRef<HTMLInputElement>(null);
+  const over = useDroppedFiles(([file]) => file && void openProject(() => openPicture(file)));
 
   /** `find` gives the project's id, or null if the person changed their mind. */
   async function openProject(find: () => Promise<string | null>) {
@@ -65,6 +69,26 @@ export function AddProject({ onOpened }: { onOpened?(): void }) {
           Open from GitHub
         </Button>
       )}
+      <Button
+        variant="ghost"
+        className="h-9 w-full text-[13px] font-normal text-muted-foreground"
+        disabled={busy}
+        onClick={() => pictures.current?.click()}
+      >
+        {over ? "Drop it to open the board" : "Open a shared picture"}
+      </Button>
+      <input
+        ref={pictures}
+        type="file"
+        accept="image/png"
+        hidden
+        onChange={(e) => {
+          const [file] = e.target.files ?? [];
+          // So that the same one can be picked again.
+          e.target.value = "";
+          if (file) void openProject(() => openPicture(file));
+        }}
+      />
       {error ? (
         <ErrorText className="px-1">{error}</ErrorText>
       ) : (

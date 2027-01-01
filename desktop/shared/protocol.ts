@@ -15,6 +15,7 @@ import type {
   Turn,
   Work,
 } from "./chat";
+import type { Shared } from "./shared-board";
 import type { Account, Settings, Setup } from "./settings";
 import type { PartTables } from "./tables";
 
@@ -25,6 +26,10 @@ export type Commands = {
   open: { input: { repo: string }; output: string };
   /** The same for a folder on this computer. */
   openFolder: { input: { path: string }; output: string };
+  /** A board and all that is drawn inside it, without any code, to put in a picture. */
+  share: { input: { board: string }; output: Shared };
+  /** Opens the boards from such a picture as a project, and returns its id. */
+  openShared: { input: { shared: unknown }; output: string };
   /** Forgets a project, its boards and its chats. A person's own folder is left alone. */
   remove: { input: { board: string }; output: null };
   draw: { input: { board: string; again?: boolean }; output: null };

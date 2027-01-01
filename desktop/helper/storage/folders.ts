@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { folderId, isFolder, rootId } from "../../shared/board-id";
+import { folderId, isFolder, isShared, rootId } from "../../shared/board-id";
 import { runGit } from "./git";
 import { FOLDERS_DIR, folderFile, repoDir } from "./paths";
 
@@ -29,6 +29,7 @@ export const forgetFolder = (id: string) => rm(folderFile(id), { force: true });
 
 /** Where the code of a board is: a downloaded copy, or the person's own folder. */
 export async function codeRoot(id: string) {
+  if (isShared(id)) throw new Error("This board came in a picture, so its code is not here.");
   if (!isFolder(id)) return repoDir(id);
   const folder = await folderOf(rootId(id));
   const real = folder && (await realpath(folder).catch(() => null));

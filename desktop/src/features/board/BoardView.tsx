@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Board } from "@shared/board";
-import { ALL_TABLES, insideId, isInside } from "@shared/board-id";
+import { ALL_TABLES, insideId, isInside, isShared } from "@shared/board-id";
 import type { Difference } from "@shared/explanation";
 import type { OuterBoard } from "@shared/protocol";
 import { ActionMenu } from "@/components/ActionMenu";
@@ -26,6 +26,7 @@ import { ChangedPartDialog } from "../news/ChangedPartDialog";
 import { filesOf } from "../news/files-of";
 import { useComparison } from "../news/useComparison";
 import type { ProjectNews } from "../news/useNews";
+import { ShareDialog } from "../share/ShareDialog";
 import type { Navigation } from "../navigation/useNavigation";
 import { BoardCanvas, type CanvasHandle } from "./canvas/BoardCanvas";
 import { findPart, opens } from "./model";
@@ -73,6 +74,7 @@ export function BoardView(props: Props) {
   } = props;
   const [arrival] = useState(props.resume ?? navigation.place.target);
   const [finding, setFinding] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [confirmingRedraw, setConfirmingRedraw] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
   const drawings = useDrawings();
@@ -258,8 +260,11 @@ export function BoardView(props: Props) {
             label="More"
             actions={[
               { label: "Fit to window", onSelect: () => canvas.current?.showAll() },
-              // A table map is read from the code each time.
-              ...(board.map ? [] : [{ label: "Redraw", onSelect: () => setConfirmingRedraw(true) }]),
+              // A table map is read from the code each time, so it is neither drawn nor shared.
+              ...(board.map ? [] : [{ label: "Share as picture", onSelect: () => setSharing(true) }]),
+              ...(board.map || isShared(id)
+                ? []
+                : [{ label: "Redraw", onSelect: () => setConfirmingRedraw(true) }]),
               { label: "Settings", onSelect: settings.open },
             ]}
           />
@@ -309,6 +314,7 @@ export function BoardView(props: Props) {
           onClose={() => setFinding(false)}
         />
       )}
+      {sharing && <ShareDialog id={id} board={board} onClose={() => setSharing(false)} />}
       {readPart && (
         <ChangedPartDialog
           board={id}
