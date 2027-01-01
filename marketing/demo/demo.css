@@ -1,3 +1,4 @@
+@import "@fontsource/dela-gothic-one/latin.css";
 @import "../../desktop/src/app/styles.css";
 @source "../../desktop/src";
 
@@ -15,4 +16,45 @@
   height: 12px;
   border-radius: 50%;
   background: var(--input);
+}
+
+/* As .button in site.css, but smaller and in the pink of Jigsaw. */
+.download {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 20px;
+  clip-path: polygon(0 6%, 100% 0, 98.5% 100%, 1.5% 94%);
+  background: #e3809a;
+  color: #1b1b1f;
+  font-family: "Dela Gothic One", "Arial Black", sans-serif;
+  font-size: 15px;
+  line-height: 1.2;
+  transition:
+    background 0.15s,
+    scale 0.15s;
+}
+.download svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  /* The leaf makes it look low otherwise. */
+  translate: 0 -1px;
+}
+.download:hover {
+  background: #f09bb2;
+  scale: 1.03;
+}
+.download:active {
+  scale: 0.98;
+}
+.download:focus-visible {
+  clip-path: none;
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .download {
+    transition: none;
+  }
 }

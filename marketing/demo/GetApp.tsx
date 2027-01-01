@@ -1,6 +1,5 @@
-import { Download } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { siApple } from "simple-icons";
 
 export const GetApp = ({ children }: { children: ReactNode }) => (
   <div role="status" className="space-y-3 rounded-lg border bg-secondary/50 p-3">
@@ -9,11 +8,12 @@ export const GetApp = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** Looks like the buttons of the website around the demo. */
 export const DownloadButton = () => (
-  <Button asChild size="sm">
-    <a href="/Jigsaw.dmg" download>
-      <Download />
-      Download for Mac
-    </a>
-  </Button>
+  <a className="download" href="/Jigsaw.dmg" download>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={siApple.path} />
+    </svg>
+    Download Jigsaw for Mac
+  </a>
 );
