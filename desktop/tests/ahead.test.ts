@@ -129,7 +129,8 @@ it("draws the other parts of the project too while the person is inside one", as
 });
 it("goes on with a new project by itself, also when the person goes to another one", async () => {
   const other = "acme--blog";
-  await boards.saveBoard(other, { ...board, parts: board.parts.filter((p) => p.id === "web") });
+  const web = board.parts.filter((p) => p.id === "web");
+  await boards.saveBoard(other, { ...board, parts: web, wires: [], flows: [] });
   const { handlers } = await import("../helper/handlers");
   await handlers.draw({ board: id, again: true }, { id: 1, emit: () => {} });
   await until(() => expect(started).toHaveLength(1));
