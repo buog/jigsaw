@@ -1,4 +1,5 @@
-import { siAnthropic, siNextdotjs, siSupabase } from "simple-icons";
+import { siAnthropic, siNextdotjs, siOllama, siSupabase } from "simple-icons";
+import { OLDER_LOGOS } from "@/features/brands/older-logos";
 
 /** The projects people can look at on the website. What `record-demo.ts` saved of each is in `public/data/<id>`. */
 export type Project = {
@@ -30,7 +31,19 @@ export const PROJECTS: Project[] = [
     code: "https://github.com/anthropics/rattle",
     logo: siAnthropic.path,
   },
-  { id: "jigsaw", name: "Jigsaw" },
+  {
+    id: "codex",
+    name: "Codex",
+    code: "https://github.com/openai/codex",
+    logo: OLDER_LOGOS.openai.path,
+  },
+  {
+    id: "ollama",
+    name: "Ollama",
+    code: "https://github.com/ollama/ollama",
+    logo: siOllama.path,
+  },
+  { id: "jigsaw", name: "Jigsaw", code: "https://github.com/buog/jigsaw" },
 ];
 
 /** The project a link asks for, or the first one. */

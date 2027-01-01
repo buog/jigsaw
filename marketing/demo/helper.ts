@@ -20,6 +20,16 @@ const load = async (path: string) => {
 const demo: Promise<DemoData> = load("demo.json").then((reply) => reply.json());
 export const projectId = demo.then(({ boards }) => boards[0].id);
 
+/** Code that is on GitHub comes from there, as it was when it was drawn, so we keep no copy of it. */
+async function file({ path }: Input<"file">) {
+  const { repo, sha } = (await demo).boards[0].board;
+  if (!repo.includes("/")) return (await load(`files/${path}.txt`)).text();
+  const url = `https://raw.githubusercontent.com/${repo}/${sha}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const reply = await fetch(url).catch(() => null);
+  if (!reply?.ok) throw new Error("Could not get this file from GitHub. Try again later.");
+  return reply.text();
+}
+
 type Answers = { [C in Command]?: (input: Input<C>) => Promise<Output<C>> };
 
 const answers: Answers = {
@@ -60,7 +70,7 @@ const answers: Answers = {
     window.open(url, "_blank", "noopener");
     return null;
   },
-  file: async ({ path }) => (await load(`files/${path}.txt`)).text(),
+  file,
 };
 
 export async function call<C extends Command>(command: C, input: Input<C>): Promise<Output<C>> {
