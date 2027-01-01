@@ -36,7 +36,7 @@ async function make(name: string, script: string) {
   await chmod(file, 0o755);
 }
 const ran = async () => (await readFile(path.join(base, "log"), "utf8")).trim().split("\n");
-const clone = async () => (await import("../helper/storage/repository")).clone("acme/shop", dir);
+const clone = async (repo = "acme/shop") => (await import("../helper/storage/repository")).clone(repo, dir);
 
 it.each([
   ["is not signed in", SIGNED_OUT],
@@ -60,6 +60,18 @@ it("does not try again without the login when gh is signed in", async () => {
   await make("git", GIT);
   await expect(clone()).rejects.toThrow("your GitHub login can see it");
   expect(await ran()).toEqual(["gh repo"]);
+});
+it("does not take the name of a repository for a question about a login", async () => {
+  const offline = `echo "Cloning into '/repos/acme/next-auth'...
+fatal: unable to access 'https://github.com/acme/next-auth.git/': Could not resolve host: github.com" >&2; exit 128`;
+  await make("gh", SIGNED_OUT);
+  await make("git", offline);
+  await expect(clone("acme/next-auth")).rejects.toThrow("Check your connection");
+});
+it("still says when GitHub refuses the login", async () => {
+  await make("gh", `echo "fatal: Authentication failed for 'https://github.com/acme/shop.git/'" >&2; exit 1`);
+  await make("git", GIT);
+  await expect(clone()).rejects.toThrow("GitHub asked for a login");
 });
 it("finds the newest commit when gh is not signed in", async () => {
   await make("gh", SIGNED_OUT);

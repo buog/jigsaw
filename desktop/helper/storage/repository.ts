@@ -53,7 +53,8 @@ function explainCloneError(repo: string, e: unknown) {
     );
   if (/not resolve to a Repository|not found/i.test(text))
     return new Error(`Could not find ${repo}. Check the name, and that your GitHub login can see it.`);
-  if (/auth|login/i.test(text))
+  // Whole phrases, as the text also has the name of the repository, such as next-auth.
+  if (/authentication (failed|required|token)|gh auth login|OAuth token|SAML enforcement/i.test(text))
     return new Error("GitHub asked for a login. Run `gh auth login` in a terminal, then try again.");
   return new Error(`Could not download ${repo}. Check your connection and try again.`);
 }
