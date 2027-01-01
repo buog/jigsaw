@@ -2,6 +2,7 @@ import { useMemo, type Ref } from "react";
 import type { Board, Flow, Part } from "@shared/board";
 import type { Difference } from "@shared/explanation";
 import type { OuterBoard } from "@shared/protocol";
+import { Button } from "@/components/ui/button";
 import type { Point } from "@/lib/geometry";
 import { layoutBoard, surround } from "../layout";
 import { findPart, neighboursOf } from "../model";
@@ -78,7 +79,7 @@ export function BoardCanvas(props: Props) {
     [layout, paths, story, surroundings],
   );
 
-  const { root, world, canvas, snapshot } = useStageEngine({
+  const { root, world, canvas, snapshot, showAll } = useStageEngine({
     ref: props.ref,
     scene,
     step: props.step,
@@ -180,6 +181,17 @@ export function BoardCanvas(props: Props) {
         )}
       </div>
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
+      {snapshot.lost && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="absolute left-1/2 -translate-x-1/2 bg-card dark:bg-card"
+          style={{ bottom: props.roomBelow + 16 }}
+          onClick={showAll}
+        >
+          Back to board
+        </Button>
+      )}
     </div>
   );
 }

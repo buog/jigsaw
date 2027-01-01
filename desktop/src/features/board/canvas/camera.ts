@@ -10,6 +10,14 @@ const MAX_SCALE = 3;
 const SIDE_MARGIN = 28;
 /** The closest it goes on its own. */
 const READING_SCALE = 1;
+/** From here on, the text on a card can be read. */
+const READABLE_SCALE = 0.75;
+/** Zooming in by less than this is not worth moving for. */
+const WORTH_ZOOMING = 1.25;
+/** What is brought into view stays this far from the edges, in pixels on screen. */
+const EDGE = 16;
+/** With less than this of the board on screen, it counts as out of sight. */
+const SLIVER = 24;
 /** How much of the free space to fill, so nothing sits tight against the edges. */
 const FILL = 0.88;
 
@@ -37,6 +45,38 @@ export function refitCamera(seen: Camera, before: Viewport, now: Viewport, board
   // The board was out of sight.
   if (right <= left || bottom <= top) return fitCamera(board, now);
   return fitCamera({ x: left, y: top, w: right - left, h: bottom - top }, now, seen.scale);
+}
+
+/**
+ * Brings a box into view with as little movement as possible. Gives the same camera back if it can already be read
+ * where it is. `closeUp` is where to look if it cannot.
+ */
+export function bringIntoView(camera: Camera, box: Box, view: Viewport, closeUp: Camera): Camera {
+  const { scale } = camera;
+  if (scale < READABLE_SCALE && closeUp.scale > scale * WORTH_ZOOMING) return closeUp;
+  const [x, y] = screenOrigin(camera, view);
+  const dx = shift(x + box.x * scale, box.w * scale, EDGE, view.width - EDGE);
+  const dy = shift(y + box.y * scale, box.h * scale, view.top + EDGE, view.height - view.bottom - EDGE);
+  if (dx === null || dy === null) return closeUp;
+  return dx || dy ? panBy(camera, dx, dy) : camera;
+}
+
+/** How far to move something to have it between two edges. Null if it is too large for that. */
+function shift(start: number, size: number, low: number, high: number) {
+  if (size > high - low) return null;
+  return clamp(start, low, high - size) - start;
+}
+
+/** Whether nothing of a box is left in the free space, or so little that it is easy to miss. */
+export function outOfSight(camera: Camera, box: Box, view: Viewport) {
+  const [x, y] = screenOrigin(camera, view);
+  const [left, top] = [x + box.x * camera.scale, y + box.y * camera.scale];
+  return (
+    left + box.w * camera.scale < SLIVER ||
+    left > view.width - SLIVER ||
+    top + box.h * camera.scale < view.top + SLIVER ||
+    top > view.height - view.bottom - SLIVER
+  );
 }
 
 /** Zoom changes by ratio, so it feels even at every size. */

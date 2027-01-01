@@ -8,7 +8,7 @@
 
 Jigsaw is a Mac app. Point it at a GitHub repository or a folder, and Claude reads the code and draws it as a board you can explore.
 
-- **See the whole thing.** The main parts, how they connect, and what each one is built with.
+- **See the whole thing.** The main parts, how they connect, and what each one is built with. Scroll to move around, and pinch or hold ⌘ while you scroll to zoom. Press ⌘F to find a part, also inside other parts.
 - **Watch it work.** Play a flow and follow it across the board, one step at a time. Where requests wait in line or tries run out, little boxes show how many.
 - **Look inside.** Open a part to see what it is made of. Databases show the tables that part uses.
 - **Check it.** Drawn parts link to the lines of code they came from.

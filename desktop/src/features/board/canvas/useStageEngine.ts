@@ -5,6 +5,7 @@ export type CanvasHandle = {
   goTo(step: number): void;
   showAll(): void;
   lookAt(partIds: string[]): void;
+  letGo(): void;
 };
 
 type Props = {
@@ -21,7 +22,7 @@ type Props = {
   onEnd(): void;
 };
 
-const NOTHING: Snapshot = { beat: 0, active: [], lines: [], levels: [] };
+const NOTHING: Snapshot = { beat: 0, active: [], lines: [], levels: [], lost: false };
 
 /** Runs the canvas engine for as long as its elements are on screen, and gives what React has to draw. */
 export function useStageEngine(props: Props) {
@@ -69,9 +70,10 @@ export function useStageEngine(props: Props) {
       goTo: (step) => engine.current?.goTo(step),
       showAll: () => engine.current?.showAll(),
       lookAt: (partIds) => engine.current?.lookAt(partIds),
+      letGo: () => engine.current?.letGo(),
     }),
     [],
   );
 
-  return { root, world, canvas, snapshot };
+  return { root, world, canvas, snapshot, showAll: () => engine.current?.showAll() };
 }

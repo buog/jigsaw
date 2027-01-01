@@ -93,10 +93,13 @@ export function useBoardControls(
   /** One step back towards the whole board: from the part, what an answer pointed at, or the flow. */
   function goBack() {
     if (compared) return stopTelling();
-    dispatch({
-      type: state.selected || state.highlighted.length || state.change ? "clearSelection" : "stopTelling",
-    });
-    showAll();
+    if (state.selected || state.highlighted.length || state.change) {
+      dispatch({ type: "clearSelection" });
+      canvas.current?.letGo();
+    } else {
+      dispatch({ type: "stopTelling" });
+      showAll();
+    }
   }
   /** Ends the flow. If it showed a change, that change is on the board again. */
   function stopTelling() {
