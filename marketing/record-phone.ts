@@ -76,6 +76,7 @@ const lookAt = (i: number) =>
       canvas.dispatchEvent(
         new WheelEvent("wheel", {
           cancelable: true,
+          metaKey: true,
           clientX: view.left + midX,
           clientY: view.top + midY,
           deltaY: -Math.log(scale / aim.scale) / 0.0018,

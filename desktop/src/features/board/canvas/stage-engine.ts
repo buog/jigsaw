@@ -1,7 +1,16 @@
 import { boundingBox, clamp, type Box } from "@/lib/geometry";
 import type { Layout } from "../layout";
 import { activeParts, beatAt, levelAt, RESTING_TIMELINE, type Beat } from "../story/timeline";
-import { blendCameras, fitCamera, refitCamera, screenOrigin, type Camera, type Viewport } from "./camera";
+import {
+  blendCameras,
+  bringIntoView,
+  fitCamera,
+  outOfSight,
+  refitCamera,
+  screenOrigin,
+  type Camera,
+  type Viewport,
+} from "./camera";
 import { attachPanZoom } from "./pan-zoom";
 import { paintMove, paintPulse, readTheme, type Theme } from "./painter";
 import type { WirePath } from "./wire-path";
@@ -12,6 +21,8 @@ const FOCUS_PADDING = 60;
 const PEEK = 98;
 const OUTSIDE_PULSE_OPACITY = 0.35;
 const CAMERA_FOLLOW = 0.16;
+/** While someone scrolls or pinches. Slower than this feels like the board lags behind. */
+const DIRECT_FOLLOW = 0.6;
 const GLIDE_FRAMES = 40;
 const PULSE_SPEED = 260;
 const PULSE_EVERY = 0.7;
@@ -30,6 +41,7 @@ export type Scene = {
   /** The boards around this one, nearest first. */
   surroundings: { box: Box; paths: Record<string, WirePath> }[];
 };
+type HandPlace = { camera: Camera; view: Viewport };
 type Pulse = { path: WirePath; opacity: number; startedAt: number };
 /** What React has to draw. Only reported when it changes. */
 export type Snapshot = {
@@ -37,6 +49,8 @@ export type Snapshot = {
   active: string[];
   lines: number[];
   /** How many boxes are full, for each level of the step. */ levels: number[];
+  /** Whether the board was moved out of sight. */
+  lost: boolean;
 };
 type Elements = { root: HTMLElement; world: HTMLElement; canvas: HTMLCanvasElement };
 type Events = { onSnapshot(s: Snapshot): void; onEnd(): void };
@@ -57,7 +71,10 @@ export class StageEngine {
   /** The parts it was sent to, to find them again when there is less room. */
   private lookingAt: string[] = [];
   /** Where the person moved it, to go back there when there is room again. */
-  private byHand: { camera: Camera; view: Viewport } | null = null;
+  private byHand: HandPlace | null = null;
+  /** Set once it moved to show parts: where to go when they are let go of. Without a place, that is the whole board. */
+  private wayBack: { byHand: HandPlace | null } | null = null;
+  private direct = false;
   private glide = GLIDE_FRAMES;
   private view: Viewport;
   private theme: Theme;
@@ -70,6 +87,8 @@ export class StageEngine {
   private readonly pulsePaths: Omit<Pulse, "startedAt">[];
   /** What the camera shows when nothing else is asked for. */
   private readonly home: Box;
+  /** Everything there is to see, with the boards outside. */
+  private readonly everything: Box;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly dark = matchMedia("(prefers-color-scheme: dark)");
   private readonly cleanup: (() => void)[] = [];
@@ -84,6 +103,7 @@ export class StageEngine {
   ) {
     const { layout, paths, surroundings } = scene;
     this.home = surroundings.length ? boundingBox([layout], PEEK) : layout;
+    this.everything = boundingBox([layout, ...surroundings.map(({ box }) => box)]);
     this.timeline = scene.story ?? RESTING_TIMELINE;
     this.pulsePaths = [
       ...Object.values(paths).map((path) => ({ path, opacity: 1 })),
@@ -124,10 +144,15 @@ export class StageEngine {
     const bottom = Math.max(BOTTOM_CLEARANCE, height);
     if (bottom === this.view.bottom) return;
     this.view = { ...this.view, bottom };
-    this.glide = GLIDE_FRAMES;
-    if (!this.byHand) return this.lookAt(this.lookingAt);
-    const { camera, view } = this.byHand;
-    this.target = bottom <= view.bottom ? camera : refitCamera(camera, view, this.view, this.home);
+    this.startGlide();
+    if (this.byHand) this.target = this.placeByHand(this.byHand);
+    else if (this.wayBack) this.target = this.closeUp(this.boxesOf(this.lookingAt));
+    else this.lookAt(this.lookingAt);
+  }
+
+  /** Where someone moved the camera, or the same part of the board if there is less room now. */
+  private placeByHand({ camera, view }: HandPlace) {
+    return this.view.bottom <= view.bottom ? camera : refitCamera(camera, view, this.view, this.home);
   }
 
   /** Moves the story to the start of a step. */
@@ -140,15 +165,46 @@ export class StageEngine {
     this.target = null;
     this.lookingAt = [];
     this.byHand = null;
-    this.glide = GLIDE_FRAMES;
+    this.wayBack = null;
+    this.startGlide();
   }
 
+  /** Makes sure these parts can be seen and read. Stays where it is if they already can. */
   lookAt(partIds: string[]) {
-    const boxes = partIds.map((id) => this.scene.layout.parts[id]).filter(Boolean);
+    const boxes = this.boxesOf(partIds);
     if (!boxes.length) return;
-    this.target = this.fit(boundingBox(boxes, FOCUS_PADDING));
     this.lookingAt = partIds;
+    const now = this.goal;
+    const next = bringIntoView(now, boundingBox(boxes), this.view, this.closeUp(boxes));
+    if (next === now) return;
+    this.wayBack ??= { byHand: this.byHand };
     this.byHand = null;
+    this.target = next;
+    this.startGlide();
+  }
+
+  /** Goes back to where it was before it moved to show parts. Stays if it did not, or was moved by hand since. */
+  letGo() {
+    this.lookingAt = [];
+    if (!this.wayBack) return;
+    this.byHand = this.wayBack.byHand;
+    this.wayBack = null;
+    this.target = this.byHand && this.placeByHand(this.byHand);
+    this.startGlide();
+  }
+
+  /** Where the camera is, or is on its way to. */
+  private get goal() {
+    return this.target ?? this.fit(this.home);
+  }
+
+  private boxesOf = (partIds: string[]) => partIds.map((id) => this.scene.layout.parts[id]).filter(Boolean);
+
+  private closeUp = (boxes: Box[]) => this.fit(boundingBox(boxes, FOCUS_PADDING));
+
+  private startGlide() {
+    this.glide = GLIDE_FRAMES;
+    this.direct = false;
   }
 
   private listen() {
@@ -167,8 +223,10 @@ export class StageEngine {
       () => this.dark.removeEventListener("change", recolor),
       attachPanZoom(root, {
         getCamera: () => this.target ?? this.camera,
-        setCamera: (camera) => {
+        setCamera: (camera, direct = false) => {
           this.target = camera;
+          this.direct = direct;
+          this.wayBack = null;
           this.lookingAt = [];
           this.byHand = { camera, view: this.view };
         },
@@ -217,9 +275,11 @@ export class StageEngine {
   }
 
   private moveCamera() {
-    const goal = this.target ?? this.fit(this.home);
+    const { goal } = this;
     const smooth = (this.target || this.glide > 0) && !this.calm.matches;
-    this.camera = smooth ? blendCameras(this.camera, goal, CAMERA_FOLLOW) : goal;
+    this.camera = smooth
+      ? blendCameras(this.camera, goal, this.direct ? DIRECT_FOLLOW : CAMERA_FOLLOW)
+      : goal;
     if (this.glide > 0) this.glide--;
     const [x, y] = screenOrigin(this.camera, this.view);
     this.elements.world.style.transform = `translate(${x}px,${y}px) scale(${this.camera.scale})`;
@@ -263,6 +323,7 @@ export class StageEngine {
       active: [...activeParts(beat, this.time)],
       lines: beat.lines.flatMap((line, i) => (this.time >= line.at ? i : [])),
       levels: beat.levels.map((level) => levelAt(level, this.time)),
+      lost: !!this.target && outOfSight(this.target, this.everything, this.view),
     };
     const key = JSON.stringify(snapshot);
     if (key === this.lastSnapshot) return;

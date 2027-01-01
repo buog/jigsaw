@@ -2,14 +2,22 @@ import type { Point } from "@/lib/geometry";
 import { panBy, zoomAt, type Camera } from "./camera";
 
 const DRAG_THRESHOLD = 6;
-type Target = { getCamera(): Camera; setCamera(camera: Camera): void };
+type Target = {
+  getCamera(): Camera;
+  /** `direct` keeps right up with the fingers, as scrolling does everywhere else. */
+  setCamera(camera: Camera, direct?: boolean): void;
+};
+/** How Safari, and so the Mac app, tells about a pinch. `scale` counts from the start of it. */
+type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
 
-/** Drag, pinch and wheel move the camera. Returns a function that stops listening. */
+/** Drag and scroll move the camera, pinch and ⌘ scroll zoom it. Returns a function that stops listening. */
 export function attachPanZoom(element: HTMLElement, { getCamera, setCamera }: Target) {
   const pointers = new Map<number, Point>();
   const listeners = new AbortController();
   const { signal } = listeners;
   let travelled = 0;
+  /** How far the pinch that is going on has come. */
+  let pinched: number | null = null;
 
   element.addEventListener(
     "pointerdown",
@@ -62,12 +70,39 @@ export function attachPanZoom(element: HTMLElement, { getCamera, setCamera }: Ta
     "wheel",
     (e) => {
       e.preventDefault();
+      // This pinch is already followed below.
+      if (pinched !== null) return;
+      if (!e.ctrlKey && !e.metaKey) return setCamera(panBy(getCamera(), -e.deltaX, -e.deltaY), true);
+      // Chrome tells about a pinch as scrolling with ctrl.
       const speed = e.ctrlKey ? 0.01 : 0.0018;
-      setCamera(
-        zoomAt(getCamera(), Math.exp(-e.deltaY * speed), fromCentre(element, [e.clientX, e.clientY])),
-      );
+      const at = fromCentre(element, [e.clientX, e.clientY]);
+      setCamera(zoomAt(getCamera(), Math.exp(-e.deltaY * speed), at), true);
     },
     { signal, passive: false },
+  );
+
+  const onPinch = (run: (e: GestureEvent) => void) => (e: Event) => {
+    e.preventDefault();
+    run(e as GestureEvent);
+  };
+  element.addEventListener(
+    "gesturestart",
+    onPinch((e) => (pinched = e.scale)),
+    { signal },
+  );
+  element.addEventListener(
+    "gesturechange",
+    onPinch((e) => {
+      const at = fromCentre(element, [e.clientX, e.clientY]);
+      setCamera(zoomAt(getCamera(), e.scale / (pinched ?? 1), at), true);
+      pinched = e.scale;
+    }),
+    { signal },
+  );
+  element.addEventListener(
+    "gestureend",
+    onPinch(() => (pinched = null)),
+    { signal },
   );
 
   return () => listeners.abort();
