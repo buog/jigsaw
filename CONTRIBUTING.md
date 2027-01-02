@@ -4,7 +4,7 @@ Thanks for helping. Small, focused pull requests are the easiest to review. For 
 
 ## Run it
 
-[README.md](README.md#build-it-yourself) lists what to install. You need a Mac with Apple silicon.
+[README.md](README.md#build-it-yourself) lists what to install. You need a Mac with Apple silicon, or Windows.
 
 ```bash
 npm install
@@ -27,7 +27,7 @@ Jigsaw that you build keeps its data in the same place as the one you downloaded
 3. Run `npm run check`. It must pass. `npm run format` fixes the formatting. If you changed Rust, also run `cargo fmt` and `cargo clippy` in `desktop/src-tauri/`.
 4. Open a pull request. Say what changes and how you checked it, with a screenshot if people can see it.
 
-GitHub runs the same checks, and builds the helper, the website and the Rust part. For a first contribution they start once the maintainer allows it. The maintainer reviews and merges every pull request.
+GitHub runs the same checks on a Mac and on Windows, and builds the helper, the website and the Rust part. On Windows it also installs the app and tries out the helper with `desktop/scripts/smoke.ts`, which works on a Mac too. For a first contribution they start once the maintainer allows it. The maintainer reviews and merges every pull request.
 
 Writing it with a coding agent is fine. Read and try what it made before you send it.
 
