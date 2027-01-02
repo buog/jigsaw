@@ -13,6 +13,8 @@ const ps = (command: string) => spawnSync("powershell", ["-NoProfile", "-Command
 const windows = () => ps("Get-Process | ? MainWindowTitle | % { $_.ProcessName + ': ' + $_.MainWindowTitle }");
 const screen = (name: string) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${out}\\${name}.png')`);
 const type = (title: string, keys: string) => ps(`$w=New-Object -ComObject WScript.Shell; $w.AppActivate('${title}'); Start-Sleep -Milliseconds 700; $w.SendKeys('${keys}')`);
+/** Presses the main button of a dialog, if it is still there. */
+const press = (title: string) => ps(`Add-Type -Namespace N -Name P -MemberDefinition '[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);'; $d=[N.P]::FindWindow('#32770','${title}'); if($d -eq [IntPtr]::Zero){'closed already'}else{[void][N.P]::PostMessage($d,0x111,[IntPtr]1,[IntPtr]::Zero);'pressed'}`);
 /** Fills in a dialog of Windows and presses its main button, whichever window is in front. */
 const fill = (title: string, value: string) => ps(`Add-Type -Namespace N -Name D -MemberDefinition '
 [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
@@ -90,7 +92,7 @@ note("offers to choose a folder", !!(await until(async () => (await app.text()).
 await app.click("Choose a folder");
 await Bun.sleep(4000); clear(); screen("2-picker");
 console.log("picker:", fill("Choose a project folder", project)); await Bun.sleep(2500);
-if (!existsSync(path.join(process.env.APPDATA!, "io.github.buog.jigsaw", "folders"))) { screen("2-picker-filled"); console.log("by keys:", type("Choose a project folder", `${project}{ENTER}`)); }
+screen("2-picker-filled"); console.log("again:", press("Choose a project folder"));
 const list = () => (existsSync(path.join(data, "folders")) ? readdirSync(path.join(data, "folders")) : []);
 await until(() => list().length, 15);
 let id = list()[0]?.replace(".txt", "");
@@ -144,7 +146,8 @@ ps("Get-Process Code -ErrorAction SilentlyContinue | Stop-Process -Force");
 console.log("notify:", await app.js(`window.__TAURI_INTERNALS__.invoke('notify',{title:'Claude is done',body:'Your board is ready'}).then(()=>'ok')`)); await Bun.sleep(1500); screen("9-message");
 const saving = app.js(`window.__TAURI_INTERNALS__.invoke('save_picture',new Uint8Array([1,2,3]),{headers:{name:'shop.png'}})`);
 await Bun.sleep(3000); screen("10-save"); console.log("saving:", fill("Save As", "C:\\Work\\shop.png")); await Bun.sleep(2500); if (!existsSync("C:\\Work\\shop.png")) { screen("10-save-filled"); console.log("by keys:", type("Save As", "C:\\Work\\shop.png{ENTER}")); }
-console.log("save:", await Promise.race([saving, Bun.sleep(15000).then(() => "no answer")])); note("saves a picture", existsSync("C:\\Work\\shop.png"));
+console.log("save:", await Promise.race([saving, Bun.sleep(15000).then(() => "no answer")])); const pictures = ps("Get-ChildItem C:\\Work,$HOME -Recurse -Depth 3 -Filter shop*.png -ErrorAction SilentlyContinue | % { $_.FullName + ' ' + $_.Length }"); note("saves a picture", / 3$/m.test(pictures), pictures);
+ps(`Add-Type -Namespace N -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,IntPtr e);'; [N.K]::keybd_event(0x5B,0,0,[IntPtr]::Zero); [N.K]::keybd_event(0x4E,0,0,[IntPtr]::Zero); [N.K]::keybd_event(0x4E,0,2,[IntPtr]::Zero); [N.K]::keybd_event(0x5B,0,2,[IntPtr]::Zero)`); await Bun.sleep(3000); screen("10-messages");
 
 // 5. A newer version is out.
 const version = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`);
