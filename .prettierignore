@@ -5,3 +5,4 @@ desktop/src-tauri/binaries
 desktop/src/components/ui
 package-lock.json
 marketing/public/data
+.claude/worktrees
