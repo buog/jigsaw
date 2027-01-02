@@ -7,7 +7,7 @@ import { keysHere } from "@/lib/platform";
 import { cleanEnvironment, withKey } from "../helper/claude/access";
 import { answerPrompt, changePrompt } from "../helper/claude/prompts";
 import { onlyInside } from "../helper/claude/session";
-import { editorLink } from "../helper/storage/editor";
+import { editorArguments, editorLink } from "../helper/storage/editor";
 import { readInside } from "../helper/storage/repository";
 import { isDisguised, nameIn, ON_WINDOWS, usualPlaces } from "../helper/storage/windows";
 
@@ -49,6 +49,11 @@ it.runIf(ON_WINDOWS)("does not open a secret by another name on Windows", async 
   expect(await readInside(root, "app\\main.ts")).toBe("start()\n");
   for (const name of [".env.", ".env ", ".env::$DATA", ".ENV"])
     expect(await allows("Read", { file_path: path.join(root, "app") + path.sep + name }), name).toBe(false);
+});
+
+it("starts an editor at a line, also one that was never opened before", () => {
+  expect(editorArguments("vscode", "C:\\my shop\\b.ts", 3)).toEqual(["--goto", "C:\\my shop\\b.ts:3"]);
+  expect(editorArguments("zed", "C:\\my shop\\b.ts", 3)).toEqual(["zed://file/C:/my%20shop/b.ts:3"]);
 });
 
 it("links to a file for an editor", () => {
