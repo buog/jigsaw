@@ -3,20 +3,44 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Jigsaw: see how a codebase works before you read it</title>
+    <title>Jigsaw: turn any codebase into a diagram you can explore</title>
     <meta
       name="description"
-      content="A free Mac app that has Claude read a repository and draw it as a board you can explore."
+      content="Free Mac app that turns a GitHub repository or a folder into an interactive architecture diagram. Claude reads the code, and you click through how it works."
     />
     <meta name="theme-color" content="#e3809a" />
-    <meta property="og:title" content="Jigsaw" />
-    <meta property="og:description" content="See how a codebase works before you read it." />
+    <link rel="canonical" href="https://jigsaw.town/" />
+    <meta property="og:site_name" content="Jigsaw" />
+    <meta property="og:title" content="See how a codebase works before you read it" />
+    <meta
+      property="og:description"
+      content="A free Mac app. Claude reads a repository and draws it as a diagram you can click through."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://jigsaw.town/" />
     <meta property="og:image" content="https://jigsaw.town/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Jigsaw: see how a codebase works before you read it." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/site.css" />
+    <!-- Tells search engines what this is. Only say here what the page says too. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Jigsaw",
+        "url": "https://jigsaw.town/",
+        "description": "A free Mac app that has Claude read a repository and draw it as a diagram you can click through.",
+        "image": "https://jigsaw.town/preview.png",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS 12 or later",
+        "downloadUrl": "https://jigsaw.town/Jigsaw.dmg",
+        "sameAs": "https://github.com/buog/jigsaw",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -40,8 +64,8 @@
       <div class="wide hero">
         <h1>See how a codebase works before you read it.</h1>
         <p>
-          Point this free Mac app at a repository. Claude reads the code and draws it as a board you can click
-          through.
+          Point this free Mac app at a repository. Claude reads the code and draws it as a diagram you can
+          click through.
         </p>
         <div>
           <a class="button" href="/Jigsaw.dmg"
