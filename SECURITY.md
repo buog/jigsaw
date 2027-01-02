@@ -15,4 +15,4 @@ Jigsaw opens repositories it has never seen and treats them as untrusted. Tell u
 - get at your API key
 - make the app install an update that we did not sign
 
-The README says [what Jigsaw keeps, sends and runs](README.md#privacy-and-safety). One limit is known: checks that run in the sandbox can see what your other open programs were started with, because macOS does not hide that.
+The guide says [what Jigsaw keeps, sends and runs](docs/guide.md#privacy-and-safety). One limit is known: checks that run in the sandbox can see what your other open programs were started with, because macOS does not hide that.
