@@ -37,6 +37,9 @@ async function attach(seconds = 60) {
 const open = (env: object) => spawn(exe, [], { env: { ...process.env, ...env } as any, stdio: "ignore" });
 const close = async () => { ps("Get-Process jigsaw | % { $_.CloseMainWindow() }"); await until(() => !ps("Get-Process jigsaw,helper -ErrorAction SilentlyContinue | % Id"), 15); };
 
+// Edge greets its first user over the whole screen, which hides everything else.
+spawnSync("reg", ["add", "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge", "/v", "HideFirstRunExperience", "/t", "REG_DWORD", "/d", "1", "/f"]);
+
 // 1. Someone new: Claude Code is downloaded, and the sign-in page opens.
 const clean: any = { ...process.env }; delete clean.CLAUDE_CODE_OAUTH_TOKEN;
 spawn(exe, [], { env: clean, stdio: "ignore" });
@@ -47,7 +50,7 @@ const page = await until(() => windows().split("\n").find((w) => /^(msedge|chrom
 await Bun.sleep(4000); screen("1-sign-in");
 console.log("windows:", windows());
 note("sign-in opens the browser", !!page, page ?? (await app.text()).slice(0, 200));
-ps("Get-Process msedge,chrome -ErrorAction SilentlyContinue | ? MainWindowTitle | % { $_.CloseMainWindow() }");
+ps("Get-Process msedge,chrome -ErrorAction SilentlyContinue | Stop-Process -Force"); await Bun.sleep(1500); screen("1-browser-gone");
 await close();
 note("closes completely", !ps("Get-Process jigsaw,helper,claude -ErrorAction SilentlyContinue | % ProcessName"));
 
