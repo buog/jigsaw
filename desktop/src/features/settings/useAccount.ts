@@ -23,6 +23,6 @@ export function useAccount() {
 }
 
 function inWords(account: Account | null) {
-  if (!account) return "The Claude account this Mac is signed in to";
+  if (!account) return "The Claude account this computer is signed in to";
   return account.signedIn ? account.name : "Not signed in";
 }

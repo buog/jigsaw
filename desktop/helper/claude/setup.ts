@@ -4,10 +4,19 @@ import { loadKey } from "../storage/api-key";
 import { loadSettings } from "../storage/settings";
 import { cleanEnvironment } from "./access";
 import { findAccount } from "./account";
+import { endTree, ON_WINDOWS } from "../storage/windows";
 import { findClaude, isInstalled } from "./session";
 
 /** Anthropic's own installer, as its setup page gives it. */
-const INSTALL = "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash";
+const INSTALL: [string, string[]] = ON_WINDOWS
+  ? [
+      "powershell.exe",
+      [
+        ...["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"],
+        "$ErrorActionPreference = 'Stop'; irm https://claude.ai/install.ps1 | iex",
+      ],
+    ]
+  : ["/bin/bash", ["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"]];
 const TIME_LIMIT_MS = 15 * 60_000;
 
 /** What is still missing before Claude can draw. */
@@ -28,7 +37,7 @@ let installs = 0;
 /** Asking again starts over, in case the download got stuck. */
 export async function installClaude() {
   installs++;
-  const { worked } = await run("/bin/bash", ["-c", INSTALL]).finally(() => installs--);
+  const { worked } = await run(...INSTALL).finally(() => installs--);
   // If another is going on, this one was started over.
   if (!worked || installs || !isInstalled())
     throw new Error("Could not get Claude. Check your internet connection, then try again.");
@@ -53,9 +62,13 @@ export function whyNot(errors: string) {
 export function stopSetup() {
   const pid = running?.pid;
   running = undefined;
-  if (!pid) return;
+  if (pid) endAll(pid);
+}
+
+/** Ends a program with those it started, as an installer starts programs of its own. */
+function endAll(pid: number) {
+  if (ON_WINDOWS) return endTree(pid);
   try {
-    // The whole group, as an installer starts programs of its own.
     process.kill(-pid);
   } catch {
     // It has already ended.
@@ -68,12 +81,14 @@ function run(command: string, args: string[]) {
   const child = spawn(command, args, {
     env: cleanEnvironment(),
     stdio: ["ignore", "ignore", "pipe"],
-    detached: true,
+    // A group of its own. On Windows that would open a window instead.
+    detached: !ON_WINDOWS,
+    windowsHide: true,
   });
   let errors = "";
   child.stderr.on("data", (text) => (errors = (errors + text).slice(-2000)));
   running = child;
-  const timer = setTimeout(() => running === child && process.kill(-child.pid!), TIME_LIMIT_MS);
+  const timer = setTimeout(() => running === child && child.pid && endAll(child.pid), TIME_LIMIT_MS);
   return new Promise<{ worked: boolean; errors: string }>((resolve) => {
     const end = (worked: boolean) => {
       clearTimeout(timer);

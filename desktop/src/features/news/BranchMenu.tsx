@@ -49,7 +49,7 @@ export function BranchMenu({ branch, branches, switching, onOpen, onSwitch }: Pr
           {branches.there.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <MenuChoices title="Not on this Mac yet" value="" choices={branches.there} onChange={go} />
+              <MenuChoices title="Not on this computer yet" value="" choices={branches.there} onChange={go} />
             </>
           )}
         </>

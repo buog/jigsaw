@@ -1,11 +1,13 @@
 import { cn } from "cn";
 import type { ComponentProps, ComponentType } from "react";
+import { keysHere } from "@/lib/platform";
 import { Button } from "./ui/button";
 
 type Props = Omit<ComponentProps<typeof Button>, "children" | "aria-label" | "size"> & {
   icon: ComponentType<{ className?: string }>;
   /** Read aloud, and shown on hover. */
   label: string;
+  /** As on a Mac. Other computers get their own. */
   shortcut?: string;
   filled?: boolean;
 };
@@ -22,7 +24,7 @@ export function IconButton({ icon: Icon, label, shortcut, filled, className, ...
       variant="ghost"
       size="icon-xs"
       aria-label={label}
-      title={shortcut ? `${label} (${shortcut})` : label}
+      title={shortcut ? `${label} (${keysHere(shortcut)})` : label}
       {...props}
       // Seen on every surface, light and dark.
       className={cn("hover:bg-foreground/10 dark:hover:bg-foreground/10", className)}

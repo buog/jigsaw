@@ -11,8 +11,9 @@ export async function addFolder(chosen: string) {
   const folder = await realpath(chosen).catch(() => null);
   if (!folder || !(await stat(folder)).isDirectory()) throw new Error("That folder cannot be opened.");
   const home = await realpath(homedir());
-  if (home === folder || home.startsWith(path.join(folder, path.sep)))
-    throw new Error("Choose the folder of one project, not everything on this Mac.");
+  // The last is a whole disk.
+  if (home === folder || home.startsWith(path.join(folder, path.sep)) || path.dirname(folder) === folder)
+    throw new Error("Choose the folder of one project, not everything on this computer.");
   const id = folderId(path.basename(folder), createHash("sha256").update(folder).digest("hex"));
   await mkdir(FOLDERS_DIR, { recursive: true });
   await writeFile(folderFile(id), folder);

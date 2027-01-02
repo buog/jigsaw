@@ -1,4 +1,5 @@
 import { ArrowUp, CircleDot, LoaderCircle } from "lucide-react";
+import { keysHere } from "@/lib/platform";
 import type { GoingOn } from "./ask-bar";
 
 type Props = {
@@ -17,7 +18,7 @@ export const AskBar = ({ text, isDraft, goingOn, onAsk, onOpen }: Props) => (
   <div className="frosted pointer-events-auto mx-auto flex h-10 w-[460px] max-w-full items-center overflow-hidden rounded-full border shadow-md">
     <button
       type="button"
-      title="Ask (⌘K)"
+      title={`Ask (${keysHere("⌘K")})`}
       className={`${BUTTON} min-w-0 flex-1 rounded-l-full pr-3 pl-4 text-left hover:bg-foreground/5`}
       onClick={onAsk}
     >

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { holdsCommand } from "@/lib/platform";
 
 type Keys = {
   panel: RefObject<HTMLElement | null>;
@@ -8,7 +9,7 @@ type Keys = {
   onFocus(): void;
 };
 
-/** The keys of the open chat: Escape stops Claude or closes it, and Command-K goes to the box. */
+/** The keys of the open chat: Escape stops Claude or closes it, and Command-K, or Ctrl-K on Windows, goes to the box. */
 export function useChatKeys(keys: Keys) {
   const latest = useRef(keys);
   useLayoutEffect(() => {
@@ -23,7 +24,7 @@ export function useChatKeys(keys: Keys) {
       );
       if (e.defaultPrevented || e.isComposing || onTop) return;
       const escapes = e.key === "Escape" && (everywhere || panel.current?.contains(document.activeElement));
-      if (!escapes && !(e.metaKey && e.key.toLowerCase() === "k")) return;
+      if (!escapes && !(holdsCommand(e) && e.key.toLowerCase() === "k")) return;
       e.preventDefault();
       if (escapes) onEscape();
       else onFocus();

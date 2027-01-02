@@ -13,6 +13,9 @@ import { sandboxRules } from "./sandbox";
  * the person's folder or in a change.
  */
 
+/** Whether there is a sandbox to run a stranger's code in. Only macOS has one, so elsewhere nothing of a project runs. */
+export const CAN_RUN = process.platform === "darwin";
+
 const run = promisify(execFile);
 const TIME_LIMIT_MS = 5 * 60_000;
 const MAX_LIST = 64_000_000;
@@ -67,6 +70,7 @@ export function tryOut(code: string, root: string, abort: AbortSignal): TryOut {
     if (!(await lstat(cwd).catch(() => null))?.isDirectory())
       return { ok: false, said: "There is no such folder." };
     if (abort.aborted) return { ok: false, said: "Stopped." };
+    if (!CAN_RUN) return { ok: false, said: "Nothing can be run on this computer." };
     return inSandbox(command, cwd, room, await realpath(root), abort);
   }
 

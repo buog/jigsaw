@@ -1,5 +1,5 @@
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// A download that goes quiet for this long has stopped. Without a limit it would wait forever.
@@ -42,6 +42,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         .download(on_chunk, || {})
         .await
         .map_err(|_| "The download did not finish. Check your internet and try again.")?;
+    // There the installer closes the app at once, and cannot replace the helper while it runs.
+    if cfg!(windows) {
+        app.state::<crate::Helper>().stop();
+    }
     update.install(file).map_err(|e| e.to_string())?;
     // Closes the usual way first, so the helper can stop Claude.
     app.request_restart();

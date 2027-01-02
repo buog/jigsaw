@@ -24,7 +24,7 @@ import { outerBoards } from "../storage/boards";
 import { loadAllAttached, saveAttached } from "../storage/attached";
 import { loadChat, saveChat, updateChat } from "../storage/chats";
 import { loadSettings } from "../storage/settings";
-import { tryOut, type TryOut } from "../storage/try-out";
+import { CAN_RUN, tryOut, type TryOut } from "../storage/try-out";
 import { ask } from "./ask";
 import { change } from "./change";
 import { CUT_CHANGE, cutAnswer, makeRequest } from "./prompts";
@@ -198,7 +198,8 @@ export async function answerInChat(asked: Question): Promise<Turn> {
   return turn;
 }
 
-const mayRun = async (boardId: string) => (await loadSettings()).runsChecks.includes(rootId(boardId));
+const mayRun = async (boardId: string) =>
+  CAN_RUN && (await loadSettings()).runsChecks.includes(rootId(boardId));
 
 /** Throws away what the checks ran in, however it ends. */
 async function* closing(events: AsyncGenerator<AskEvent>, trying?: TryOut) {

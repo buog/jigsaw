@@ -12,7 +12,8 @@ import { patchOf } from "../storage/copies";
 import { isPrivate } from "../storage/private-files";
 import { resolveInside } from "../storage/repository";
 import { loadSettings } from "../storage/settings";
-import type { TryOut } from "../storage/try-out";
+import { CAN_RUN, type TryOut } from "../storage/try-out";
+import { nameIn } from "../storage/windows";
 import { askToCheckTool, checkTool, type OnTests } from "./check-tools";
 import { wholeFile } from "./edits";
 import { follow, said, stepsTool } from "./follow";
@@ -50,11 +51,11 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
     { file: z.string().describe("Path from the repository root") },
     async ({ file }) => {
       const full = await resolveInside(dir, file);
-      if (!full || full === dir || (await isPrivate(dir, path.relative(dir, full))))
+      if (!full || full === dir || (await isPrivate(dir, nameIn(dir, full))))
         return said("There is no such file to delete.", true);
       const text = await readFile(full, "utf8").catch(() => "");
       await rm(full);
-      const name = path.relative(dir, full);
+      const name = nameIn(dir, full);
       shown.push({ type: "progress", text: `Deleted ${path.basename(name)}`, file: name });
       const edit = wholeFile(name, "removed", text);
       if (edit) shown.push({ type: "edit", edit });
@@ -89,11 +90,12 @@ export async function* change(task: Task): AsyncGenerator<AskEvent> {
   const setup = await sessionIn({
     root: dir,
     model: answerWith,
-    system: `${changePrompt(!!trying)}\n\n${describeBoard(board)}`,
+    system: `${changePrompt(!!trying, CAN_RUN)}\n\n${describeBoard(board)}`,
     tools: [
       showSteps,
       remove,
-      trying ? checkTool(trying, task.onTests) : askToCheckTool((event) => shown.push(event)),
+      ...(trying ? [checkTool(trying, task.onTests)] : []),
+      ...(CAN_RUN && !trying ? [askToCheckTool((event) => shown.push(event))] : []),
       finish,
     ],
     abort,

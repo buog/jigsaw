@@ -2,6 +2,7 @@ import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { isMac } from "@/lib/platform";
 import { useDrawings } from "../drawing/useDrawings";
 import { useUpdate } from "./useUpdate";
 
@@ -15,7 +16,7 @@ export function UpdateButton() {
     ? `Installs Jigsaw ${version} and opens it again`
     : downloaded < 100
       ? `Downloading Jigsaw ${version}`
-      : "Jigsaw opens again by itself. Your Mac may ask for your password first.";
+      : `Jigsaw opens again by itself.${isMac() ? " Your Mac may ask for your password first." : ""}`;
   const drawing = all.some(({ state }) => state === "working");
   return (
     <>

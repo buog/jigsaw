@@ -8,7 +8,7 @@ import type { AskEvent } from "../../shared/protocol";
 import { brokenPlan } from "../drawing/rules";
 import { planFolder } from "../storage/commit-change";
 import { loadSettings } from "../storage/settings";
-import type { TryOut } from "../storage/try-out";
+import { CAN_RUN, type TryOut } from "../storage/try-out";
 import { askToCheckTool, checkTool } from "./check-tools";
 import { flowTools } from "./flow-tools";
 import { follow, lightUpTool, said } from "./follow";
@@ -44,7 +44,7 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
   const setup = await sessionIn({
     root,
     model: answerWith,
-    system: `${answerPrompt(canChange, !!trying)}\n\n${describeBoard(board)}`,
+    system: `${answerPrompt(canChange, !!trying, CAN_RUN)}\n\n${describeBoard(board)}`,
     tools: [
       lightUpTool(board, emit),
       nextTool(emit),
@@ -52,7 +52,8 @@ export async function* ask(asked: Question): AsyncGenerator<AskEvent> {
       // A table map has no flows.
       ...(board.map ? [] : flowTools(root, board, emit)),
       ...(canChange ? [planTool(board, emit), commitTool(root, toCommit, emit)] : []),
-      ...(canChange ? [trying ? checkTool(trying) : askToCheckTool(emit)] : []),
+      ...(canChange && trying ? [checkTool(trying)] : []),
+      ...(canChange && CAN_RUN && !trying ? [askToCheckTool(emit)] : []),
     ],
     abort,
   });

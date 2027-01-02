@@ -2,6 +2,8 @@ import type { Point } from "@/lib/geometry";
 import { panBy, zoomAt, type Camera } from "./camera";
 
 const DRAG_THRESHOLD = 6;
+/** What one click of a mouse wheel scrolls at the least. */
+const WHEEL_NOTCH = 50;
 type Target = {
   getCamera(): Camera;
   /** `direct` keeps right up with the fingers, as scrolling does everywhere else. */
@@ -10,7 +12,7 @@ type Target = {
 /** How Safari, and so the Mac app, tells about a pinch. `scale` counts from the start of it. */
 type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
 
-/** Drag and scroll move the camera, pinch and ⌘ scroll zoom it. Returns a function that stops listening. */
+/** Drag and scroll move the camera, pinch and ⌘ or ctrl scroll zoom it. Returns a function that stops listening. */
 export function attachPanZoom(element: HTMLElement, { getCamera, setCamera }: Target) {
   const pointers = new Map<number, Point>();
   const listeners = new AbortController();
@@ -73,8 +75,8 @@ export function attachPanZoom(element: HTMLElement, { getCamera, setCamera }: Ta
       // This pinch is already followed below.
       if (pinched !== null) return;
       if (!e.ctrlKey && !e.metaKey) return setCamera(panBy(getCamera(), -e.deltaX, -e.deltaY), true);
-      // Chrome tells about a pinch as scrolling with ctrl.
-      const speed = e.ctrlKey ? 0.01 : 0.0018;
+      // Chrome and Windows tell about a pinch as scrolling with ctrl, in small bits. A mouse wheel goes in big ones.
+      const speed = e.ctrlKey && Math.abs(e.deltaY) < WHEEL_NOTCH ? 0.01 : 0.0018;
       const at = fromCentre(element, [e.clientX, e.clientY]);
       setCamera(zoomAt(getCamera(), Math.exp(-e.deltaY * speed), at), true);
     },

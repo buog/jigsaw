@@ -183,7 +183,7 @@ export class QuoteFinder {
   ) {}
 
   async find({ file: path, quote }: Quote, where: string, report: Report): Promise<Found | null> {
-    const file = path.replace(/^\.?\//, "");
+    const file = path.replaceAll("\\", "/").replace(/^\.?\//, "");
     const lines = await this.linesOf(file);
     const wanted = quote.split("\n").map(squash).filter(Boolean);
     if (!lines) report(where, `${file} does not exist`);

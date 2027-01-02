@@ -74,7 +74,7 @@ export async function copyOf(project: string, chat: string) {
   if (!dir) return null;
   // Without a git of its own, git would look at the folders around it.
   const own = await git(dir, "rev-parse", "--show-toplevel").catch(() => "");
-  return own.trim() === dir ? dir : null;
+  return own.trim() && path.resolve(own.trim()) === dir ? dir : null;
 }
 
 /** What is being read from each copy. Git lets only one at a time look for changes. */

@@ -77,7 +77,7 @@ export async function commitWork(asked: WhichChange & { message: string; push: b
   });
 }
 
-const NOT_A_FOLDER = "Only a project that is a folder on this Mac can be committed.";
+const NOT_A_FOLDER = "Only a project that is a folder on this computer can be committed.";
 
 /** What could be committed of everything in the folder, whoever changed it. */
 export async function planOfFolder({ board }: Input<"folderPlan">): Promise<CommitPlan> {

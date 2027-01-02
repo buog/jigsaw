@@ -7,7 +7,7 @@ const TIME_LIMIT_MS = 15_000;
 
 /** Asks Claude Code who is signed in. Null if it cannot say, as older versions cannot. */
 export function findAccount(): Promise<Account | null> {
-  const options = { env: cleanEnvironment(), timeout: TIME_LIMIT_MS };
+  const options = { env: cleanEnvironment(), timeout: TIME_LIMIT_MS, windowsHide: true };
   return new Promise((resolve) =>
     // Being signed out counts as an error, but is still told as JSON.
     execFile(findClaude(), ["auth", "status", "--json"], options, (_, out) => resolve(readAccount(out))),
