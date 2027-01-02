@@ -35,6 +35,9 @@ it("zooms on a pinch in Chrome, and when scrolled with the command key", () => {
   expect(camera.scale).toBeCloseTo(Math.exp(0.1));
   send("wheel", { deltaY: -100, metaKey: true });
   expect(camera.scale).toBeCloseTo(Math.exp(0.28));
+  // One click of a mouse wheel on Windows.
+  send("wheel", { deltaY: -100, ctrlKey: true });
+  expect(camera.scale).toBeCloseTo(Math.exp(0.46));
 });
 
 it("zooms on a pinch in Safari, once even if it also scrolls", () => {

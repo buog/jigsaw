@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 beforeEach(async () => {
   root = await mkdtemp(path.join(data, "folder-"));
@@ -109,7 +109,7 @@ it("never writes through a link out of the folder", async () => {
 it("says what is missing when a folder has no git", async () => {
   const bare = await mkdtemp(path.join(tmpdir(), "jigsaw-bare-"));
   await expect(copies.makeCopy(bare, project, "two")).rejects.toThrow("needs git");
-  await rm(bare, { recursive: true, force: true });
+  await rm(bare, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 it("can be looked at many times at once, also after it broke off", async () => {

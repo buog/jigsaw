@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const picture: AttachedFile = { id: "p", name: "screen.png", type: "image/png", data: "AAAA" };

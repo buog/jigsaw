@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await trying.done();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await rm(outside, { force: true });
 });
 

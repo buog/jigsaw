@@ -16,8 +16,8 @@ export function NoGit({ startGit }: { startGit: ProjectNews["startGit"] }) {
       </Button>
       {startGit.problem && <ErrorText className="text-[12px]">{startGit.problem}</ErrorText>}
       <p className="text-[12px] text-muted-foreground">
-        This saves a first version of your files with git, on this Mac only. Files that look like secrets are
-        left out.
+        This saves a first version of your files with git, on this computer only. Files that look like secrets
+        are left out.
       </p>
     </div>
   );

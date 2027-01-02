@@ -10,8 +10,8 @@ export async function claudeEnvironment() {
   return withKey(key);
 }
 
-/** The person's own choice of who runs Claude for them, such as Amazon or Google, and how to sign in there. */
-const THEIRS = /^CLAUDE_CODE_(OAUTH_TOKEN$|USE_|SKIP_\w+_AUTH$)/;
+/** The person's own choice of who runs Claude for them, such as Amazon or Google, and how to sign in there. Also where Windows has its bash. */
+const THEIRS = /^CLAUDE_CODE_(OAUTH_TOKEN$|USE_|SKIP_\w+_AUTH$|GIT_BASH_PATH$)/;
 
 /** Drops variables of a Claude Code session this app may have been started from. */
 export function cleanEnvironment() {
@@ -23,6 +23,8 @@ export function cleanEnvironment() {
 
 /** Leaves out any other login, and any other address the key could be sent to. */
 export function withKey(key: string): NodeJS.ProcessEnv {
-  const rest = Object.entries(cleanEnvironment()).filter(([name]) => !/^(ANTHROPIC|CLAUDE)_/.test(name));
+  const rest = Object.entries(cleanEnvironment()).filter(
+    ([name]) => !/^(ANTHROPIC|CLAUDE)_/i.test(name) || name === "CLAUDE_CODE_GIT_BASH_PATH",
+  );
   return { ...Object.fromEntries(rest), ANTHROPIC_API_KEY: key };
 }

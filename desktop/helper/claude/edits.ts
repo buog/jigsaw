@@ -2,6 +2,7 @@ import path from "node:path";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { parseDiff, type FileDiff } from "../../shared/diff";
+import { nameIn } from "../storage/windows";
 
 /** More of one edit is too much to follow along with. All of it is in the code of the finished change. */
 export const MAX_EDIT_LINES = 300;
@@ -27,7 +28,7 @@ export function editIn(root: string, message: SDKMessage): FileDiff | null {
   if (message.type !== "user") return null;
   const { data } = Written.safeParse(message.tool_use_result);
   if (!data) return null;
-  const file = path.relative(root, path.resolve(root, data.filePath));
+  const file = nameIn(root, path.resolve(root, data.filePath));
   if (data.type === "create") return wholeFile(file, "added", data.content ?? "");
   const hunks = data.structuredPatch.flatMap(({ oldStart, oldLines, newStart, newLines, lines }) => [
     `@@ -${oldStart},${oldLines} +${newStart},${newLines} @@`,

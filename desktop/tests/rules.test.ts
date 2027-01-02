@@ -47,7 +47,7 @@ beforeAll(async () => {
     "create table public.run_steps (id int); create table people (id int); create view recent as select * from people;",
   );
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const broken = async (spec: BoardSpec, inside = false) => (await brokenRules(root, spec, inside)).join("\n");
 
 it("accepts a good board, whatever its quotes hold", async () => {

@@ -15,7 +15,9 @@ const git = (...args: string[]) =>
     stdio: "pipe",
   }).trim();
 const put = (file: string, text: string) => writeFile(path.join(folder, file), text);
-const read = (file: string) => readFile(path.join(folder, file), "utf8");
+// Git may give files the line ends of Windows there.
+const read = async (file: string) =>
+  (await readFile(path.join(folder, file), "utf8")).replaceAll("\r\n", "\n");
 async function commit(file: string, text: string, day: number) {
   await put(file, text);
   git("add", "-Af", file);
@@ -40,7 +42,7 @@ beforeEach(async () => {
   git("switch", "-q", "main");
   git("branch", "-qD", "theirs");
 });
-afterEach(() => rm(dir, { recursive: true, force: true }));
+afterEach(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 it("lists the newest first, and those that are only there apart", async () => {
   expect(await branchesOf(folder)).toEqual({

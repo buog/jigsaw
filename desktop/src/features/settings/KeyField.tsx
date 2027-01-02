@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TextInput } from "@/components/TextInput";
 import { Button } from "@/components/ui/button";
+import { isMac } from "@/lib/platform";
 
 /** Where a person gives their API key. */
 export function KeyField({ saving, onSave }: { saving: boolean; onSave(text: string): void }) {
@@ -22,7 +23,8 @@ export function KeyField({ saving, onSave }: { saving: boolean; onSave(text: str
         }
       />
       <p className="mt-1.5 text-[12px] text-muted-foreground">
-        Kept in your Mac&apos;s Keychain. Anthropic bills you for what you use.
+        Kept in {isMac() ? "your Mac's Keychain" : "the Windows Credential Manager"}. Anthropic bills you for
+        what you use.
       </p>
     </>
   );

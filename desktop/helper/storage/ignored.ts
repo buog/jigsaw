@@ -7,7 +7,7 @@ type Rules = { at: string; rules: Ignore }[];
 
 /** Whether .gitignore files leave a file out, for when git is not there to ask. */
 export async function isIgnored(root: string, file: string) {
-  const names = file.split(path.sep);
+  const names = file.split("/");
   let rules: Rules = [];
   for (let i = 0; i < names.length; i++) {
     rules = await withRulesOf(root, names.slice(0, i).join("/"), rules);

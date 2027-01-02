@@ -45,7 +45,7 @@ export function historyTools(root: string, emit: (event: AskEvent) => void) {
       if (commit) {
         const found = await commitAt(root, commit.toLowerCase(), file).catch(() => null);
         if (!found)
-          return said("That commit is not here, or it is too old for the history on this Mac.", true);
+          return said("That commit is not here, or it is too old for the history on this computer.", true);
         return said(`${found.message}\n\n${shown(found)}`);
       }
       const found = await notCommitted(root, file);

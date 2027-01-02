@@ -26,7 +26,7 @@ beforeAll(async () => {
   git("add", "-Af");
   git("commit", "-qm", "Second\n\nWith a reason.");
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 it("lists commits with their whole message, also for one file", async () => {
   const all = await history(root, 5);

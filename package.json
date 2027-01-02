@@ -1,7 +1,7 @@
 {
   "name": "jigsaw",
   "private": true,
-  "description": "A Mac app that draws how a codebase works",
+  "description": "An app that draws how a codebase works",
   "license": "Apache-2.0",
   "repository": "github:buog/jigsaw",
   "engines": {

@@ -1,4 +1,3 @@
-import { rm } from "node:fs/promises";
 import { attachedProblem } from "../shared/attached";
 import { isBoardId, isFolder, isInside, isShared, parseRepo, rootId } from "../shared/board-id";
 import { drawnParts } from "../shared/drawn-parts";
@@ -54,6 +53,7 @@ import { loadSettings, saveSettings } from "./storage/settings";
 import { startHistory } from "./drawing/update";
 import { isCommit } from "./storage/commits";
 import { forgetExplained, forgetVersions } from "./storage/versions";
+import { removeAll } from "./storage/files";
 
 const MAX_QUESTION_CHARS = 20_000;
 
@@ -118,9 +118,7 @@ export const handlers: Handlers = {
     ]);
     // Only ever the copy this app downloaded, never a person's own folder.
     if (isFolder(id)) await forgetFolder(id);
-    else
-      for (const dir of [repoDir(id), newRepoDir(id), updateRepoDir(id)])
-        await rm(dir, { recursive: true, force: true });
+    else for (const dir of [repoDir(id), newRepoDir(id), updateRepoDir(id)]) await removeAll(dir);
     return null;
   },
 

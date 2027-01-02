@@ -61,9 +61,15 @@
     --ink-piece: #f1e8d8;
   }
 }
+.on-windows {
+  --window-buttons: 8px;
+  /* Otherwise every list has a wide grey bar beside it. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
 @theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   --radius-sm: calc(var(--radius) - 3px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

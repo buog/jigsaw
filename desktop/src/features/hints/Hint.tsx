@@ -1,3 +1,4 @@
+import { keysHere } from "@/lib/platform";
 import { HINTS, type HintId } from "./hints";
 
 /** One line at the top of the board. It lets clicks through to what is under it. */
@@ -10,7 +11,7 @@ export function Hint({ id }: { id: HintId }) {
     >
       {keys.map((key) => (
         <kbd key={key} className="font-sans font-medium text-foreground">
-          {key}
+          {keysHere(key)}
         </kbd>
       ))}
       <span>{text}</span>

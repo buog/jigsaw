@@ -42,7 +42,7 @@ The first board takes a few minutes. Jigsaw runs on [Claude Code](https://claude
 
 ## Can I trust it?
 
-**With your code.** Boards stay on your Mac. The code Claude reads goes to the provider your Claude Code uses, as in any Claude Code session. Your code only changes when you ask for it, and nothing is committed or pushed until you say so. Read more in [Privacy and safety](docs/guide.md#privacy-and-safety).
+**With your code.** Boards stay on your computer. The code Claude reads goes to the provider your Claude Code uses, as in any Claude Code session. Your code only changes when you ask for it, and nothing is committed or pushed until you say so. Read more in [Privacy and safety](docs/guide.md#privacy-and-safety).
 
 **To be right.** Every part, connection, flow step and explanation needs an exact quote from the code. The app looks the quote up in the file and drops what it cannot find. That shows where a claim came from, not that it is right, so check the code before you rely on it.
 
@@ -51,15 +51,18 @@ The first board takes a few minutes. Jigsaw runs on [Claude Code](https://claude
 This needs:
 
 - [Node](https://nodejs.org) 22.12 or later, [Bun](https://bun.sh) and [Rust](https://rustup.rs) 1.90 or later
-- Git, and Apple's command line tools (`xcode-select --install`)
+- Git
+- On a Mac with Apple silicon: Apple's command line tools (`xcode-select --install`)
+- On Windows 10 or later: the [C++ build tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) of Visual Studio
 
 ```bash
 git clone https://github.com/buog/jigsaw.git
 cd jigsaw
 npm install
 npm run package
-open "desktop/src-tauri/target/release/bundle/macos/Jigsaw.app"
 ```
+
+The app is then in `desktop/src-tauri/target/release/bundle`: `macos/Jigsaw.app` on a Mac, and an installer in `nsis` on Windows. There is no Windows download yet. The [guide](docs/guide.md#on-windows) says what is different there.
 
 ## How it is built
 

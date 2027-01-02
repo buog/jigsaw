@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Board } from "../../shared/board";
 import { isBoard } from "../../shared/saved-board";
@@ -6,6 +6,7 @@ import { boardsInside, loadBoard } from "./boards";
 import { isCommit } from "./commits";
 import { writeJson } from "./json-file";
 import { explainedDir, versionsDir } from "./paths";
+import { removeAll } from "./files";
 
 const MAX_KEPT = 8;
 
@@ -14,7 +15,7 @@ export async function keepVersion(root: string) {
   const board = await loadBoard(root);
   if (!board || !isCommit(board.sha)) return;
   const dir = path.join(versionsDir(root), board.sha);
-  await rm(dir, { recursive: true, force: true });
+  await removeAll(dir);
   const insides = (await boardsInside(root)).filter((inside) => inside.board.sha === board.sha);
   for (const { id, board: kept } of [{ id: root, board }, ...insides])
     await writeJson(path.join(dir, `${id}.json`), kept);
@@ -40,8 +41,8 @@ async function forgetOldest(root: string) {
   const dirs = (await readdir(versionsDir(root))).map((name) => path.join(versionsDir(root), name));
   const aged = await Promise.all(dirs.map(async (dir) => ({ dir, at: (await stat(dir)).mtimeMs })));
   const old = aged.sort((a, b) => b.at - a.at).slice(MAX_KEPT);
-  await Promise.all(old.map(({ dir }) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(old.map(({ dir }) => removeAll(dir)));
 }
 
-export const forgetVersions = (root: string) => rm(versionsDir(root), { recursive: true, force: true });
-export const forgetExplained = (root: string) => rm(explainedDir(root), { recursive: true, force: true });
+export const forgetVersions = (root: string) => removeAll(versionsDir(root));
+export const forgetExplained = (root: string) => removeAll(explainedDir(root));

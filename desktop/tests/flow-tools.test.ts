@@ -12,7 +12,7 @@ beforeAll(async () => {
   await mkdir(path.join(root, "src"));
   await writeFile(path.join(root, "src/main.ts"), "start()\n");
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 function setUp() {
   const emit = vi.fn();

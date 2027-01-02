@@ -26,7 +26,7 @@ beforeAll(async () => {
     await writeFile(path.join(root, file), text);
   }
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const drawing = (quoted: string[], rows: string[]): BoardSpec => ({
   ...board,

@@ -53,14 +53,14 @@ beforeAll(async () => {
   data = await mkdtemp(path.join(tmpdir(), "jigsaw-update-"));
   vi.stubEnv("BOARD_DATA", path.join(data, "app"));
   clone.mockImplementation(async (_repo: string, dir: string) => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     execFileSync("git", ["clone", "-q", "--depth", "20", `file://${github}`, dir]);
     return git(dir, "rev-parse", "HEAD");
   });
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 beforeEach(async () => {
   vi.resetModules();
@@ -68,7 +68,7 @@ beforeEach(async () => {
   boards = await import("../helper/storage/boards");
   jobs = await import("../helper/drawing/jobs");
   update = await import("../helper/drawing/update");
-  await rm(path.join(data, "app"), { recursive: true, force: true });
+  await rm(path.join(data, "app"), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   github = await mkdtemp(path.join(data, "github-"));
   execFileSync("git", ["init", "-q", github]);
   const start = "start()\n";

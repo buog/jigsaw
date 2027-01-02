@@ -11,7 +11,7 @@ import { useDrawings } from "../drawing/useDrawings";
 import { projectPlace } from "../navigation/history";
 import { openPicture } from "../share/picture";
 
-/** Open a folder on this Mac, or a repository from GitHub. If it is new, Claude draws it first. A picture of a board needs no drawing. */
+/** Open a folder on this computer, or a repository from GitHub. If it is new, Claude draws it first. A picture of a board needs no drawing. */
 export function AddProject({ onOpened }: { onOpened?(): void }) {
   const drawings = useDrawings();
   const [busy, setBusy] = useState(false);

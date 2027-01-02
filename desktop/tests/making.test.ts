@@ -24,11 +24,11 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 beforeEach(async () => {
   vi.clearAllMocks();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await mkdir(root);
   await writeFile(path.join(root, "main.ts"), "start()\n");
   execFileSync("git", ["init", "-q"], { cwd: root });
@@ -274,20 +274,24 @@ it("says how the tests went only if they ran on the code as it ended up", async 
   expect(await makes("tested")).toMatchObject({ state: "kept", tests: "passed" });
   expect((await makes("later", "changed again\n"))?.tests).toBeUndefined();
 });
-it("lets Claude run checks only in a project the person allowed", async () => {
-  const { saveSettings } = await import("../helper/storage/settings");
-  const answers = () =>
-    ask.mockImplementationOnce(async function* () {
-      yield { type: "allow" };
-      yield { type: "text", text: "Not run." };
-    });
-  answers();
-  const { turn } = await put("may", "Do the tests pass?");
-  expect(turn.asksToRun).toBe(true);
-  expect(ask.mock.calls[0][0].trying).toBeUndefined();
-  await saveSettings({ runsChecks: [project] });
-  answers();
-  await put("may", "Yes, run the tests");
-  expect(ask.mock.calls[1][0].trying).toBeDefined();
-  await saveSettings({ runsChecks: [] });
-});
+// Only a Mac can run them safely.
+it.runIf(process.platform === "darwin")(
+  "lets Claude run checks only in a project the person allowed",
+  async () => {
+    const { saveSettings } = await import("../helper/storage/settings");
+    const answers = () =>
+      ask.mockImplementationOnce(async function* () {
+        yield { type: "allow" };
+        yield { type: "text", text: "Not run." };
+      });
+    answers();
+    const { turn } = await put("may", "Do the tests pass?");
+    expect(turn.asksToRun).toBe(true);
+    expect(ask.mock.calls[0][0].trying).toBeUndefined();
+    await saveSettings({ runsChecks: [project] });
+    answers();
+    await put("may", "Yes, run the tests");
+    expect(ask.mock.calls[1][0].trying).toBeDefined();
+    await saveSettings({ runsChecks: [] });
+  },
+);

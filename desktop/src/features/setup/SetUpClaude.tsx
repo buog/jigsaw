@@ -13,7 +13,7 @@ const LONG_WAIT_MS = 60_000;
 type SetUpClaudeProps = { setup: Setup; onDone(): Promise<void> };
 
 /**
- * For someone new: signs in to Claude. Claude Code is downloaded meanwhile if this Mac does not have it, and that only
+ * For someone new: signs in to Claude. Claude Code is downloaded meanwhile if this computer does not have it, and that only
  * shows if someone has to wait for it or it fails. An API key goes in Settings.
  */
 export function SetUpClaude({ setup, onDone }: SetUpClaudeProps) {

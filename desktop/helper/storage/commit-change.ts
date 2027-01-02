@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CommitPlan } from "../../shared/chat";
@@ -7,6 +7,8 @@ import { BYTES, changesIn, merged } from "./copies";
 import { runGit } from "./git";
 import { branchOf, isHalfway } from "./local-git";
 import { mayHoldSecrets } from "./private-files";
+import { ON_WINDOWS } from "./windows";
+import { removeAll } from "./files";
 
 /**
  * Commits one change from a chat and nothing else, or the files the person picks, whoever changed them. What else is not
@@ -21,6 +23,9 @@ const MAX_OUTPUT = 64_000_000;
 const NEW_FILE = "100644";
 /** Their names are handed to git, which takes only so many. */
 const MOST_FILES = 2_000;
+/** Windows takes this many characters with a command, of which each file needs some beside its name. */
+const MOST_CHARS = 30_000;
+const CHARS_BESIDE = 70;
 
 type Extra = { env?: Record<string, string>; timeout?: number; encoding?: BufferEncoding };
 /** Nobody is there to type a password. */
@@ -164,7 +169,7 @@ async function commitWrites(root: string, message: string, writes: Write[]) {
     }
     return await ask(root, "rev-parse", "--short", commit);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 
@@ -287,7 +292,7 @@ async function writesOf(root: string, copy: string): Promise<Write[]> {
     }
     return writes;
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 
@@ -325,7 +330,8 @@ async function looseFiles(root: string) {
 /** Files as they are in the folder now, with everything in them. */
 async function wholeOf(root: string, files: string[]): Promise<Write[]> {
   if (!files.length) return [];
-  if (files.length > MOST_FILES)
+  const chars = files.reduce((sum, file) => sum + file.length + CHARS_BESIDE, 0);
+  if (files.length > MOST_FILES || (ON_WINDOWS && chars > MOST_CHARS))
     throw new Error(
       `${files.length} files are not committed, too many for here. Commit them in your terminal.`,
     );
@@ -350,7 +356,7 @@ async function wholeOf(root: string, files: string[]): Promise<Write[]> {
       return [{ file, staged: staged.get(file) ?? null, now: is, stage: is, mixed: false }];
     });
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 

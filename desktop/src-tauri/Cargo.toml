@@ -1,6 +1,6 @@
 [package]
 name = "jigsaw"
-description = "A Mac app that draws how a codebase works"
+description = "An app that draws how a codebase works"
 license = "Apache-2.0"
 publish = false
 edition = "2021"

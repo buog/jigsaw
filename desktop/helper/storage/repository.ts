@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process";
-import { lstat, mkdir, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { needGit, runGit } from "./git";
 import { REPOS_DIR } from "./paths";
+import { isDisguised, ON_WINDOWS } from "./windows";
+import { removeAll } from "./files";
 
 const run = promisify(execFile);
 const CLONE_TIMEOUT_MS = 180_000;
@@ -11,21 +13,22 @@ const MAX_FILE_CHARS = 2_000_000;
 
 /**
  * Downloads the latest commit, with a few before it, into `dir`, replacing what is there, and returns its hash.
- * Symlinks become plain files, so a repository cannot point outside itself.
+ * Symlinks become plain files, so a repository cannot point outside itself. Line ends stay as they are on GitHub.
  */
 export async function clone(repo: string, dir: string) {
   await needGit();
   await mkdir(REPOS_DIR, { recursive: true });
-  await rm(dir, { recursive: true, force: true });
+  await removeAll(dir);
 
-  const flags = ["--depth", "20", "-c", "core.symlinks=false"];
+  const flags = ["--depth", "20", "-c", "core.symlinks=false", "-c", "core.autocrlf=false"];
+  if (ON_WINDOWS) flags.push("-c", "core.longpaths=true");
   const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_LFS_SKIP_SMUDGE: "1" };
   const options = { env, timeout: CLONE_TIMEOUT_MS };
   try {
     await run("gh", ["repo", "clone", repo, dir, "--", ...flags], options).catch(async (e) => {
       if (!isMissing(e) && !isSignedOut(e)) throw e;
       // Public repositories need no login. Git wants an empty folder.
-      await rm(dir, { recursive: true, force: true });
+      await removeAll(dir);
       return runGit(["clone", ...flags, `https://github.com/${repo}.git`, dir], options);
     });
   } catch (e) {
@@ -61,6 +64,7 @@ function explainCloneError(repo: string, e: unknown) {
 
 /** The real path of a file inside `root`, or null if it is missing or escapes. */
 export async function resolveInside(root: string, file: string) {
+  if (ON_WINDOWS && isDisguised(file)) return null;
   try {
     const base = await realpath(root);
     const full = await realpath(path.resolve(base, file));
@@ -72,6 +76,7 @@ export async function resolveInside(root: string, file: string) {
 
 /** Where a file that may not exist yet goes, or null if that is outside `root` or behind a link. */
 export async function resolveForWriting(root: string, file: string) {
+  if (ON_WINDOWS && isDisguised(file)) return null;
   const base = await realpath(root);
   const full = path.resolve(base, file);
   if (!full.startsWith(base + path.sep)) return null;
@@ -80,7 +85,8 @@ export async function resolveForWriting(root: string, file: string) {
     const found = await lstat(at).catch(() => null);
     if (found?.isSymbolicLink()) return null;
   }
-  return full;
+  // Windows also knows a file by a short name, such as "ENV~1".
+  return ON_WINDOWS ? realpath(full).catch(() => full) : full;
 }
 
 export async function readInside(root: string, file: string) {

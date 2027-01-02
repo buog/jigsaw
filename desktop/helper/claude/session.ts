@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { hiddenFromSearch, isPrivate, PRIVATE_FILES } from "../storage/private-files";
 import { resolveForWriting, resolveInside } from "../storage/repository";
+import { nameIn, ON_WINDOWS } from "../storage/windows";
 import { claudeEnvironment } from "./access";
 
 const READ_TOOLS = ["Read", "Grep", "Glob"];
@@ -70,14 +71,20 @@ export function findClaude() {
 }
 export const isInstalled = () => !!lookForClaude();
 
+/** On Windows npm puts a script on the PATH, which cannot be started like a program. The program is further in. */
+const CLAUDE = ON_WINDOWS
+  ? ["claude.exe", "node_modules/@anthropic-ai/claude-code/bin/claude.exe"]
+  : ["claude"];
+
 const lookForClaude = () =>
   (process.env.PATH ?? "")
     .split(path.delimiter)
-    .map((dir) => path.join(dir, "claude"))
+    .filter(Boolean)
+    .flatMap((dir) => CLAUDE.map((name) => path.join(dir, name)))
     .find(existsSync);
 
 /** Refuses any tool but these and ours, and any path outside the repository. */
-const onlyInside =
+export const onlyInside =
   (root: string, allowed: string[]): HookCallback =>
   async (input) => {
     if (input.hook_event_name !== "PreToolUse" || input.tool_name.startsWith(`mcp__${SERVER}__`)) return {};
@@ -88,11 +95,11 @@ const onlyInside =
       const find = EDIT_TOOLS.includes(input.tool_name) ? resolveForWriting : resolveInside;
       const file = await find(root, String(target));
       if (!file) return deny("That path is missing or outside the repository.");
-      if (await isPrivate(root, path.relative(root, file)))
+      if (await isPrivate(root, nameIn(root, file)))
         return deny("That file is private or ignored by git, so it stays unread.");
     }
     const glob = String((input.tool_name === "Glob" ? args.pattern : args.glob) ?? "");
-    if (path.isAbsolute(glob) || glob.split("/").includes(".."))
+    if (path.isAbsolute(glob) || glob.split(/[\\/]/).includes(".."))
       return deny("Use patterns relative to the repository root.");
     return {};
   };
@@ -114,9 +121,9 @@ function filesIn(root: string, message: SDKMessage, tools: string[]): string[] {
   return message.message.content.flatMap((block) => {
     if (block.type !== "tool_use" || !tools.includes(block.name)) return [];
     const { file_path } = block.input as { file_path?: unknown };
-    const file = path.relative(root, path.resolve(root, String(file_path)));
+    const file = nameIn(root, path.resolve(root, String(file_path)));
     // It was refused, as it is outside.
-    return file.startsWith("..") ? [] : file;
+    return file.startsWith("..") || path.isAbsolute(file) ? [] : file;
   });
 }
 

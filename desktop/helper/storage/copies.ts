@@ -6,6 +6,7 @@ import { runGit } from "./git";
 import { copyDir, copiesDir } from "./paths";
 import { isPrivate, mayHoldSecrets } from "./private-files";
 import { resolveForWriting } from "./repository";
+import { removeAll } from "./files";
 
 /**
  * Claude changes a copy of the code. Only a finished change is put into the person's folder, all of it or nothing, and
@@ -44,7 +45,7 @@ export async function makeCopy(root: string, project: string, chat: string) {
     },
   );
   const dir = copyDir(project, chat);
-  await rm(dir, { recursive: true, force: true });
+  await removeAll(dir);
   await mkdir(dir, { recursive: true });
   for (let i = 0; i < files.length; i += COPIED_AT_ONCE)
     await Promise.all(files.slice(i, i + COPIED_AT_ONCE).map((file) => copyOne(root, dir, file)));
@@ -74,7 +75,7 @@ export async function copyOf(project: string, chat: string) {
   if (!dir) return null;
   // Without a git of its own, git would look at the folders around it.
   const own = await git(dir, "rev-parse", "--show-toplevel").catch(() => "");
-  return own.trim() === dir ? dir : null;
+  return own.trim() && path.resolve(own.trim()) === dir ? dir : null;
 }
 
 /** What is being read from each copy. Git lets only one at a time look for changes. */
@@ -197,8 +198,8 @@ export async function merged(mine: string | null, before: string | null, theirs:
   } catch {
     return undefined;
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 
-export const deleteCopies = (project: string) => rm(copiesDir(project), { recursive: true, force: true });
+export const deleteCopies = (project: string) => removeAll(copiesDir(project));

@@ -1,4 +1,3 @@
-import { rename, rm } from "node:fs/promises";
 import type { Board } from "../../shared/board";
 import { isFolder, parentOf, repoOf, rootId } from "../../shared/board-id";
 import { boardsInside, deleteBoards, loadBoard, saveBoard } from "../storage/boards";
@@ -23,6 +22,7 @@ import { draw } from "./draw";
 import { cancelJob, drawnAhead, isBusy, startUpdate, type Report } from "./jobs";
 import { changesOn } from "./quoted";
 import { verify } from "./verify";
+import { move, removeAll } from "../storage/files";
 
 const TRY_AGAIN_AFTER_MS = 30 * 60_000;
 /** When an update last failed, by board and commit. Trying again right away would most likely fail again. */
@@ -124,10 +124,10 @@ async function updateRepository(id: string, signal: AbortSignal, report: Report)
     signal.throwIfAborted();
     await saveBoard(id, { ...board, sha, changes: changesOn(board, commits) });
     await sortOutInsides(id, sha, changed);
-    await rm(repoDir(id), { recursive: true, force: true });
-    await rename(root, repoDir(id));
+    await removeAll(repoDir(id));
+    await move(root, repoDir(id));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await removeAll(root);
   }
 }
 

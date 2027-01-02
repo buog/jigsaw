@@ -6,6 +6,7 @@ import type { DrawnParts } from "@shared/drawn-parts";
 import { Option } from "@/components/Option";
 import { Tabs } from "@/components/Tabs";
 import { call } from "@/lib/helper";
+import { holdsCommand, keysHere } from "@/lib/platform";
 import { PartIcon } from "../board/PartIcon";
 import { filtersFor, listParts, pathOf, type Filter, type FoundPart } from "./find-parts";
 import { PartPreview } from "./PartPreview";
@@ -45,9 +46,9 @@ export function FindDialog({ here: board, onPick, onLookInside, onClose }: Props
   function onKeyDown(e: KeyboardEvent) {
     if (e.nativeEvent.isComposing) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (e.metaKey && e.key === "f") box.current?.select();
+    if (holdsCommand(e) && e.key === "f") box.current?.select();
     else if (e.key === "Enter" && lit) {
-      if (!e.metaKey) onPick(lit);
+      if (!holdsCommand(e)) onPick(lit);
       else if (canLookInside) onLookInside(lit);
     } else if (step && lit) setAt((litAt + step + found.length) % found.length);
     else return;
@@ -156,7 +157,7 @@ export function FindDialog({ here: board, onPick, onLookInside, onClose }: Props
 
 const Hint = ({ keys, does }: { keys: string; does: string }) => (
   <span className="flex items-center gap-1.5">
-    <kbd className="font-sans text-foreground/80">{keys}</kbd>
+    <kbd className="font-sans text-foreground/80">{keysHere(keys)}</kbd>
     {does}
   </span>
 );

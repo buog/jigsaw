@@ -25,12 +25,12 @@ body:
     id: version
     attributes:
       label: Jigsaw version or commit
-      description: In the menu bar, Jigsaw > About Jigsaw.
+      description: On a Mac in the menu bar, Jigsaw > About Jigsaw. On Windows in Settings > Apps.
     validations:
       required: true
   - type: input
-    id: macos
+    id: system
     attributes:
-      label: macOS version
+      label: macOS or Windows version
     validations:
       required: true

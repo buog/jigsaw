@@ -14,12 +14,33 @@ use tauri_plugin_notification::NotificationExt;
 #[derive(Default)]
 struct Helper(Mutex<Option<(Child, ChildStdin)>>);
 
+impl Helper {
+    /// Closing its input lets the helper stop Claude before it exits.
+    fn stop(&self) {
+        if let Ok(mut slot) = self.0.lock() {
+            if let Some((mut child, input)) = slot.take() {
+                drop(input);
+                let _ = child.wait();
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 fn start(app: &AppHandle) -> Result<(Child, ChildStdin), String> {
     let text = |e: &dyn std::fmt::Display| format!("Could not start the part of the app that reads code: {e}");
-    let exe = std::env::current_exe().map_err(|e| text(&e))?.with_file_name("helper");
+    let exe = std::env::current_exe()
+        .map_err(|e| text(&e))?
+        .with_file_name(format!("helper{}", std::env::consts::EXE_SUFFIX));
     let data = app.path().app_data_dir().map_err(|e| text(&e))?;
     std::fs::create_dir_all(&data).map_err(|e| text(&e))?;
-    let mut child = Command::new(exe)
+    let mut command = Command::new(exe);
+    // Without this, Windows opens a black window for it, and one more for each program it starts.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
+    let mut child = command
         .env("BOARD_DATA", &data)
         .current_dir(&data)
         .stdin(Stdio::piped())
@@ -55,7 +76,7 @@ fn send(app: AppHandle, helper: State<Helper>, line: String) -> Result<(), Strin
     writeln!(input, "{line}").and_then(|_| input.flush()).map_err(|e| e.to_string())
 }
 
-/// Shows the Mac's own folder picker. Gives nothing if the person cancels.
+/// Shows the computer's own folder picker. Gives nothing if the person cancels.
 #[tauri::command]
 async fn choose_folder(window: WebviewWindow) -> Option<String> {
     let picker = window.dialog().file().set_parent(&window).set_title("Choose a project folder");
@@ -77,7 +98,7 @@ async fn save_picture(window: WebviewWindow, request: Request<'_>) -> Result<boo
     Ok(true)
 }
 
-/// Shows a message of the Mac, for when Claude is done and the person is in another app.
+/// Shows a message of the computer, for when Claude is done and the person is in another app.
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
     app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
@@ -101,13 +122,7 @@ fn main() {
         .expect("the app could not start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // Closing its input lets the helper stop Claude before it exits.
-                if let Ok(mut slot) = app.state::<Helper>().0.lock() {
-                    if let Some((mut child, input)) = slot.take() {
-                        drop(input);
-                        let _ = child.wait();
-                    }
-                }
+                app.state::<Helper>().stop();
             }
         });
 }

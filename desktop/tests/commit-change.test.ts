@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const put = async (file: string, content: string, dir = root) => {
@@ -133,10 +133,12 @@ it("works in a project that is a folder of a repository", async () => {
 
 it("keeps files that can be run, and line ends as git stores them", async () => {
   await put("run.sh", "echo 1\n");
-  await chmod(path.join(root, "run.sh"), 0o755);
   await put(".gitattributes", "*.win text eol=crlf\n");
   await put("a.win", "one\r\ntwo\r\n");
   git("add", "-A");
+  // Windows has no such thing for a file, but git remembers it.
+  git("update-index", "--chmod=+x", "run.sh");
+  await chmod(path.join(root, "run.sh"), 0o755);
   git("commit", "-q", "-m", "More");
   const dir = await changed(async (copy) => {
     await put("run.sh", "echo 2\n", copy);
@@ -234,7 +236,7 @@ it("keeps links and files that can be run when everything is committed", async (
   await chmod(path.join(root, "run.sh"), 0o755);
   await symlink("a.txt", path.join(root, "link"));
   await commits.commitFiles(root, (await commits.planFolder(root)).files, "Both");
-  expect(git("ls-tree", "HEAD", "run.sh")).toContain("100755");
+  expect(git("ls-tree", "HEAD", "run.sh")).toContain(process.platform === "win32" ? "100644" : "100755");
   expect(git("ls-tree", "HEAD", "link")).toContain("120000");
   expect(git("status", "--porcelain")).toBe("");
 });
