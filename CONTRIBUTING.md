@@ -52,7 +52,7 @@ The window and the helper exchange one JSON object per line. `desktop/shared/pro
 | `desktop/tests/`                     | Tests of all of the above, except the Rust shell                 |
 | `desktop/evals/`                     | Compares the chat with Claude Code. Uses a lot of Claude         |
 
-The website is plain HTML in `marketing/index.html`, with a little code in `marketing/src/`. The demo on it is the app itself: `marketing/demo/` only swaps the helper for saved data, so a change to the app shows there too. `marketing/record-demo.ts` saves that data again.
+The website is plain HTML in `marketing/index.html`, with a little code in `marketing/src/`. The demo on it is the app itself: `marketing/demo/` only swaps the helper for saved data, so a change to the app shows there too. `marketing/record-demo.ts` saves that data again. `marketing/record-readme.ts` records the moving pictures in the README, so run it when the app looks different.
 
 Colours are tokens at the top of `desktop/src/app/styles.css`. `--signal` is the accent.
 
