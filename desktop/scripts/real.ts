@@ -12,17 +12,18 @@ const note = (what: string, fine: boolean, more = "") => { console.log(`${fine ?
 const ps = (command: string) => spawnSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8" }).stdout.trim();
 const windows = () => ps("Get-Process | ? MainWindowTitle | % { $_.ProcessName + ': ' + $_.MainWindowTitle }");
 const screen = (name: string) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${out}\\${name}.png')`);
+const type = (title: string, keys: string) => ps(`$w=New-Object -ComObject WScript.Shell; $w.AppActivate('${title}'); Start-Sleep -Milliseconds 700; $w.SendKeys('${keys}')`);
 /** Fills in a dialog of Windows and presses its main button, whichever window is in front. */
-const fill = (title: string, value: string) => ps(`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-$A=[System.Windows.Automation.AutomationElement]; $T=[System.Windows.Automation.TreeScope]::Descendants
-function By($p,$v){New-Object System.Windows.Automation.PropertyCondition($p,$v)}
-$app=$null; foreach($p in Get-Process jigsaw){ if($p.MainWindowHandle -ne 0){ $app=$A::FromHandle($p.MainWindowHandle) } }
-$d=$null; foreach($root in @($app,$A::RootElement)){ if($root -and -not $d){ $scope= if($root -eq $app){$T}else{[System.Windows.Automation.TreeScope]::Children}; $d=$root.FindFirst($scope,(By $A::NameProperty '${title}')) } }
-if(-not $d){ 'no dialog'; exit }
-$edit=$null; foreach($id in '1152','1001','1148'){ foreach($e in $d.FindAll($T,(By $A::AutomationIdProperty $id))){ $v=$null; if(-not $edit -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$v)){ $edit=$v; 'field ' + $id } } }
-if(-not $edit){ 'no field'; foreach($e in $d.FindAll($T,[System.Windows.Automation.Condition]::TrueCondition)){ $e.Current.ControlType.ProgrammaticName+' '+$e.Current.AutomationId+' '+$e.Current.Name }; exit }
-$edit.SetValue('${value}'); Start-Sleep -Milliseconds 800
-foreach($b in $d.FindAll($T,(By $A::AutomationIdProperty '1'))){ $v=$null; if($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$v)){ 'pressed ' + $b.Current.Name; $v.Invoke(); break } }`);
+const fill = (title: string, value: string) => ps(`Add-Type -Namespace N -Name D -MemberDefinition '
+[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
+[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
+[DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,string l);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);'
+$d=[N.D]::FindWindow('#32770','${title}'); if($d -eq [IntPtr]::Zero){ 'no dialog'; exit }
+function Edits($p){ $c=[IntPtr]::Zero; while(($c=[N.D]::FindWindowEx($p,$c,[NullString]::Value,[NullString]::Value)) -ne [IntPtr]::Zero){ $e=[N.D]::FindWindowEx($p,[IntPtr]::Zero,'Edit',[NullString]::Value); if($e -eq $c){ $c }; Edits $c } }
+$e=@(Edits $d | ? { [N.D]::GetDlgCtrlID($_) -in 1152,1001,1148 }); 'fields ' + $e.Count
+if($e.Count){ [void][N.D]::SendMessage($e[0],12,[IntPtr]::Zero,'${value}'); Start-Sleep -Milliseconds 700; [void][N.D]::PostMessage($d,0x111,[IntPtr]1,[IntPtr]::Zero); 'pressed' }`);
 /** The window of GitHub's own terminal lies over everything. */
 const clear = () => ps(`Add-Type -Name W -Namespace N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'; Get-Process WindowsTerminal -ErrorAction SilentlyContinue | % { [N.W]::ShowWindow($_.MainWindowHandle, 6) }`);
 const until = async (find: () => any, seconds: number) => { for (let i = 0; i < seconds * 2; i++) { const found = await find(); if (found) return found; await Bun.sleep(500); } return null; };
@@ -89,6 +90,7 @@ note("offers to choose a folder", !!(await until(async () => (await app.text()).
 await app.click("Choose a folder");
 await Bun.sleep(4000); clear(); screen("2-picker");
 console.log("picker:", fill("Choose a project folder", project)); await Bun.sleep(2500);
+if (!existsSync(path.join(process.env.APPDATA!, "io.github.buog.jigsaw", "folders"))) { screen("2-picker-filled"); console.log("by keys:", type("Choose a project folder", `${project}{ENTER}`)); }
 const list = () => (existsSync(path.join(data, "folders")) ? readdirSync(path.join(data, "folders")) : []);
 await until(() => list().length, 15);
 let id = list()[0]?.replace(".txt", "");
@@ -141,7 +143,7 @@ note("opens VS Code", !!code, windows().replaceAll("\n", " ; "));
 ps("Get-Process Code -ErrorAction SilentlyContinue | Stop-Process -Force");
 console.log("notify:", await app.js(`window.__TAURI_INTERNALS__.invoke('notify',{title:'Claude is done',body:'Your board is ready'}).then(()=>'ok')`)); await Bun.sleep(1500); screen("9-message");
 const saving = app.js(`window.__TAURI_INTERNALS__.invoke('save_picture',new Uint8Array([1,2,3]),{headers:{name:'shop.png'}})`);
-await Bun.sleep(3000); screen("10-save"); console.log("saving:", fill("Save As", "C:\\Work\\shop.png"));
+await Bun.sleep(3000); screen("10-save"); console.log("saving:", fill("Save As", "C:\\Work\\shop.png")); await Bun.sleep(2500); if (!existsSync("C:\\Work\\shop.png")) { screen("10-save-filled"); console.log("by keys:", type("Save As", "C:\\Work\\shop.png{ENTER}")); }
 console.log("save:", await Promise.race([saving, Bun.sleep(15000).then(() => "no answer")])); note("saves a picture", existsSync("C:\\Work\\shop.png"));
 
 // 5. A newer version is out.
