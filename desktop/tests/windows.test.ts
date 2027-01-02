@@ -19,7 +19,7 @@ beforeAll(async () => {
   await writeFile(path.join(root, "app/.env"), "KEY=hidden\n");
   await writeFile(path.join(root, "app/.aws/config"), "hidden\n");
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 /** Whether Claude may use a tool this way. */
 async function allows(tool_name: string, tool_input: object) {

@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 const write = (id: string, text: string) => writeFile(path.join(data, "boards", `${id}.json`), text);
 

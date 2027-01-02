@@ -54,7 +54,7 @@ beforeEach(async () => {
 afterEach(() => ahead.stopAhead());
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await rm(data, { recursive: true, force: true });
+  await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 const until = (check: () => void) => vi.waitFor(check);
 

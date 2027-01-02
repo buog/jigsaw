@@ -22,7 +22,7 @@ beforeAll(async () => {
   await writeFile(path.join(base, "repo-other/x.txt"), "secret");
   await symlink(path.join(base, "secret.txt"), path.join(root, "link.txt"));
 });
-afterAll(() => rm(base, { recursive: true, force: true }));
+afterAll(() => rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 it("reads files inside the repository only", async () => {
   expect(await readInside(root, "src/main.ts")).toBe("start()\n");

@@ -67,7 +67,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  for (const dir of all) await rm(dir, { recursive: true, force: true });
+  for (const dir of all) await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 const newsOf = async (board: string, follow: boolean) => (await news.newsOf(board, follow)) as News;
 async function look(follow = true) {

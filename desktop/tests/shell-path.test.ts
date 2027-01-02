@@ -19,7 +19,7 @@ it.skipIf(process.platform === "win32")(
       expect(await shellPath(shell)).toBe("/my/node/bin:/usr/bin");
       expect(await shellPath(path.join(folder, "missing"))).toBe("");
     } finally {
-      await rm(folder, { recursive: true, force: true });
+      await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   },
 );

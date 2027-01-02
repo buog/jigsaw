@@ -6,7 +6,7 @@ import { readJson, writeJson } from "../helper/storage/json-file";
 
 let dir: string;
 beforeAll(async () => void (dir = await mkdtemp(path.join(tmpdir(), "jigsaw-json-"))));
-afterAll(() => rm(dir, { recursive: true, force: true }));
+afterAll(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe("saved files", () => {
   it("makes the folder, and leaves nothing but the file", async () => {

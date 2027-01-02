@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CommitPlan } from "../../shared/chat";
@@ -8,6 +8,7 @@ import { runGit } from "./git";
 import { branchOf, isHalfway } from "./local-git";
 import { mayHoldSecrets } from "./private-files";
 import { ON_WINDOWS } from "./windows";
+import { removeAll } from "./files";
 
 /**
  * Commits one change from a chat and nothing else, or the files the person picks, whoever changed them. What else is not
@@ -168,7 +169,7 @@ async function commitWrites(root: string, message: string, writes: Write[]) {
     }
     return await ask(root, "rev-parse", "--short", commit);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 
@@ -291,7 +292,7 @@ async function writesOf(root: string, copy: string): Promise<Write[]> {
     }
     return writes;
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 
@@ -355,7 +356,7 @@ async function wholeOf(root: string, files: string[]): Promise<Write[]> {
       return [{ file, staged: staged.get(file) ?? null, now: is, stage: is, mixed: false }];
     });
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await removeAll(dir);
   }
 }
 

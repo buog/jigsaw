@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { lstat, mkdir, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { needGit, runGit } from "./git";
 import { REPOS_DIR } from "./paths";
 import { isDisguised, ON_WINDOWS } from "./windows";
+import { removeAll } from "./files";
 
 const run = promisify(execFile);
 const CLONE_TIMEOUT_MS = 180_000;
@@ -17,7 +18,7 @@ const MAX_FILE_CHARS = 2_000_000;
 export async function clone(repo: string, dir: string) {
   await needGit();
   await mkdir(REPOS_DIR, { recursive: true });
-  await rm(dir, { recursive: true, force: true });
+  await removeAll(dir);
 
   const flags = ["--depth", "20", "-c", "core.symlinks=false", "-c", "core.autocrlf=false"];
   if (ON_WINDOWS) flags.push("-c", "core.longpaths=true");
@@ -27,7 +28,7 @@ export async function clone(repo: string, dir: string) {
     await run("gh", ["repo", "clone", repo, dir, "--", ...flags], options).catch(async (e) => {
       if (!isMissing(e) && !isSignedOut(e)) throw e;
       // Public repositories need no login. Git wants an empty folder.
-      await rm(dir, { recursive: true, force: true });
+      await removeAll(dir);
       return runGit(["clone", ...flags, `https://github.com/${repo}.git`, dir], options);
     });
   } catch (e) {

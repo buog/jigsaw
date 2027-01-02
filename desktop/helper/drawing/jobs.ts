@@ -1,4 +1,3 @@
-import { rename, rm } from "node:fs/promises";
 import type { Board, Job, Stage } from "../../shared/board";
 import { canGoDeeper, isFolder, isInside, isShared, parentOf, repoOf, rootId } from "../../shared/board-id";
 import { errorMessage } from "../../shared/errors";
@@ -9,6 +8,7 @@ import { clone } from "../storage/repository";
 import { recentCommits } from "../storage/commits";
 import { draw } from "./draw";
 import { changesOn } from "./quoted";
+import { move, removeAll } from "../storage/files";
 
 const MAX_AT_ONCE = 3;
 export type Report = (stage: Stage, filesRead: number) => void;
@@ -150,10 +150,10 @@ async function drawRepository(id: string, signal: AbortSignal, report: Report) {
     const sha = await clone(repo, root);
     const board = await draw({ root, repo, sha, previous: await loadBoard(id), signal, report });
     await keep(id, await withChanges(board, root), signal);
-    await rm(repoDir(id), { recursive: true, force: true });
-    await rename(root, repoDir(id));
+    await removeAll(repoDir(id));
+    await move(root, repoDir(id));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await removeAll(root);
   }
 }
 

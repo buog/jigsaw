@@ -32,7 +32,7 @@ beforeAll(async () => {
   // What is in the folder by now proves nothing about either.
   await writeFile(path.join(root, "order.ts"), "somethingElse()\n");
 });
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 type Step = FlowPairSpec["now"][number];
 const step = (wire: string, quote: string, more: Partial<Step> = {}): Step => ({

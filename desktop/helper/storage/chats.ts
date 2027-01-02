@@ -1,10 +1,11 @@
-import { readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { isBoardId } from "../../shared/board-id";
 import { isChatId, summaryOf, type Chat, type ChatSummary } from "../../shared/chat";
 import { inTurn } from "./copies";
 import { readJson, writeJson } from "./json-file";
 import { chatsDir } from "./paths";
+import { removeAll } from "./files";
 
 const EXTENSION = ".json";
 const chatFile = (board: string, id: string) => path.join(chatsDir(board), `${id}${EXTENSION}`);
@@ -51,4 +52,4 @@ export async function listChats(board: string, asItIs = (chat: Chat) => chat): P
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 
-export const deleteChats = (board: string) => rm(chatsDir(board), { recursive: true, force: true });
+export const deleteChats = (board: string) => removeAll(chatsDir(board));

@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { copyOne } from "./copies";
 import { runGit } from "./git";
 import { sandboxRules } from "./sandbox";
+import { removeAll } from "./files";
 
 /**
  * Runs a project's own commands, such as its tests, in a copy that is thrown away. So nothing they write can end up in
@@ -82,7 +83,7 @@ export function tryOut(code: string, root: string, abort: AbortSignal): TryOut {
     },
     async done() {
       await last;
-      if (base) await rm(await base, { recursive: true, force: true });
+      if (base) await removeAll(await base);
     },
   };
 }

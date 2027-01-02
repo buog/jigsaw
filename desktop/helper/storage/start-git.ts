@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { needGit, runGit } from "./git";
 import { PRIVATE_FILES } from "./private-files";
+import { removeAll } from "./files";
 
 const TIME_LIMIT_MS = 120_000;
 const MAX_OUTPUT = 10_000_000;
@@ -39,7 +40,7 @@ export async function startGit(root: string) {
     await git(...author, "commit", "-q", "--allow-empty", "-m", "First commit");
   } catch (cause) {
     // It was not there before, so nothing of the person's is in it.
-    await rm(made, { recursive: true, force: true });
+    await removeAll(made);
     throw new Error("Could not start git here. Your files are as they were.", { cause });
   }
 }
